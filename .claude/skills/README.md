@@ -17,6 +17,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [zod](zod/SKILL.md) | Full-stack | Zod schema validation, parsing, error handling, type inference |
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
+| [pr-self-review](pr-self-review/SKILL.md) | Shared | Manual pre-PR gate: diff → checks → per-bucket skill review → PASS / BLOCKED (no push hook) |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Append non-obvious task findings to the touched package's INSIGHTS.md |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 
