@@ -35,6 +35,15 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_API_BASE: API_BASE,
   },
+  // vendor/shared contracts are byte-identical to the server copies and use ESM-style
+  // `./x.js` specifiers; map them to the .ts sources so runtime (value) imports bundle.
+  webpack(config) {
+    config.resolve.extensionAlias = {
+      ...config.resolve.extensionAlias,
+      ".js": [".ts", ".tsx", ".js"],
+    };
+    return config;
+  },
   async headers() {
     return [
       {

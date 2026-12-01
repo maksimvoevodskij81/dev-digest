@@ -3,23 +3,91 @@
     "crumbLab": "Skills Lab",
     "crumbSkills": "Skills",
     "heading": "Skills",
+    "subtitle": "Reusable markdown rules. Link them to agents — enabled skills are injected into the review prompt in link order.",
     "addSkill": "Add Skill",
     "searchPlaceholder": "Search skills…",
+    "searchLabel": "Search skills by name",
     "loadError": "Could not load skills.",
+    "noMatch": "No skills match “{q}”.",
     "menu": {
+      "fromScratch": "Create from scratch",
       "fromFile": "Import from file",
       "fromUrl": "Import from URL",
       "community": "Search community skills…"
     },
     "empty": {
       "title": "No skills yet",
-      "body": "Import a skill from a file, a URL, or the community catalog.",
-      "cta": "Import from file"
+      "body": "Create a skill from scratch or import a .md / .zip file.",
+      "cta": "Create from scratch"
     },
     "selectPrompt": {
       "title": "Select a skill",
       "body": "Pick a skill on the left to preview its body."
     }
+  },
+  "card": {
+    "noDescription": "No description",
+    "version": "v{version}",
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "delete": "Delete skill {name}",
+    "toggle": "Enable skill {name}"
+  },
+  "deleteConfirm": {
+    "title": "Delete skill?",
+    "body": "“{name}” and all its versions will be deleted and it will be unlinked from {count, plural, =0 {all agents} one {# agent} other {# agents}}. This cannot be undone.",
+    "confirm": "Delete",
+    "pending": "Deleting…",
+    "cancel": "Cancel",
+    "success": "Skill “{name}” deleted"
+  },
+  "panel": {
+    "open": "Open",
+    "close": "Close",
+    "type": "Type",
+    "source": "Source",
+    "version": "Version",
+    "usedBy": "Used by",
+    "status": "Status",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "body": "Body",
+    "tokens": "≈{count} tokens"
+  },
+  "form": {
+    "createTitle": "Create skill",
+    "createSubtitle": "A skill is a markdown rule an agent receives in its review prompt.",
+    "name": "Name",
+    "namePlaceholder": "secret-leakage-gate",
+    "nameError": "Use kebab-case: lowercase letters, digits and dashes.",
+    "description": "Description",
+    "descriptionPlaceholder": "Use when the diff touches…",
+    "descriptionHint": "Write it as a directive: “Use when…” — it tells the agent when the skill applies.",
+    "type": "Type",
+    "body": "Body (Markdown)",
+    "bodyPlaceholder": "# Rule\nDescribe what to flag, with a good and a bad example…",
+    "bodyTooLong": "The body is too long.",
+    "tokens": "≈{count} tokens",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "creating": "Creating…",
+    "created": "Skill “{name}” created (v1)"
+  },
+  "import": {
+    "title": "Import skill from file",
+    "subtitle": "A .md file, or a .zip with SKILL.md. Nothing is saved until you confirm.",
+    "fileLabel": "Skill file (.md or .zip)",
+    "fileHint": "Only the markdown core is read; every other file is ignored and never executed.",
+    "reading": "Reading file…",
+    "tooLarge": "The file is larger than 5 MB.",
+    "readFailed": "Could not read this file.",
+    "sourceFile": "Read from {file}",
+    "ignored": "Ignored files (never read, never executed)",
+    "warning": "Imported skills are untrusted instructions — read the body before saving.",
+    "chooseAnother": "Choose another file",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "saved": "Imported “{name}” (v1)"
   },
   "detail": {
     "crumbSkill": "Skill",
@@ -28,7 +96,48 @@
     "notFound": {
       "title": "Skill not found",
       "body": "It may have been deleted."
+    },
+    "tabs": {
+      "config": "Config",
+      "preview": "Preview",
+      "versioning": "Versioning"
     }
+  },
+  "config": {
+    "title": "Configuration",
+    "enabled": "Enabled",
+    "enabledHint": "A disabled skill stays linked to agents but is not sent to the model.",
+    "save": "Save",
+    "saving": "Saving…",
+    "newVersionNote": "Saving creates v{version}",
+    "noChanges": "No changes",
+    "saved": "Saved (v{version})"
+  },
+  "previewTab": {
+    "hint": "Rendered as the reviewing agent receives it.",
+    "empty": "The body is empty."
+  },
+  "versions": {
+    "title": "Versions",
+    "hint": "Every body change is a new version. Restoring copies an old body into a new version — history is never rewritten.",
+    "version": "v{version}",
+    "current": "Current",
+    "diff": "Diff",
+    "restore": "Restore",
+    "loadError": "Could not load versions.",
+    "empty": "No versions yet.",
+    "diffTitle": "v{from} → v{to}",
+    "diffSubtitle": "Line diff of v{from} against the current body (v{to})",
+    "noDiff": "Identical to the current body.",
+    "added": "+{count}",
+    "removed": "−{count}",
+    "close": "Close",
+    "restoreTitle": "Restore v{version}?",
+    "restoreBody": "The body of v{version} becomes the current body as a new version v{next}. Nothing is deleted.",
+    "restoreConfirm": "Restore",
+    "restoring": "Restoring…",
+    "cancel": "Cancel",
+    "restored": "Restored v{version} as v{next}"
   },
   "drawer": {
     "title": "Add a skill",
