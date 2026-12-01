@@ -8,6 +8,9 @@ import type {
   Provider,
   ReviewStrategy,
 } from '@devdigest/shared';
+import type { AgentSkillCounts } from '@devdigest/shared/contracts/skills.js';
+import { NotFoundError, ValidationError } from '../../platform/errors.js';
+import type { DbExecutor } from '../../db/client.js';
 import { AgentsRepository } from './repository.js';
 import { toAgentDto, toAgentVersionDto } from './helpers.js';
 
@@ -135,25 +138,41 @@ export class AgentsService {
     return row ? toAgentVersionDto(row) : undefined;
   }
 
-  /** Linked skills for an agent as AgentSkillLink[] (ordered). */
-  async skillLinks(agentId: string): Promise<AgentSkillLink[]> {
-    const links = await this.repo.linkedSkills(agentId);
-    return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
+  /**
+   * Linked skills for an agent as AgentSkillLink[] (link order). Throws
+   * NotFoundError when the agent is not in this workspace.
+   */
+  async skillLinks(workspaceId: string, agentId: string): Promise<AgentSkillLink[]> {
+    await this.requireAgent(workspaceId, agentId);
+    return this.linksOf(agentId);
+  }
+
+  /** Linked-skill count per agent of the workspace (agent tiles). */
+  async skillCounts(workspaceId: string): Promise<AgentSkillCounts> {
+    const rows = await this.repo.skillCounts(workspaceId);
+    return Object.fromEntries(rows.map((r) => [r.agentId, r.count]));
   }
 
   /**
-   * Set / reorder the agent's linked skills. If `skillIds` is provided, replaces
-   * the whole set in that order. Returns the resulting ordered links.
+   * Replace the agent's linked skills with `skillIds`, in that order (R4).
+   * Every id must be a skill of this workspace (else NotFoundError). The
+   * delete + insert run in ONE transaction, so a failure keeps the old links.
    */
   async setSkills(
     workspaceId: string,
     agentId: string,
     skillIds: string[],
-  ): Promise<AgentSkillLink[] | undefined> {
-    const agent = await this.repo.getById(workspaceId, agentId);
-    if (!agent) return undefined;
-    await this.repo.setSkills(agentId, skillIds);
-    return this.skillLinks(agentId);
+  ): Promise<AgentSkillLink[]> {
+    await this.requireAgent(workspaceId, agentId);
+    if (new Set(skillIds).size !== skillIds.length) {
+      throw new ValidationError('skill_ids contains duplicates');
+    }
+    const links = await this.container.db.transaction(async (tx) => {
+      await this.requireSkillsInWorkspace(workspaceId, skillIds, tx);
+      await this.repo.setSkills(agentId, skillIds, tx);
+      return this.repo.linkedSkills(agentId, tx);
+    });
+    return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
   }
 
   /** Link a single skill (append or set order) — additive to existing links. */
@@ -162,13 +181,33 @@ export class AgentsService {
     agentId: string,
     skillId: string,
     order?: number,
-  ): Promise<AgentSkillLink[] | undefined> {
-    const agent = await this.repo.getById(workspaceId, agentId);
-    if (!agent) return undefined;
+  ): Promise<AgentSkillLink[]> {
+    await this.requireAgent(workspaceId, agentId);
+    await this.requireSkillsInWorkspace(workspaceId, [skillId]);
     const existing = await this.repo.linkedSkills(agentId);
     const resolvedOrder = order ?? existing.length;
     await this.repo.linkSkill(agentId, skillId, resolvedOrder);
-    return this.skillLinks(agentId);
+    return this.linksOf(agentId);
+  }
+
+  private async linksOf(agentId: string): Promise<AgentSkillLink[]> {
+    const links = await this.repo.linkedSkills(agentId);
+    return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
+  }
+
+  private async requireAgent(workspaceId: string, agentId: string): Promise<void> {
+    const agent = await this.repo.getById(workspaceId, agentId);
+    if (!agent) throw new NotFoundError('Agent not found');
+  }
+
+  /** R4 — a skill from another workspace (or a missing one) is "not found". */
+  private async requireSkillsInWorkspace(
+    workspaceId: string,
+    skillIds: string[],
+    exec?: DbExecutor,
+  ): Promise<void> {
+    const found = await this.repo.skillIdsInWorkspace(workspaceId, skillIds, exec);
+    if (found.length !== new Set(skillIds).size) throw new NotFoundError('Skill not found');
   }
 
   /**
