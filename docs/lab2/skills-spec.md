@@ -45,8 +45,8 @@ skill file trees.
 
 ## 4. Server
 ### 4.1 Contracts — NEW file, identical copy in both packages
-`server/src/vendor/shared/contracts/skills.ts` ≡ `client/src/vendor/shared/contracts/skills.ts`, re-exported
-from the shared index the same way other contract files are.
+`server/src/vendor/shared/contracts/skills.ts` ≡ `client/src/vendor/shared/contracts/skills.ts`, imported by deep
+path `@devdigest/shared/contracts/skills` (like `contracts/run-cost`) — the shared `index.ts` stays untouched.
 ```ts
 SkillListItem   = Skill & { agent_count: number }
 SkillVersion    = { version: number; body: string; created_at: string; current: boolean }
