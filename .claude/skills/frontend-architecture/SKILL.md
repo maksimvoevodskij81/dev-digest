@@ -1,7 +1,7 @@
 ---
 name: frontend-architecture
 description: "UI architecture of the DevDigest client (Next.js 15 App Router). Use BEFORE creating or moving any file under client/src — new page, component, hook, constant, helper or test — and when reviewing client diffs for misplaced code. Answers: where a file goes, how a component folder is split, where business logic and data access live, naming, where tests live. Does NOT cover hooks rules, state, memoization or RSC details — see react-best-practices and next-best-practices."
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Frontend architecture — DevDigest client
@@ -27,7 +27,8 @@ Sources and rationale: [README.md](README.md).
 | Component used by one route | `src/app/<route>/_components/<Name>/` |
 | Sub-component used by one component | `<Parent>/_components/<Child>/` (nest, don't flatten) |
 | Component used by 2+ routes | `src/components/<kebab-name>/` |
-| UI primitive (Button, Badge, Modal…) | `src/vendor/ui` — do not fork; ask before adding |
+| UI primitive (Button, Badge, Modal…) | `src/vendor/ui/primitives` / `kit` — do not fork; ask before adding |
+| App shell config (sidebar nav, shortcuts) | `src/vendor/ui/nav.ts` — app config, editable |
 | Server data (queries/mutations) | `src/lib/hooks/<domain>.ts`, exported from `src/lib/hooks/index.ts` |
 | HTTP client | `src/lib/api.ts` only |
 | App-wide pure utils | `src/lib/<name>.ts` (e.g. `github-urls.ts`, `model-label.ts`) |
@@ -89,7 +90,7 @@ Split when one of these is true — otherwise keep one file:
 - [ ] Code used by one route is not in `src/components`; code used by 2+ routes is not duplicated.
 - [ ] Component folder has `index.ts`; imports go through it.
 - [ ] Pure logic sits in `helpers.ts` and has a test.
-- [ ] No edits to existing files in `src/vendor/shared` or `src/vendor/ui`.
+- [ ] No edits to existing files in `src/vendor/shared`, `src/vendor/ui/primitives` or `src/vendor/ui/kit` (`src/vendor/ui/nav.ts` is app config and may change).
 
 Severity: a violation of rules 3–5 or the vendor rule is **CRITICAL**; misplaced files,
 missing tests or `index.ts` are **WARNING**.

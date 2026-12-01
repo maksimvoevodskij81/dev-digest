@@ -34,3 +34,4 @@ RSC/file-convention details (`next-best-practices`) to avoid duplication.
 
 ## Changelog
 - 1.0.0 — initial version (Lab 2).
+- 1.0.1 — vendor/ui rule narrowed to primitives/ and kit/; nav.ts is app config (Lab 2 decision D1).

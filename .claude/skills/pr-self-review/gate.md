@@ -14,7 +14,7 @@ From the owning skills' checklists — the skill file is the source of truth; th
 - **Backend / onion:** `container.db` or `container.github()/git/llm()/secrets` in `routes.ts`;
   `modules/*` importing `src/adapters/*`; service importing Fastify types or returning HTTP codes.
 - **UI / frontend-architecture:** `fetch`/`api.*` inside a component; user-visible string not in
-  `client/messages/en`; edit to an existing file in `src/vendor/ui` or `src/vendor/shared`.
+  `client/messages/en`; edit to an existing file in `src/vendor/ui/primitives`, `src/vendor/ui/kit` or `src/vendor/shared` (`nav.ts` is allowed).
 - **Repo rules (AGENTS.md):** edit to an existing file in `vendor/shared/` or `db/migrations/`;
   lockfile changed without a matching `package.json` change.
 - **Cross-cutting:** contract drift between server/client vendor copies; secret or key in code/logs;
