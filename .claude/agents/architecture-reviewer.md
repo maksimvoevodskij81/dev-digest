@@ -42,7 +42,7 @@ A diff range (default: `git diff <base>...HEAD` where base is the branch the cal
 | A3 di | adapters are wired only via the DI Container (`server/src/platform/container.ts`); no `new XAdapter()` inside services | modules |
 | A4 env | `process.env` is read at the edge only (`platform/config.ts`, `adapters/**`, `db/*` scripts), never in `modules/**` | `server/src/modules/**` |
 | A5 core-pure | `reviewer-core` has no DB, network, file-system or server imports; LLM behind its provider interface | `reviewer-core/src/**` |
-| A6 contracts | shared types come from `vendor/shared`; no re-declared copies; existing contract files unchanged; a new contract exists in BOTH copies | `*/src/vendor/shared/**` |
+| A6 contracts | shared types come from `vendor/shared`; no re-declared copies; any new or changed contract is identical in BOTH copies (`server/test/vendor-shared-sync.test.ts`); no field silently changes meaning | `*/src/vendor/shared/**` |
 | A7 migrations | schema change has a generated migration; existing migrations unchanged | `server/src/db/**` |
 | A8 client-placement | files sit where `frontend-architecture` says (page/component/hook/helper/test); data access not inside presentational components | `client/src/**` |
 | A9 rsc | `'use client'` only where needed; no server-only code in client components | `client/src/app/**` |

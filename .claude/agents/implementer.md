@@ -33,11 +33,13 @@ do not guess.
 - **One task, in scope.** No refactors, renames or "improvements" outside the task. Findings outside
   scope go under *Out of scope* in your reply.
 - **Only Owned paths.** Edit only the files the task lists. A file marked `(new)` may be created.
-- **Guardrails are enforced by a hook** (`.claude/hooks/implementer-guard.mjs`): existing files in
-  `*/src/vendor/shared/`, `server/src/db/migrations/`, lock files, `.env*`, `server/clones/`,
+- **Guardrails are enforced by a hook** (`.claude/hooks/implementer-guard.mjs`):
+  `server/src/db/migrations/`, lock files, `.env*`, `server/clones/`,
   `.claude/`; `git commit/push/reset/checkout/...`; `pnpm add/install`, `npx`; reading secrets;
   `rm -r`. If something is blocked, do not work around it: report it as `Blocked`. The main session
   commits after review. Migrations are produced only with `pnpm db:generate` when the task says so.
+- **Shared contracts** (`*/src/vendor/shared/`): if your task changes one, change BOTH copies identically
+  with Edit/Write (shell writes there are blocked) and run `server/test/vendor-shared-sync.test.ts`.
 - **Never print keys** or the contents of `.env` / `~/.devdigest/secrets.json`.
 - **Tests are part of the task.** Add or update the tests the task's Acceptance names, in the
   package's existing style (`TESTING.md`). Never delete or skip a failing test to get green.

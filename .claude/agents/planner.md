@@ -37,9 +37,10 @@ possibly in parallel on the same branch. You design; you do not implement.
   isolation; if two tasks must touch one file, make one depend on the other.
 - **Measurable acceptance.** No "clean", "fast" or "nice" without a check (test name, command result,
   observable behaviour). Every requirement maps to at least one task.
-- **Respect the repo's do-not-touch list** (`AGENTS.md`): existing files in `*/src/vendor/shared/`,
+- **Respect the repo's do-not-touch list** (`AGENTS.md`):
   `server/src/db/migrations/` (generate with `pnpm db:generate`, never hand-edit), lock files,
-  `.env`, `server/clones/`. Shared contracts are extended with NEW files in BOTH copies.
+  `.env`, `server/clones/`. A shared-contract change (new file or edit) lists BOTH copies (`server/` and `client/src/vendor/shared/`)
+  in one task's Owned paths; acceptance includes `server/test/vendor-shared-sync.test.ts`.
 - **Stay in scope.** Out-of-scope discoveries go under *Risks*; do not grow the plan silently.
 - **No claim without a locator.** When the plan relies on existing code, cite `path:line` you read.
 

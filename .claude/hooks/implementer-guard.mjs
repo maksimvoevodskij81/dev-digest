@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 // PreToolUse guard for the `implementer` subagent (defense in depth, not a sandbox).
 // - Write/Edit: blocks the repo's do-not-touch paths (AGENTS.md) and anything
-//   outside the project. New files in vendor/shared/ are allowed; existing ones are not.
+//   outside the project. vendor/shared/ edits are allowed: both copies must change together
+//   (server/test/vendor-shared-sync.test.ts enforces it), not this hook.
 // - Bash: blocks git history/branch mutations (the main session commits),
 //   dependency changes, reading secrets, recursive deletes, and shell writes
 //   into protected paths.
 // Self-test: node .claude/hooks/implementer-guard.mjs --self-test
-import fs from 'node:fs';
-import path from 'node:path';
 import { projectRoot, relToRoot, runHook } from './guard-utils.mjs';
 
 // Case-insensitive on purpose: on Windows `Server/SRC/...` is the same file.
@@ -19,15 +18,11 @@ const PROTECTED = [
   [/^\.claude\//i, 'agents may not edit their own guardrails'],
   [/^\.git\//i, '.git internals'],
 ];
-const VENDOR_SHARED = /^(server|client)\/src\/vendor\/shared\//i;
 
-export function checkPath(root, filePath, exists = (p) => fs.existsSync(p)) {
+export function checkPath(root, filePath) {
   const rel = relToRoot(root, filePath);
   if (!rel) return `${filePath || '(no path)'} is outside the project`;
   for (const [re, why] of PROTECTED) if (re.test(rel)) return `${rel}: ${why}`;
-  if (VENDOR_SHARED.test(rel) && exists(path.resolve(root, filePath))) {
-    return `${rel}: existing vendor/shared contracts are never edited (add a NEW file instead)`;
-  }
   return null;
 }
 
@@ -66,12 +61,10 @@ export function checkCommand(command) {
 
 function selfTest() {
   const root = process.platform === 'win32' ? 'C:\\repo' : '/repo';
-  const existing = new Set(['server/src/vendor/shared/contracts.ts'].map((p) => path.resolve(root, p)));
-  const exists = (p) => existing.has(p);
-  const allowPaths = ['server/src/modules/x/service.ts', 'client/src/app/page.tsx', 'server/src/vendor/shared/new-contract.ts', 'docs/plans/a.md'];
+  const allowPaths = ['server/src/modules/x/service.ts', 'client/src/app/page.tsx', 'server/src/vendor/shared/new-contract.ts', 'server/src/vendor/shared/contracts/brief.ts', 'docs/plans/a.md'];
   const blockPaths = [
     'server/src/db/migrations/0012_x.sql', 'pnpm-lock.yaml', 'server/package-lock.json', '.env', 'server/.env.local',
-    'server/clones/repo/a.ts', '.claude/hooks/implementer-guard.mjs', 'server/src/vendor/shared/contracts.ts',
+    'server/clones/repo/a.ts', '.claude/hooks/implementer-guard.mjs',
     '../other/a.ts', '.git/config', 'Server/SRC/DB/Migrations/0012_x.sql', 'PNPM-LOCK.yaml', '.Claude/agents/x.md',
   ];
   const allowCmds = [
@@ -82,12 +75,12 @@ function selfTest() {
   const blockCmds = [
     'git commit -m x', 'git push', 'git -C server reset --hard', 'git checkout -- .', 'git stash', 'git -c x=y status',
     'pnpm add zod', 'npm install', 'pnpm i', 'npx some-pkg', 'cat server/.env', 'type .env', 'cat ~/.devdigest/secrets.json',
-    'rm -rf server/src', 'echo x > server/src/db/migrations/0001.sql', "sed -i 's/a/b/' server/src/vendor/shared/x.ts",
+    'rm -rf server/src', 'echo x > server/src/db/migrations/0001.sql', "sed -i 's/a/b/' server/src/db/migrations/0001.sql",
     'cp a.ts .claude/hooks/x.mjs', 'echo x >> pnpm-lock.yaml',
   ];
   let fail = 0;
-  for (const p of allowPaths) if (checkPath(root, p, exists)) { fail++; console.log('SHOULD ALLOW path:', p, '->', checkPath(root, p, exists)); }
-  for (const p of blockPaths) if (!checkPath(root, p, exists)) { fail++; console.log('SHOULD BLOCK path:', p); }
+  for (const p of allowPaths) if (checkPath(root, p)) { fail++; console.log('SHOULD ALLOW path:', p, '->', checkPath(root, p)); }
+  for (const p of blockPaths) if (!checkPath(root, p)) { fail++; console.log('SHOULD BLOCK path:', p); }
   for (const c of allowCmds) if (checkCommand(c)) { fail++; console.log('SHOULD ALLOW cmd:', c, '->', checkCommand(c)); }
   for (const c of blockCmds) if (!checkCommand(c)) { fail++; console.log('SHOULD BLOCK cmd:', c); }
   const a = allowPaths.length + allowCmds.length, b = blockPaths.length + blockCmds.length;

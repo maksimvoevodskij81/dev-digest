@@ -14,7 +14,8 @@ Fastify 5 + Drizzle + Postgres. Imports repos and PRs, indexes repos, runs revie
   (+ service.ts, repository.ts). Register it in src/modules/index.ts (static import).
 - Imports use the .js extension (ESM), also for .ts files.
 - Route schemas are the Zod contracts from src/vendor/shared. Contract first, then route.
-  New contract = new file in vendor/shared (and the same file in client/); never edit existing ones.
+  Any contract change (new file or edit) is made identically in server/ and client/ copies in the
+  same commit; test/vendor-shared-sync.test.ts fails otherwise.
 - External services (LLM, GitHub, git) sit behind the DI container (src/platform/container.ts).
   Tests use src/adapters/mocks.ts, never real keys.
 - A test that touches the DB must end in *.it.test.ts.
