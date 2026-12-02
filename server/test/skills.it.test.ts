@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+import { strToU8, zipSync } from 'fflate';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
@@ -88,6 +89,50 @@ d('skills (Postgres)', () => {
     const counts = (await app.inject({ method: 'GET', url: '/agents/skill-counts' })).json();
     expect(counts[security.id]).toBe(3);
     expect(counts[(await agentNamed('General Reviewer')).id]).toBe(0);
+  });
+
+  it('re-seed does not bring back a demo link the user removed', async () => {
+    const security = await agentNamed('Security Reviewer');
+    const before = (
+      await app.inject({ method: 'GET', url: `/agents/${security.id}/skills` })
+    ).json() as Array<{ skill_id: string }>;
+    const kept = before.slice(1).map((l) => l.skill_id); // user unlinks the first one
+    await app.inject({
+      method: 'POST',
+      url: `/agents/${security.id}/skills`,
+      payload: { skill_ids: kept },
+    });
+    await seed(pg.handle.db);
+    const after = (
+      await app.inject({ method: 'GET', url: `/agents/${security.id}/skills` })
+    ).json() as Array<{ skill_id: string }>;
+    expect(after.map((l) => l.skill_id)).toEqual(kept);
+    // restore for the following tests
+    await app.inject({
+      method: 'POST',
+      url: `/agents/${security.id}/skills`,
+      payload: { skill_ids: before.map((l) => l.skill_id) },
+    });
+  });
+
+  it('import accepts archives above the app-wide 1 MB body limit (up to the 5 MB contract)', async () => {
+    // Small SKILL.md + a ~2 MB incompressible asset: the request is far over 1 MB.
+    const asset = new Uint8Array(2 * 1024 * 1024).map(() => Math.floor(Math.random() * 256));
+    const zip = zipSync(
+      {
+        'SKILL.md': strToU8('---\nname: big-skill\ntype: custom\n---\n# Big\n- rule'),
+        'assets/blob.bin': asset,
+      },
+      { level: 0 },
+    );
+    const res = await app.inject({
+      method: 'POST',
+      url: '/skills/import',
+      payload: { filename: 'big.zip', content_base64: Buffer.from(zip).toString('base64') },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().name).toBe('big-skill');
+    expect(res.json().ignored_files).toContain('assets/blob.bin');
   });
 
   it('POST creates a row in Postgres (v1 + skill_versions v1); deleting the row hides it from GET', async () => {

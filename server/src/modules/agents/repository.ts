@@ -195,8 +195,14 @@ export class AgentsRepository {
       .from(t.agentSkills)
       .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
       .where(eq(t.agentSkills.agentId, agentId))
-      .orderBy(asc(t.agentSkills.order));
+      // skillId tiebreaker: the prompt order must be deterministic even if two links share an order.
+      .orderBy(asc(t.agentSkills.order), asc(t.agentSkills.skillId));
     return rows.map((r) => ({ skill: r.skill, order: r.order }));
+  }
+
+  /** Row-lock the agent inside a transaction so concurrent link edits on it serialize. */
+  async lockAgent(agentId: string, exec: DbExecutor): Promise<void> {
+    await exec.select({ id: t.agents.id }).from(t.agents).where(eq(t.agents.id, agentId)).for('update');
   }
 
   async skillIdsForAgent(agentId: string): Promise<string[]> {

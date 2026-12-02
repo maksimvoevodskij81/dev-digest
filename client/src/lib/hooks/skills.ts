@@ -131,13 +131,19 @@ export function useAgentSkillCounts() {
 
 /**
  * Replace an agent's whole ordered skill set. Optimistic: the links cache is
- * rewritten before the request and rolled back on failure (the global
- * mutation error toast reports the failure).
+ * rewritten before the request (the global mutation error toast reports failures).
+ *
+ * Safe for rapid consecutive edits (drag, drag, toggle): all calls share a
+ * `mutationKey`, and only the LAST in-flight mutation touches the cache on settle —
+ * an earlier response or rollback never overwrites a newer optimistic order.
  */
 export function useSetAgentSkills(agentId: string) {
   const qc = useQueryClient();
   const key = skillKeys.agentLinks(agentId);
+  const mutationKey = ["set-agent-skills", agentId] as const;
+  const isLastInFlight = () => qc.isMutating({ mutationKey }) === 1;
   return useMutation({
+    mutationKey,
     mutationFn: ({ skill_ids }: { skill_ids: string[] }) =>
       api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skill_ids }),
     onMutate: async ({ skill_ids }) => {
@@ -150,10 +156,15 @@ export function useSetAgentSkills(agentId: string) {
       return { previous };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx) qc.setQueryData(key, ctx.previous);
+      if (!isLastInFlight()) return; // a newer edit is pending — its settle refetches
+      if (ctx?.previous !== undefined) qc.setQueryData(key, ctx.previous);
+      else qc.invalidateQueries({ queryKey: key });
     },
-    onSuccess: (data) => qc.setQueryData(key, data),
+    onSuccess: (data) => {
+      if (isLastInFlight()) qc.setQueryData(key, data);
+    },
     onSettled: () => {
+      if (isLastInFlight()) qc.invalidateQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: skillKeys.list }); // agent_count
       qc.invalidateQueries({ queryKey: skillKeys.agentCounts });
     },

@@ -1,2 +1,3 @@
 export { AgentEditor, AgentEditor as default } from "./AgentEditor";
-export { TABS, resolveEditorTab } from "./constants";
+export { TABS } from "./constants";
+export { resolveEditorTab } from "./helpers";

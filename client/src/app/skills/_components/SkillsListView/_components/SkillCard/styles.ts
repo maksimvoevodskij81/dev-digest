@@ -24,13 +24,21 @@ export const s = {
     placeItems: "center",
     flexShrink: 0,
   }),
-  name: {
+  /** The skill name is the card's real <button> (opens the preview); styled as text. */
+  nameButton: {
     fontSize: 13.5,
     fontWeight: 600,
     flex: 1,
+    minWidth: 0,
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
+    textAlign: "left",
+    background: "none",
+    border: "none",
+    padding: 0,
+    color: "inherit",
+    cursor: "pointer",
   } satisfies CSSProperties,
   toggle: { display: "inline-flex", cursor: "pointer" } satisfies CSSProperties,
   srOnly: {

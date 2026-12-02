@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { diffStats, lineDiff } from "./helpers";
+import { computeDiff, diffStats, lineDiff } from "./helpers";
 
 const kinds = (old: string, next: string) => lineDiff(old, next).map((l) => `${l.kind[0]}:${l.text}`);
 
@@ -33,5 +33,30 @@ describe("lineDiff (LCS)", () => {
 
   it("counts added and removed lines", () => {
     expect(diffStats(lineDiff("a\nb\nc", "a\nc\nd\ne"))).toEqual({ added: 2, removed: 1 });
+  });
+
+  it("trims the common prefix/suffix so a one-line edit in a huge body stays cheap and exact", () => {
+    const big = Array.from({ length: 20_000 }, (_, i) => `line ${i}`);
+    const edited = [...big];
+    edited[10_000] = "changed";
+    const r = computeDiff(big.join("\n"), edited.join("\n"), 100);
+    expect(r.exact).toBe(true);
+    expect(diffStats(r.lines)).toEqual({ added: 1, removed: 1 });
+    expect(r.lines.find((l) => l.kind === "add")).toEqual({ kind: "add", text: "changed", newNo: 10_001 });
+  });
+
+  it("falls back to a coarse removed/added block when the middle exceeds the cell cap", () => {
+    const r = computeDiff("a\nb\nc\nd", "w\nx\ny\nz", 4);
+    expect(r.exact).toBe(false);
+    expect(diffStats(r.lines)).toEqual({ added: 4, removed: 4 });
+  });
+
+  it("keeps line numbers right after the trimmed suffix", () => {
+    expect(computeDiff("a\nb\nc", "a\nx\ny\nc").lines.at(-1)).toEqual({
+      kind: "same",
+      text: "c",
+      oldNo: 3,
+      newNo: 4,
+    });
   });
 });

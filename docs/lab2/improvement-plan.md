@@ -119,6 +119,20 @@ No `db.transaction(` anywhere in `modules/` or `platform/`.
   VerdictBanner, RunHistory, run-cost-badge are fully translated with colocated tests;
   URL state in search params; loading/error/empty states on PR list & detail.
 
+## 3b. Deferred from the Lab 2 `pr-self-review` (2026-12-02)
+W1–W7 of that review were fixed before the PR; these were consciously deferred:
+
+| # | Sev | Where | Problem | Fix | Effort |
+|---|---|---|---|---|---|
+| L2.1 (W8) | WARNING | `skills(workspace_id, name)` | Name uniqueness is check-then-insert; concurrent creates/renames can duplicate | New migration with a unique index; map pg `23505` → `ValidationError` | M |
+| L2.2 (W9) | WARNING | `client/src/app/agents/[id]/page.tsx` | Fat page (pre-existing) got more orchestration | `AgentEditorView` + thin page | M |
+| L2.3 | INFO | `skills/helpers.ts` zip import | Decompressed-size guard relies on fflate's fixed output buffer | Assert `data.length` after inflate + test for an oversized declared entry; normalise `\` → `/` once | S |
+| L2.4 | INFO | `run-executor.ts` | Imported (non-manual) skill bodies go into the prompt unwrapped | Wrap non-`manual` bodies in the untrusted delimiter, or document the trust decision | S |
+| L2.5 | INFO | `client/src/app/skills/[id]/page.tsx` | `"use client"` only for `useParams` | Server page that awaits `params` and renders `<SkillEditor id>` | S |
+| L2.6 | INFO | `components/confirm-modal` | `ConfirmDeleteModal` is also used for Restore | Rename to `ConfirmModal` (keep alias) | S |
+| L2.7 | INFO | `SkillsTab` | "Moved X to N" is announced before the save succeeds | Announce on success / announce rollback on error | S |
+| L2.8 | INFO | `pr-self-review/gate.md` | On Windows 8 legacy unit tests always fail → gate is always red | Baseline of known failures per platform | S |
+
 ## 4. Suggested order (after Lab 2 / HW 2, if time allows)
 1. Section 0 — inside the Skills feature (Lab 2).
 2. Quick S-wins: 1.15, 1.17, 2.10, 2.11, 2.13, 2.17.

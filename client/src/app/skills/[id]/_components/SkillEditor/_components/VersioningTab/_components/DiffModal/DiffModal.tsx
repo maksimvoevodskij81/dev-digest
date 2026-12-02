@@ -4,7 +4,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Modal } from "@devdigest/ui";
-import { diffStats, lineDiff } from "../../helpers";
+import { computeDiff, diffStats } from "../../helpers";
 import { s } from "./styles";
 
 const SIGN = { same: " ", add: "+", del: "-" } as const;
@@ -23,8 +23,8 @@ export function DiffModal({
   onClose: () => void;
 }) {
   const t = useTranslations("skills");
-  const lines = lineDiff(fromBody, toBody);
-  const { added, removed } = diffStats(lines);
+  const { lines, exact } = React.useMemo(() => computeDiff(fromBody, toBody), [fromBody, toBody]);
+  const { added, removed } = React.useMemo(() => diffStats(lines), [lines]);
   return (
     <Modal
       width={920}
@@ -45,6 +45,11 @@ export function DiffModal({
         </div>
       }
     >
+      {!exact && (
+        <div role="note" style={s.same}>
+          {t("versions.approxDiff")}
+        </div>
+      )}
       {added + removed === 0 ? (
         <div style={s.same}>{t("versions.noDiff")}</div>
       ) : (

@@ -46,10 +46,19 @@ describe("SkillCard", () => {
     expect(screen.getByText("Manual")).toBeInTheDocument();
   });
 
-  it("opens on click", () => {
+  it("opens on click anywhere on the card", () => {
     const h = setup();
     fireEvent.click(screen.getByTestId("skill-card"));
     expect(h.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("is keyboard-accessible: the name is a real button, no nested interactive role", () => {
+    const h = setup();
+    const open = screen.getByRole("button", { name: "secret-leakage-gate" });
+    fireEvent.click(open);
+    expect(h.onOpen).toHaveBeenCalledTimes(1); // once — no double fire via the card
+    expect(screen.getByTestId("skill-card")).not.toHaveAttribute("role");
+    expect(screen.getByTestId("skill-card")).not.toHaveAttribute("tabindex");
   });
 
   it("toggles enabled without opening the card", () => {

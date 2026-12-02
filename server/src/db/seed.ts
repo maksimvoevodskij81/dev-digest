@@ -227,33 +227,48 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
 
   // ---- demo skills (Lab 2) + links to the Security Reviewer ----
   const skillIds = new Map<string, string>();
+  let insertedAnySkill = false;
   for (const s of SEED_SKILLS) {
-    let [row] = await db
+    const [existing] = await db
       .select()
       .from(t.skills)
       .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, s.name)));
-    if (!row) {
-      [row] = await db
+    if (existing) {
+      skillIds.set(s.name, existing.id);
+      continue;
+    }
+    // Skill + its v1 history row together: a failure never leaves a skill without history.
+    const row = await db.transaction(async (tx) => {
+      const [inserted] = await tx
         .insert(t.skills)
         .values({ workspaceId, ...s, source: 'manual', version: 1 })
         .returning();
-      await db
-        .insert(t.skillVersions)
-        .values({ skillId: row!.id, version: 1, body: s.body })
-        .onConflictDoNothing();
-    }
-    skillIds.set(s.name, row!.id);
+      await tx.insert(t.skillVersions).values({ skillId: inserted!.id, version: 1, body: s.body });
+      return inserted!;
+    });
+    skillIds.set(s.name, row.id);
+    insertedAnySkill = true;
   }
+  // Demo links only on the first seed of the catalog — a re-seed must not bring back
+  // links the user removed (or collide with orders they set).
   const [security] = await db
     .select()
     .from(t.agents)
     .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Security Reviewer')));
-  if (security) {
-    for (const [order, name] of SECURITY_REVIEWER_SKILLS.entries()) {
-      await db
-        .insert(t.agentSkills)
-        .values({ agentId: security.id, skillId: skillIds.get(name)!, order })
-        .onConflictDoNothing();
+  if (security && insertedAnySkill) {
+    const [anyLink] = await db
+      .select({ skillId: t.agentSkills.skillId })
+      .from(t.agentSkills)
+      .where(eq(t.agentSkills.agentId, security.id))
+      .limit(1);
+    if (!anyLink) {
+      await db.insert(t.agentSkills).values(
+        SECURITY_REVIEWER_SKILLS.map((name, order) => ({
+          agentId: security.id,
+          skillId: skillIds.get(name)!,
+          order,
+        })),
+      );
     }
   }
 

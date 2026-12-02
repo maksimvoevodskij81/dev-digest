@@ -98,13 +98,22 @@ export function ImportSkillModal({ onClose, onCreated }: { onClose: () => void; 
               accept={IMPORT_ACCEPT}
               aria-label={t("import.fileLabel")}
               disabled={busy}
-              onChange={(e) => void onFile(e.target.files?.[0])}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = ""; // let the user pick the same file again after an error
+                void onFile(file);
+              }}
               style={s.file}
             />
             {busy && <div style={s.note}>{t("import.reading")}</div>}
             {localError && (
               <div role="alert" style={s.error}>
                 {t(`import.${localError}`)}
+              </div>
+            )}
+            {!localError && preview.isError && (
+              <div role="alert" style={s.error}>
+                {t("import.previewFailed", { reason: preview.error.message })}
               </div>
             )}
           </FormField>

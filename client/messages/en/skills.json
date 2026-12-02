@@ -87,7 +87,8 @@
     "save": "Save skill",
     "saving": "Saving…",
     "cancel": "Cancel",
-    "saved": "Imported “{name}” (v1)"
+    "saved": "Imported “{name}” (v1)",
+    "previewFailed": "Could not read this file: {reason}"
   },
   "detail": {
     "crumbSkill": "Skill",
@@ -137,7 +138,8 @@
     "restoreConfirm": "Restore",
     "restoring": "Restoring…",
     "cancel": "Cancel",
-    "restored": "Restored v{version} as v{next}"
+    "restored": "Restored v{version} as v{next}",
+    "approxDiff": "The change is too large for a line-by-line diff — showing the changed block as removed and added lines."
   },
   "drawer": {
     "title": "Add a skill",

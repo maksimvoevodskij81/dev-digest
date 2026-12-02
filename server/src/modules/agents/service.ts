@@ -168,6 +168,7 @@ export class AgentsService {
       throw new ValidationError('skill_ids contains duplicates');
     }
     const links = await this.container.db.transaction(async (tx) => {
+      await this.repo.lockAgent(agentId, tx);
       await this.requireSkillsInWorkspace(workspaceId, skillIds, tx);
       await this.repo.setSkills(agentId, skillIds, tx);
       return this.repo.linkedSkills(agentId, tx);
@@ -175,7 +176,11 @@ export class AgentsService {
     return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
   }
 
-  /** Link a single skill (append or set order) — additive to existing links. */
+  /**
+   * Link a single skill (append or set order) — additive to existing links.
+   * One transaction with the agent row locked: concurrent link calls cannot read the
+   * same `existing.length` and save duplicate orders, and a skill deleted mid-way is a 404.
+   */
   async linkSkill(
     workspaceId: string,
     agentId: string,
@@ -183,11 +188,15 @@ export class AgentsService {
     order?: number,
   ): Promise<AgentSkillLink[]> {
     await this.requireAgent(workspaceId, agentId);
-    await this.requireSkillsInWorkspace(workspaceId, [skillId]);
-    const existing = await this.repo.linkedSkills(agentId);
-    const resolvedOrder = order ?? existing.length;
-    await this.repo.linkSkill(agentId, skillId, resolvedOrder);
-    return this.linksOf(agentId);
+    const links = await this.container.db.transaction(async (tx) => {
+      await this.repo.lockAgent(agentId, tx);
+      await this.requireSkillsInWorkspace(workspaceId, [skillId], tx);
+      const existing = await this.repo.linkedSkills(agentId, tx);
+      const resolvedOrder = order ?? existing.length;
+      await this.repo.linkSkill(agentId, skillId, resolvedOrder, tx);
+      return this.repo.linkedSkills(agentId, tx);
+    });
+    return links.map((l) => ({ agent_id: agentId, skill_id: l.skill.id, order: l.order }));
   }
 
   private async linksOf(agentId: string): Promise<AgentSkillLink[]> {

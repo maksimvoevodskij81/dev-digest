@@ -27,27 +27,27 @@ export function SkillCard({
   const TypeIcon = Icon[SKILL_TYPE_ICON[skill.type]];
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
+  // Accessible card pattern: the name is the one real button that opens the preview;
+  // the toggle and delete are sibling controls (no interactive content nested inside
+  // a role="button"). A click anywhere else on the card is a mouse-only shortcut.
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      data-testid="skill-card"
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      style={s.card(!!active, skill.enabled)}
-    >
+    <div data-testid="skill-card" onClick={onOpen} style={s.card(!!active, skill.enabled)}>
       <div style={s.headerRow}>
-        <div style={s.iconBox(color)}>
+        <div style={s.iconBox(color)} aria-hidden>
           <TypeIcon size={15} />
         </div>
-        <span className="mono" style={s.name}>
+        <button
+          type="button"
+          className="mono"
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          style={s.nameButton}
+        >
           {skill.name}
-        </span>
+        </button>
         <label onClick={stop} onKeyDown={stop} style={s.toggle} title={t("card.toggle", { name: skill.name })}>
           <span style={s.srOnly}>{t("card.toggle", { name: skill.name })}</span>
           <Toggle on={skill.enabled} onChange={onToggle} size={14} />

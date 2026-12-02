@@ -9,6 +9,7 @@ import {
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { SkillsService } from './service.js';
+import { SKILL_IMPORT_BODY_LIMIT } from './constants.js';
 
 /**
  * Skills module (Lab 2, spec §4.2). Thin delivery layer: context + one service call.
@@ -37,7 +38,10 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     return skill;
   });
 
-  app.post('/skills/import', { schema: { body: SkillImportRequest } }, async (req) => {
+  app.post(
+    '/skills/import',
+    { schema: { body: SkillImportRequest }, bodyLimit: SKILL_IMPORT_BODY_LIMIT },
+    async (req) => {
     await getContext(app.container, req);
     return service.previewImport(req.body);
   });
