@@ -9,6 +9,8 @@ type: rubric
 Old contracts are retired in steps, never silently.
 
 ## Rules
+0. Always a SEPARATE finding, even when breaking-change already reported the removal: say which old
+   contract needs an alias/adapter, a Deprecation/Sunset header and a changelog entry.
 1. Removing an endpoint/field that clients use, with no prior deprecation in the codebase → CRITICAL.
 2. Replacing a contract: the old one must stay working as an alias/adapter for at least one release.
 3. Mark the old contract as deprecated where clients can see it:
