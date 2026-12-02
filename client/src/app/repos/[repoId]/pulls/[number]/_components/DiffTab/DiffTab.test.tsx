@@ -125,7 +125,7 @@ describe("DiffTab grouped view", () => {
     ]);
     // protects: each header carries its file count
     expect(within(headers[0]!).getByText("2 files")).toBeInTheDocument();
-    expect(within(headers[4]!).getByText("1 files")).toBeInTheDocument();
+    expect(within(headers[4]!).getByText("1 file")).toBeInTheDocument();
     // protects: lock file lives under Boilerplate
     const boiler = screen.getByTestId("smart-diff-group-boilerplate");
     expect(within(boiler).getByText("pnpm-lock.yaml")).toBeInTheDocument();

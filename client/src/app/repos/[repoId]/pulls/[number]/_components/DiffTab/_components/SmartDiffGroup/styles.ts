@@ -1,18 +1,21 @@
 import type { CSSProperties } from "react";
+import { PR_HEADER_HEIGHT_VAR } from "../../../PrDetailHeader/constants";
 
 export const s = {
   group: { marginBottom: 16 } as CSSProperties,
   header: {
     position: "sticky",
-    top: 0,
+    // Stick right under the sticky PR header (its height is published by PrDetailHeader).
+    top: `var(${PR_HEADER_HEIGHT_VAR}, 0px)`,
     zIndex: 5,
     display: "flex",
     alignItems: "center",
     gap: 10,
     padding: "8px 12px",
     marginBottom: 8,
-    background: "var(--bg, #fff)",
-    borderBottom: "1px solid var(--border, #e5e7eb)",
+    background: "var(--bg-primary)",
+    color: "var(--text-primary)",
+    borderBottom: "1px solid var(--border)",
     fontSize: 13,
     fontWeight: 600,
   } as CSSProperties,

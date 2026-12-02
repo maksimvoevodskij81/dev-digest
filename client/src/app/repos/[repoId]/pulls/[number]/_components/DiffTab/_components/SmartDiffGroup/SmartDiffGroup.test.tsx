@@ -26,7 +26,7 @@ describe("SmartDiffGroup header", () => {
     const header = screen.getByTestId("smart-diff-group-header");
     // protects: role label and file count are shown in the header
     expect(within(header).getByText("Core")).toBeInTheDocument();
-    expect(within(header).getByText("1 files")).toBeInTheDocument();
+    expect(within(header).getByText("1 file")).toBeInTheDocument();
     // protects: counter shows the number of files with findings
     expect(within(header).getByTitle("2 files with findings")).toHaveTextContent("2");
     cleanup();

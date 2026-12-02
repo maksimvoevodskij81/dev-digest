@@ -31,13 +31,13 @@ export function SmartDiffGroup({
     <div style={s.group} data-testid={`smart-diff-group-${role}`}>
       <div style={s.header} data-testid="smart-diff-group-header">
         <span>{t(ROLE_LABEL_KEY[role])}</span>
+        <span style={s.count}>{t("smartDiff.filesCount", { count: files.length })}</span>
         {reviewed && findingFiles > 0 ? (
           <span style={s.counter} title={t("smartDiff.filesWithFindings", { count: findingFiles })}>
             <span style={s.dot(SEV.CRITICAL.c)} aria-hidden />
-            <span>{findingFiles}</span>
+            <span>{t("smartDiff.withFindings", { count: findingFiles })}</span>
           </span>
         ) : null}
-        <span style={s.count}>{t("smartDiff.filesCount", { count: files.length })}</span>
       </div>
       {files.length > 0 ? (
         <DiffViewer

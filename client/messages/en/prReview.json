@@ -58,14 +58,14 @@
     "boilerplateLabel": "Boilerplate",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
-    "filesCount": "{count} files",
+    "filesCount": "{count, plural, one {# file} other {# files}}",
     "findingLines": "{count} finding-lines",
     "groupedByRole": "Smart Diff · grouped by role",
     "testsLabel": "Tests",
     "docsLabel": "Docs",
     "originalOrder": "Original order",
     "groupByRole": "Group by role",
-    "filesWithFindings": "{count} files with findings",
+    "filesWithFindings": "{count, plural, one {# file with findings} other {# files with findings}}",
     "fileHasFindings": "Has findings",
     "notReviewed": "Review not run yet - run a review to see findings in the diff",
     "outsideDiffTitle": "Findings outside the diff",
@@ -76,7 +76,8 @@
     },
     "showComments": "Show comments ({count})",
     "hideComments": "Hide comments ({count})",
-    "loadError": "Couldn't group files - showing original order"
+    "loadError": "Couldn't group files - showing original order",
+    "withFindings": "{count} with findings"
   },
   "list": {
     "breadcrumb": "Pull Requests",
