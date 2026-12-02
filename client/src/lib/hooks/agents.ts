@@ -76,6 +76,9 @@ export function useDeleteAgent() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: ["agents"] });
       qc.removeQueries({ queryKey: ["agent", id] });
+      qc.removeQueries({ queryKey: ["agent-skill-links", id] });
+      qc.invalidateQueries({ queryKey: ["agent-skill-counts"] });
+      qc.invalidateQueries({ queryKey: ["skills"] }); // agent_count drops
     },
   });
 }

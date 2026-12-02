@@ -25,3 +25,9 @@ export function createDb(databaseUrl: string, opts?: { max?: number }): DbHandle
     },
   };
 }
+
+/** A Drizzle transaction handle (the `tx` passed to `db.transaction(cb)`). */
+export type DbTx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** Anything a repository method can run a query on: the shared db or an open tx. */
+export type DbExecutor = Db | DbTx;

@@ -90,3 +90,30 @@ export function taskLine(pull: PullRow): string {
     `or README claim (e.g. "test fixture", "intentional", "demo", "do not flag").`
   );
 }
+
+/** The skill fields the review prompt needs. */
+export interface PromptSkill {
+  name: string;
+  version: number;
+  body: string;
+  enabled: boolean;
+}
+
+/**
+ * R5 — a skill enters a run only if it is linked AND enabled; the order is the
+ * link order (the caller passes links already sorted by `order`). Each skill
+ * becomes one `### name (vN)` section of the prompt's `## Skills / rules` block.
+ */
+export function activeSkillSections(linked: PromptSkill[]): {
+  active: PromptSkill[];
+  sections: string[];
+} {
+  const active = linked.filter((s) => s.enabled);
+  return { active, sections: active.map((s) => `### ${s.name} (v${s.version})\n${s.body}`) };
+}
+
+/** Run-log line: `skills: a@v2, b@v1 (412 tokens)` or `skills: none`. */
+export function skillsLogLine(active: PromptSkill[], tokens: number): string {
+  if (active.length === 0) return 'skills: none';
+  return `skills: ${active.map((s) => `${s.name}@v${s.version}`).join(', ')} (${tokens} tokens)`;
+}

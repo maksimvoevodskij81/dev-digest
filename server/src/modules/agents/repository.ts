@@ -1,5 +1,5 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
-import type { Db } from '../../db/client.js';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Db, DbExecutor } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
@@ -189,14 +189,20 @@ export class AgentsRepository {
   // ---- agent_skills link table (A2 owns the agent side) -------------------
 
   /** Skills linked to an agent, in `order` ascending. */
-  async linkedSkills(agentId: string): Promise<LinkedSkillRow[]> {
-    const rows = await this.db
+  async linkedSkills(agentId: string, exec: DbExecutor = this.db): Promise<LinkedSkillRow[]> {
+    const rows = await exec
       .select({ skill: t.skills, order: t.agentSkills.order })
       .from(t.agentSkills)
       .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
       .where(eq(t.agentSkills.agentId, agentId))
-      .orderBy(asc(t.agentSkills.order));
+      // skillId tiebreaker: the prompt order must be deterministic even if two links share an order.
+      .orderBy(asc(t.agentSkills.order), asc(t.agentSkills.skillId));
     return rows.map((r) => ({ skill: r.skill, order: r.order }));
+  }
+
+  /** Row-lock the agent inside a transaction so concurrent link edits on it serialize. */
+  async lockAgent(agentId: string, exec: DbExecutor): Promise<void> {
+    await exec.select({ id: t.agents.id }).from(t.agents).where(eq(t.agents.id, agentId)).for('update');
   }
 
   async skillIdsForAgent(agentId: string): Promise<string[]> {
@@ -205,8 +211,13 @@ export class AgentsRepository {
   }
 
   /** Link a skill to an agent at a given order (idempotent: upserts order). */
-  async linkSkill(agentId: string, skillId: string, order: number): Promise<void> {
-    await this.db
+  async linkSkill(
+    agentId: string,
+    skillId: string,
+    order: number,
+    exec: DbExecutor = this.db,
+  ): Promise<void> {
+    await exec
       .insert(t.agentSkills)
       .values({ agentId, skillId, order })
       .onConflictDoUpdate({
@@ -226,11 +237,43 @@ export class AgentsRepository {
    * order = index. Used by the "Skills" editor tab (attach/reorder). Skills not in
    * the list are unlinked.
    */
-  async setSkills(agentId: string, skillIds: string[]): Promise<void> {
-    await this.db.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+  async setSkills(
+    agentId: string,
+    skillIds: string[],
+    exec: DbExecutor = this.db,
+  ): Promise<void> {
+    await exec.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
     if (skillIds.length === 0) return;
-    await this.db
+    await exec
       .insert(t.agentSkills)
       .values(skillIds.map((skillId, i) => ({ agentId, skillId, order: i })));
+  }
+
+  /** Of `skillIds`, the ones that exist in `workspaceId` (R4 ownership check). */
+  async skillIdsInWorkspace(
+    workspaceId: string,
+    skillIds: string[],
+    exec: DbExecutor = this.db,
+  ): Promise<string[]> {
+    if (skillIds.length === 0) return [];
+    const rows = await exec
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, skillIds)));
+    return rows.map((r) => r.id);
+  }
+
+  /** agentId → number of linked skills for every agent of the workspace (one grouped query). */
+  async skillCounts(workspaceId: string): Promise<Array<{ agentId: string; count: number }>> {
+    const rows = await this.db
+      .select({
+        agentId: t.agents.id,
+        count: sql<number>`count(${t.agentSkills.skillId})::int`,
+      })
+      .from(t.agents)
+      .leftJoin(t.agentSkills, eq(t.agentSkills.agentId, t.agents.id))
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .groupBy(t.agents.id);
+    return rows.map((r) => ({ agentId: r.agentId, count: Number(r.count) }));
   }
 }

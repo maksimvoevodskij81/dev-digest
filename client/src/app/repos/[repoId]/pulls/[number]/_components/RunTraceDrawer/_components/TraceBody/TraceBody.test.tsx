@@ -1,0 +1,57 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { RunTrace } from "@devdigest/shared";
+import messages from "../../../../../../../../../../messages/en/runs.json";
+import prReview from "../../../../../../../../../../messages/en/prReview.json";
+import { TraceBody } from "./TraceBody";
+
+afterEach(cleanup);
+
+const SKILLS = "### secret-leakage-gate (v2)\nNever log secrets.\n\n### lethal-trifecta (v1)\nFlag untrusted input + private data + egress.";
+
+const trace = (skills: string | null): RunTrace => ({
+  config: { agent: "Security", version: "1", provider: "openai", model: "gpt-4.1", pr: 1, source: "local" },
+  stats: { duration_ms: 1000, tokens_in: 10, tokens_out: 5, findings: 0, grounding: "0/0 passed" },
+  prompt_assembly: { system: "You are a reviewer.", skills, memory: null, specs: null, user: "diff" },
+  tool_calls: [],
+  raw_output: "",
+  memory_pulled: [],
+  specs_read: [],
+  log: [],
+});
+
+function renderBody(skills: string | null) {
+  render(
+    <NextIntlClientProvider locale="en" messages={{ runs: messages, prReview }}>
+      <TraceBody trace={trace(skills)} findings={[]} />
+    </NextIntlClientProvider>,
+  );
+  fireEvent.click(screen.getByText("Prompt assembly"));
+}
+
+describe("TraceBody skills block", () => {
+  it("shows a ≈token badge for the skills block only (ceil(len / 4))", () => {
+    renderBody(SKILLS);
+    const block = screen.getByTestId("skills-prompt-block");
+    expect(within(block).getByText("Skills — enabled skill bodies")).toBeInTheDocument();
+    expect(within(block).getByText(`≈${Math.ceil(SKILLS.length / 4)} tokens`)).toBeInTheDocument();
+  });
+
+  it("renders one sub-block per `### name (vN)` skill, in order", () => {
+    renderBody(SKILLS);
+    const block = screen.getByTestId("skills-prompt-block");
+    const labels = within(block)
+      .getAllByText(/\(v\d+\)$/)
+      .map((el) => el.textContent);
+    expect(labels).toEqual(["secret-leakage-gate (v2)", "lethal-trifecta (v1)"]);
+  });
+
+  it("renders no skills block when the run had no skills", () => {
+    renderBody(null);
+    expect(screen.queryByTestId("skills-prompt-block")).toBeNull();
+    cleanup();
+    renderBody("");
+    expect(screen.queryByTestId("skills-prompt-block")).toBeNull();
+  });
+});

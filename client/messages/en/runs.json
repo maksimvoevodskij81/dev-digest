@@ -45,6 +45,8 @@
     "prompt": {
       "system": "System",
       "skills": "Skills (dynamic)",
+      "skillsTitle": "Skills — enabled skill bodies",
+      "skillsTokens": "≈{count} tokens",
       "memory": "Memory (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
       "specs": "Project context (dynamic)",

@@ -2,11 +2,13 @@ import 'dotenv/config';
 import { createDb, type Db } from './client.js';
 import * as t from './schema.js';
 import { eq, and } from 'drizzle-orm';
+import { pathToFileURL } from 'node:url';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
   PERFORMANCE_REVIEWER_PROMPT,
 } from './seed-prompts.js';
+import { SEED_SKILLS, SECURITY_REVIEWER_SKILLS } from './seed-skills.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -21,7 +23,10 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * with a few findings, and the three built-in agents (General + Security +
  * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
  *
- * Later milestones populate the other tables (skills, conventions, memory, eval,
+ * Lab 2 adds the demo skill catalog (./seed-skills.ts), three of them linked to
+ * the Security Reviewer.
+ *
+ * Later milestones populate the other tables (conventions, memory, eval,
  * …) once their features are built — they start empty here.
  */
 
@@ -220,11 +225,59 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     if (!existing) await db.insert(t.agents).values(a);
   }
 
+  // ---- demo skills (Lab 2) + links to the Security Reviewer ----
+  const skillIds = new Map<string, string>();
+  let insertedAnySkill = false;
+  for (const s of SEED_SKILLS) {
+    const [existing] = await db
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, s.name)));
+    if (existing) {
+      skillIds.set(s.name, existing.id);
+      continue;
+    }
+    // Skill + its v1 history row together: a failure never leaves a skill without history.
+    const row = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(t.skills)
+        .values({ workspaceId, ...s, source: 'manual', version: 1 })
+        .returning();
+      await tx.insert(t.skillVersions).values({ skillId: inserted!.id, version: 1, body: s.body });
+      return inserted!;
+    });
+    skillIds.set(s.name, row.id);
+    insertedAnySkill = true;
+  }
+  // Demo links only on the first seed of the catalog — a re-seed must not bring back
+  // links the user removed (or collide with orders they set).
+  const [security] = await db
+    .select()
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Security Reviewer')));
+  if (security && insertedAnySkill) {
+    const [anyLink] = await db
+      .select({ skillId: t.agentSkills.skillId })
+      .from(t.agentSkills)
+      .where(eq(t.agentSkills.agentId, security.id))
+      .limit(1);
+    if (!anyLink) {
+      await db.insert(t.agentSkills).values(
+        SECURITY_REVIEWER_SKILLS.map((name, order) => ({
+          agentId: security.id,
+          skillId: skillIds.get(name)!,
+          order,
+        })),
+      );
+    }
+  }
+
   return { workspaceId, userId };
 }
 
 // CLI entrypoint
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL: a plain `file://${argv[1]}` never matches on Windows (file:///C:/… vs file://C:…).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const url = process.env.DATABASE_URL;
   if (!url) {
     console.error('DATABASE_URL is required');

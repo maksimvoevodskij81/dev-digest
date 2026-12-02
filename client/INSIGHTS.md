@@ -5,23 +5,32 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 ## What Works
 
 ## What Doesn't Work
+- 2026-12-02 · typecheck + vitest stay green while `next dev` fails with "Can't resolve './knowledge.js'": vendor/shared contracts use ESM `./x.js` specifiers and only TYPE imports were erased before; the first VALUE import (a zod schema) needs webpack `resolve.extensionAlias` `.js → .ts` (added in next.config.mjs) — always open the page in a browser after adding a contract value import · evidence: client/next.config.mjs (webpack), client/src/vendor/shared/contracts/skills.ts:2
+- 2026-12-02 · Rendered markdown looked like plain text: Tailwind preflight resets h1–h4/ul/ol inside the `@devdigest/ui` `<Markdown>`; typography for `.dd-md` lives in app globals.css (primitive untouched) · evidence: client/src/app/globals.css (.dd-md)
 
 ## Codebase Patterns
 - 2026-11-24 · Per-run data on the PR page (cost, tokens) comes from `usePrRuns(prId)`, already loaded by page.tsx; child components call the same hook (shared React Query key `["pr-runs", prId]`) or get props from page.tsx — no new request · evidence: client/src/app/repos/[repoId]/pulls/[number]/page.tsx:46 (usePrRuns)
 - 2026-11-22 · `SeverityBadge` from `@devdigest/ui` already takes a `count` prop and `SEV[level].c` gives the severity color; reuse them for any per-severity UI instead of a new badge · evidence: client/src/vendor/ui/primitives/Badge.tsx:52 (SeverityBadge)
 
 ## Tool & Library Notes
+- 2026-12-02 · jsdom's `File` has no `arrayBuffer()`: component tests of file uploads must mock the byte-reading helper (e.g. `fileToBase64`) with `vi.mock("./helpers", async (orig) => ({...await orig(), fileToBase64: …}))`, keeping the real size checks · evidence: client/src/app/skills/_components/SkillsListView/_components/ImportSkillModal/ImportSkillModal.test.tsx
+- 2026-12-02 · `@devdigest/ui` `Toggle` has no aria-label prop and the kit `Modal`/`Drawer` × is hard-coded "Close" and ignores Esc; wrap Toggle in a `<label>` with visually hidden i18n text · evidence: client/src/app/skills/_components/SkillsListView/_components/SkillCard/SkillCard.tsx (label + srOnly)
 - 2026-11-22 · `@testing-library/user-event` is not installed in client; component tests use `fireEvent` from `@testing-library/react` (adding user-event means a lockfile change via pnpm) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx:2
 
 ## Decisions
+- 2026-12-02 · Agent Skills tab uses `Toggle` (not the design's checkbox): the link saves immediately (switch semantics) and checklist crit 37 says "тоггл"; when the design and the mentor checklist disagree, the checklist wins · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx, docs/lab2/skills-spec.md §10 D3
+- 2026-12-02 · Optimistic list edits that can fire in quick succession (drag, drag, toggle) share a `mutationKey` and only the last in-flight mutation writes or rolls back the cache (`qc.isMutating({mutationKey}) === 1`); otherwise an older response clobbers the newer order · evidence: client/src/lib/hooks/skills.ts (useSetAgentSkills), client/src/lib/hooks/skills.test.tsx
 - 2026-11-24 · Run cost is shown only where the written L01 lab asks: PR list COST column, verdict banner, run trace drawer; a cost next to each run's time in RunHistory was built, then removed at the user's request (the video prompts are not the spec) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/TraceBody/TraceBody.tsx (TraceBody)
 - 2026-11-25 · supersedes: 2026-11-24 · The mentor's reference DOES show cost per run in the Timeline ("16640 tok · $0.038" under the time), so RunHistory rows show tokens + cost again; the lab video prompts were the real spec after all · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/RunHistory/RunHistory.tsx (timeline.runCost)
 - 2026-11-22 · Severity counter buttons are disabled at count 0 but stay enabled while active, so the user can still clear a filter after hide-low drops that level to 0 · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:74 (FindingsPanel)
 
 ## Recurring Errors & Fixes
+- 2026-12-02 · `next dev` answers 500 "Jest worker encountered 2 child process exceptions, exceeding retry limit" for some routes while others work: the compile workers died (here under memory pressure while test suites ran in parallel) — not a code bug; kill the :3000 process and restart `pnpm dev` · evidence: client/next.config.mjs (dev server), session 2026-12-02
 
 ## Session Notes
 - 2026-11-22 · L01 severity counters in FindingsPanel (counts + click-to-filter + clear) · appended 3 entries (ui badge reuse, no user-event, active-counter decision); client tests 42/42 pass
 - 2026-11-24 · L01 Run Cost Badge (RunCostBadge in PR list, verdict banner, trace drawer) · appended 2 entries (shared runs cache, lab placement decision); client tests 56/56
+- 2026-12-02 · L02 Skills Lab pages, agent Skills tab, trace token badge + pr-self-review fixes · appended 6 entries (extensionAlias, .dd-md typography, jsdom File, Toggle/Modal a11y gaps, Toggle decision, concurrent optimistic edits); client tests 135/135
+- 2026-12-02 · HW2 Conventions page, cards, create-skill modal · appended 1 entry (Next dev worker crash = restart); client tests 171/171
 
 ## Open Questions
