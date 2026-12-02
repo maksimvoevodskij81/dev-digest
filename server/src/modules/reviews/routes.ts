@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { RunRequest } from '@devdigest/shared';
@@ -40,7 +41,7 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
       targets,
       req.log,
     );
-    return { pr_id: req.params.id, runs, reviews };
+    return { pullId: req.params.id, runs, reviews };
   });
 
   // ---- SSE: live run events (replay buffer first, then live; ends on done) -
@@ -126,10 +127,14 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
   });
 
   // ---- Reads --------------------------------------------------------------
-  app.get('/pulls/:id/reviews', { schema: { params: IdParams } }, async (req) => {
-    const { workspaceId } = await getContext(container, req);
-    return service.reviewsForPull(workspaceId, req.params.id);
-  });
+  app.get(
+    '/reviews',
+    { schema: { querystring: z.object({ pull_id: z.string().uuid() }) } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.reviewsForPull(workspaceId, req.query.pull_id);
+    },
+  );
 
   // ---- Delete a whole review run (one agent's pass) + its findings --------
   app.delete('/reviews/:id', { schema: { params: IdParams } }, async (req) => {
