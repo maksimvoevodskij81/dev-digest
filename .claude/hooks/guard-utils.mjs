@@ -16,14 +16,14 @@ export function projectRoot(payload) {
 }
 
 /**
- * Path of `file` relative to `root`, with forward slashes, lower-cased on Windows.
+ * Path of `file` relative to `root`, with forward slashes, in its original case
+ * (callers match case-insensitively: Windows paths are case-insensitive).
  * Returns null when the file resolves outside the project (incl. `..` traversal).
  */
 export function relToRoot(root, file) {
   if (typeof file !== 'string' || !file.trim()) return null;
   const abs = path.resolve(root, fromMsys(file));
-  let rel = path.relative(root, abs).replace(/\\/g, '/');
-  if (WIN) rel = rel.toLowerCase();
+  const rel = path.relative(root, abs).replace(/\\/g, '/');
   if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel)) return null;
   return rel;
 }

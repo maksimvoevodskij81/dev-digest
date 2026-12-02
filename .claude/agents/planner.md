@@ -18,7 +18,7 @@ hooks:
       hooks:
         - type: command
           # Fail closed: only Markdown under docs/plans/ may be written.
-          command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/plans-only-write.mjs" || exit 2'
+          command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/write-scope.mjs" --scope=plans || exit 2'
 ---
 
 # planner

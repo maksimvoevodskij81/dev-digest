@@ -10,15 +10,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot, relToRoot, runHook } from './guard-utils.mjs';
 
+// Case-insensitive on purpose: on Windows `Server/SRC/...` is the same file.
 const PROTECTED = [
-  [/^server\/src\/db\/migrations\//, 'migrations are generated, never hand-edited'],
-  [/(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/, 'lock files change only via the package manager'],
-  [/(^|\/)\.env(\.|$)/, '.env files hold secrets'],
-  [/^server\/clones\//, 'server/clones/ is runtime data'],
-  [/^\.claude\//, 'agents may not edit their own guardrails'],
-  [/^\.git\//, '.git internals'],
+  [/^server\/src\/db\/migrations\//i, 'migrations are generated, never hand-edited'],
+  [/(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/i, 'lock files change only via the package manager'],
+  [/(^|\/)\.env(\.|$)/i, '.env files hold secrets'],
+  [/^server\/clones\//i, 'server/clones/ is runtime data'],
+  [/^\.claude\//i, 'agents may not edit their own guardrails'],
+  [/^\.git\//i, '.git internals'],
 ];
-const VENDOR_SHARED = /^(server|client)\/src\/vendor\/shared\//;
+const VENDOR_SHARED = /^(server|client)\/src\/vendor\/shared\//i;
 
 export function checkPath(root, filePath, exists = (p) => fs.existsSync(p)) {
   const rel = relToRoot(root, filePath);
@@ -71,7 +72,7 @@ function selfTest() {
   const blockPaths = [
     'server/src/db/migrations/0012_x.sql', 'pnpm-lock.yaml', 'server/package-lock.json', '.env', 'server/.env.local',
     'server/clones/repo/a.ts', '.claude/hooks/implementer-guard.mjs', 'server/src/vendor/shared/contracts.ts',
-    '../other/a.ts', '.git/config',
+    '../other/a.ts', '.git/config', 'Server/SRC/DB/Migrations/0012_x.sql', 'PNPM-LOCK.yaml', '.Claude/agents/x.md',
   ];
   const allowCmds = [
     "cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'", 'cd client && pnpm test', 'pnpm typecheck',
