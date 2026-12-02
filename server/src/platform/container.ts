@@ -7,6 +7,7 @@ import type {
   Embedder,
   LLMProvider,
 } from '@devdigest/shared';
+import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import type { AppConfig } from './config.js';
 import type { Db } from '../db/client.js';
 import { JobRunner } from './jobs.js';
@@ -14,6 +15,7 @@ import { runBus, type RunBus } from './sse.js';
 import { LocalSecretsProvider } from '../adapters/secrets/local.js';
 import { LocalNoAuthProvider } from '../adapters/auth/local.js';
 import { OctokitGitHubClient } from '../adapters/github/octokit.js';
+import { GuardedWebFetchClient } from '../adapters/http/web-fetch.js';
 import { SimpleGitClient } from '../adapters/git/simple-git.js';
 import { RipgrepCodeIndex } from '../adapters/codeindex/ripgrep.js';
 import { OpenAIProvider } from '../adapters/llm/openai.js';
@@ -52,6 +54,8 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** Guarded outbound HTTP for the intent layer (tests inject MockWebFetchClient). */
+  webFetch?: WebFetchClient;
 }
 
 export class Container {
@@ -66,6 +70,7 @@ export class Container {
   private _github?: GitHubClient;
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
+  private _webFetch?: WebFetchClient;
   private llmCache = new Map<string, LLMProvider>();
 
   // Shared repositories for cross-cutting entities (agents, reviews/pulls,
@@ -94,6 +99,12 @@ export class Container {
       getToken: () => this.secrets.get('GITHUB_TOKEN'),
     });
     return this._git;
+  }
+
+  get webFetch(): WebFetchClient {
+    if (this.overrides.webFetch) return this.overrides.webFetch;
+    this._webFetch ??= new GuardedWebFetchClient();
+    return this._webFetch;
   }
 
   get agentsRepo(): AgentsRepository {

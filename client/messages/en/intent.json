@@ -1,0 +1,10 @@
+{
+  "title": "Intent",
+  "inScope": "In scope",
+  "outOfScope": "Out of scope",
+  "recompute": "Recompute",
+  "recomputing": "Recomputing…",
+  "emptyList": "Nothing listed",
+  "error": "Could not load the PR intent.",
+  "computing": "Computing intent…"
+}

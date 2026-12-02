@@ -1,0 +1,55 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  card: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+  } satisfies CSSProperties,
+  quote: {
+    margin: 0,
+    padding: "2px 0 2px 14px",
+    borderLeft: "3px solid var(--border)",
+    fontSize: 14,
+    lineHeight: 1.55,
+    color: "var(--text-secondary)",
+    fontStyle: "italic",
+  } satisfies CSSProperties,
+  lists: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: 16,
+  } satisfies CSSProperties,
+  listTitle: {
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+    marginBottom: 8,
+  } satisfies CSSProperties,
+  list: {
+    listStyle: "none",
+    margin: 0,
+    padding: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: 6,
+  } satisfies CSSProperties,
+  item: {
+    display: "flex",
+    gap: 8,
+    alignItems: "flex-start",
+    fontSize: 13,
+    lineHeight: 1.45,
+    color: "var(--text-secondary)",
+  } satisfies CSSProperties,
+  itemIcon: { flexShrink: 0, marginTop: 2 } satisfies CSSProperties,
+  muted: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+  errorText: { fontSize: 13, color: "var(--text-secondary)" } satisfies CSSProperties,
+  skeletons: { display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+} as const;

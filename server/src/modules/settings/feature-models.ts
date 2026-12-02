@@ -4,6 +4,7 @@ import {
   FeatureModelChoice,
   type FeatureModelId,
 } from '@devdigest/shared';
+import { REVIEW_INTENT_DEFAULT_MODEL } from '@devdigest/shared/contracts/intent-layer.js';
 import type { Container } from '../../platform/container.js';
 import * as t from '../../db/schema.js';
 import { rowsToSettings } from './helpers.js';
@@ -18,9 +19,18 @@ import { rowsToSettings } from './helpers.js';
  * constant, so behaviour is unchanged until a model is explicitly picked.
  */
 
-const DEFAULTS = Object.fromEntries(
-  FEATURE_MODELS.map((f) => [f.id, { provider: f.defaultProvider, model: f.defaultModel }]),
-) as Record<FeatureModelId, FeatureModelChoice>;
+const DEFAULTS = {
+  ...(Object.fromEntries(
+    FEATURE_MODELS.map((f) => [f.id, { provider: f.defaultProvider, model: f.defaultModel }]),
+  ) as Record<FeatureModelId, FeatureModelChoice>),
+  // The vendored registry (`FEATURE_MODELS`) still says openai/gpt-4.1 for review_intent, and
+  // existing vendor/shared files must not be edited. The effective default is DeepSeek V4 Flash
+  // (see contracts/intent-layer.ts); a workspace override still wins.
+  review_intent: {
+    provider: REVIEW_INTENT_DEFAULT_MODEL.provider,
+    model: REVIEW_INTENT_DEFAULT_MODEL.model,
+  },
+} satisfies Record<FeatureModelId, FeatureModelChoice>;
 
 /** The registry default (provider+model) for a feature — no DB read. */
 export function defaultFeatureModel(id: FeatureModelId): FeatureModelChoice {
