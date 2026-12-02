@@ -60,7 +60,23 @@
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
     "filesCount": "{count} files",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "testsLabel": "Tests",
+    "docsLabel": "Docs",
+    "originalOrder": "Original order",
+    "groupByRole": "Group by role",
+    "filesWithFindings": "{count} files with findings",
+    "fileHasFindings": "Has findings",
+    "notReviewed": "Review not run yet - run a review to see findings in the diff",
+    "outsideDiffTitle": "Findings outside the diff",
+    "lineLabel": {
+      "CRITICAL": "blocker",
+      "WARNING": "warning",
+      "SUGGESTION": "suggestion"
+    },
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})",
+    "loadError": "Couldn't group files - showing original order"
   },
   "list": {
     "breadcrumb": "Pull Requests",
