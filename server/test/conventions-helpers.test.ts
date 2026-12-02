@@ -212,6 +212,15 @@ describe('evidence gate — meaningful evidence only (pr-self-review)', () => {
     expect(applyEvidenceGate([cand('const')], [file]).dropped).toBe(1);
   });
 
+  it('counts non-whitespace chars, not chars other than the letter "s"', () => {
+    // 3 real chars padded with whitespace: must not pass the 8-char minimum.
+    expect(applyEvidenceGate([cand('  }\n  }\n  }  ')], [file]).dropped).toBe(1);
+    // 9 non-space chars, mostly "s": must be kept (old /s+/ stripped them to 2).
+    const sFile = { ...file, path: 'src/s.ts', content: 'const x = 1;\nsss.sssss\n' };
+    const r = applyEvidenceGate([{ ...cand('sss.sssss'), evidence_path: 'src/s.ts' }], [sFile]);
+    expect(r.dropped).toBe(0);
+  });
+
   it('drops snippets spanning more than 10 lines', () => {
     const long = file.content.split('\n').slice(0, 12).join('\n');
     expect(applyEvidenceGate([cand(long)], [file]).dropped).toBe(1);

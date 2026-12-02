@@ -178,7 +178,7 @@ export function applyEvidenceGate(
   let dropped = 0;
   for (const c of candidates) {
     const file = byPath.get(normalizeRelPath(c.evidence_path));
-    const meaningful = c.evidence_snippet.replace(/s+/g, '').length >= EVIDENCE_MIN_CHARS;
+    const meaningful = c.evidence_snippet.replace(/\s+/g, '').length >= EVIDENCE_MIN_CHARS;
     const lines = file && meaningful ? findSnippetLines(file.content, c.evidence_snippet) : null;
     // Trivial snippets (`}`, `import`) or whole-file dumps are not evidence of a convention.
     if (!file || !lines || lines.end - lines.start + 1 > EVIDENCE_MAX_LINES) {
