@@ -20,8 +20,7 @@ export const CLASSIFY_RULES: readonly { role: SmartDiffRole; patterns: readonly 
     patterns: [
       /\.lock$/, // *.lock
       /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/, // pnpm-lock.yaml, package-lock.json, yarn.lock
-      /^dist\//, // dist/**
-      /^build\//, // build/**
+      /(^|\/)(dist|build)\//, // dist/**, build/** at any depth (each package has its own build output)
       /(^|\/)__snapshots__\//, // **/__snapshots__/**
       /\.snap$/, // *.snap
       /(^|\/)[^/]*\.generated\.[^/]*$/, // *.generated.*

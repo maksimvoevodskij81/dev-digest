@@ -4,7 +4,8 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Icon } from "@devdigest/ui";
+import { Icon, SEV } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { AUTO_EXPAND_MAX_LINES } from "../constants";
 import { parsePatch, type Line } from "../helpers";
@@ -15,8 +16,10 @@ import {
   type CommentThread,
   type DiffCommentApi,
 } from "../comments";
-import { s, chevronFor } from "../styles";
+import { findingsForFile, partitionFindings, worstSeverity, type DiffFindingApi } from "../findings";
+import { s, chevronFor, fileDotFor } from "../styles";
 import { CodeLine } from "../CodeLine";
+import { UnanchoredFindings } from "../UnanchoredFindings";
 import { OutdatedComments } from "../OutdatedComments";
 
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
@@ -30,12 +33,50 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+/** Findings anchored to a given parsed line (undefined when none). */
+function findingsForLine(
+  ln: Line,
+  matched: Map<string, FindingRecord[]>
+): FindingRecord[] | undefined {
+  if (matched.size === 0) return undefined;
+  const out: FindingRecord[] = [];
+  for (const key of keysForLine(ln)) {
+    const list = matched.get(key);
+    if (list) out.push(...list);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+export function FileCard({
+  file,
+  commenting,
+  findings,
+  defaultOpen,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  findings?: DiffFindingApi;
+  defaultOpen?: boolean;
+}) {
   const t = useTranslations("shell");
+  const tp = useTranslations();
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    defaultOpen ?? (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+
+  const allFindings = findings?.findings;
+  const fileFindings = React.useMemo(
+    () => (allFindings ? findingsForFile(allFindings, file.path) : []),
+    [allFindings, file.path]
+  );
+  const { matchedFindings, unanchoredFindings } = React.useMemo(() => {
+    const renderedKeys = new Set<string>();
+    for (const ln of lines) for (const k of keysForLine(ln)) renderedKeys.add(k);
+    const p = partitionFindings(fileFindings, renderedKeys);
+    return { matchedFindings: p.matched, unanchoredFindings: p.unanchored };
+  }, [fileFindings, lines]);
+  const worst = worstSeverity(fileFindings);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -60,6 +101,13 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
         <span className="mono" style={s.filePath}>
           {file.path}
         </span>
+        {worst && fileFindings.length > 0 && (
+          <span
+            role="img"
+            aria-label={tp("prReview.smartDiff.fileHasFindings")}
+            style={fileDotFor(SEV[worst].c)}
+          />
+        )}
         <span className="mono tnum" style={s.fileStat}>
           <span style={s.addText}>+{file.additions}</span>{" "}
           <span style={s.delText}>−{file.deletions}</span>
@@ -85,8 +133,14 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                findings={findingsForLine(ln, matchedFindings)}
+                renderFinding={findings?.renderFinding}
+                show={findings?.show}
               />
             ))
+          )}
+          {findings && findings.show && (
+            <UnanchoredFindings findings={unanchoredFindings} renderFinding={findings.renderFinding} />
           )}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
         </div>
