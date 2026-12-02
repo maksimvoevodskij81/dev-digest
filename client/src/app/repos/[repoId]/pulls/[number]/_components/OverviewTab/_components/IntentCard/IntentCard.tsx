@@ -46,6 +46,8 @@ export function IntentCard({ prId }: IntentCardProps) {
   const t = useTranslations("intent");
   const { data, isLoading, isError } = useIntent(prId);
   const recompute = useRecomputeIntent(prId);
+  // A failed load or recompute must stay visible even when a cached intent is shown.
+  const failed = isError || recompute.isError;
 
   const action = (
     <Button
@@ -70,12 +72,17 @@ export function IntentCard({ prId }: IntentCardProps) {
             <Skeleton height={16} />
             <Skeleton height={16} width="70%" />
           </div>
-        ) : isError && !data ? (
+        ) : failed && !data ? (
           <div role="alert" style={s.errorText}>
             {t("error")}
           </div>
         ) : data ? (
           <>
+            {failed && (
+              <div role="alert" style={s.errorText}>
+                {t("staleError")}
+              </div>
+            )}
             <blockquote style={s.quote}>{data.intent}</blockquote>
             <div style={s.lists}>
               <ScopeList title={t("inScope")} items={data.in_scope} kind="in" emptyText={t("emptyList")} />

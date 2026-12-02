@@ -6,5 +6,6 @@
   "recomputing": "Recomputing…",
   "emptyList": "Nothing listed",
   "error": "Could not load the PR intent.",
+  "staleError": "Could not refresh the intent. Showing the last saved one.",
   "computing": "Computing intent…"
 }

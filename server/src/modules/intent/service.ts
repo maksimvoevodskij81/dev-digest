@@ -1,0 +1,120 @@
+import type { Intent, PrIntentRecord, UnifiedDiff } from '@devdigest/shared';
+import type { Container } from '../../platform/container.js';
+import { NotFoundError } from '../../platform/errors.js';
+import type * as schema from '../../db/schema.js';
+import { resolveFeatureModel } from '../settings/feature-models.js';
+import { loadDiff } from '../reviews/diff-loader.js';
+import { ReviewRepository, type PullRow } from '../reviews/repository.js';
+import { classifyIntent } from './classifier.js';
+import { parseReferences, savingsLogLine, toIntentRecord } from './helpers.js';
+import { resolveReferences, type IntentLog } from './references.js';
+
+type RepoRow = typeof schema.repos.$inferSelect;
+
+/** In-flight computations keyed by PR id: concurrent callers share one LLM call. */
+const inFlight = new Map<string, Promise<Intent>>();
+
+/**
+ * Intent Layer use cases. Compute = load diff -> parse + resolve references (best-effort) ->
+ * one cheap-model call (hunk headers only) -> log token savings -> store in `pr_intent`.
+ * Reference errors never propagate; LLM/config errors do (the caller decides how to degrade).
+ */
+export class IntentService {
+  private repo: ReviewRepository;
+
+  constructor(
+    private container: Container,
+    repo?: ReviewRepository,
+  ) {
+    this.repo = repo ?? container.reviewRepo;
+  }
+
+  async getOrCompute(workspaceId: string, prId: string, log?: IntentLog): Promise<PrIntentRecord> {
+    const pull = await this.requirePull(workspaceId, prId);
+    const stored = await this.repo.getIntent(pull.id);
+    if (stored) return toIntentRecord(pull.id, stored);
+    return toIntentRecord(pull.id, await this.compute(workspaceId, pull, undefined, undefined, log));
+  }
+
+  async recompute(workspaceId: string, prId: string, log?: IntentLog): Promise<PrIntentRecord> {
+    const pull = await this.requirePull(workspaceId, prId);
+    return toIntentRecord(pull.id, await this.compute(workspaceId, pull, undefined, undefined, log));
+  }
+
+  /** Review-run entry: stored intent, else compute with the already-loaded diff. */
+  async ensureForRun(
+    workspaceId: string,
+    pull: PullRow,
+    repoRow: RepoRow,
+    diff: UnifiedDiff,
+    log?: IntentLog,
+  ): Promise<Intent> {
+    const stored = await this.repo.getIntent(pull.id);
+    if (stored) return stored;
+    return this.compute(workspaceId, pull, repoRow, diff, log);
+  }
+
+  private async requirePull(workspaceId: string, prId: string): Promise<PullRow> {
+    const pull = await this.repo.getPull(workspaceId, prId);
+    if (!pull) throw new NotFoundError('Pull request not found');
+    return pull;
+  }
+
+  private compute(
+    workspaceId: string,
+    pull: PullRow,
+    repoRow: RepoRow | undefined,
+    diff: UnifiedDiff | undefined,
+    log?: IntentLog,
+  ): Promise<Intent> {
+    const existing = inFlight.get(pull.id);
+    if (existing) return existing;
+    const p = this.doCompute(workspaceId, pull, repoRow, diff, log).finally(() => {
+      inFlight.delete(pull.id);
+    });
+    inFlight.set(pull.id, p);
+    return p;
+  }
+
+  private async doCompute(
+    workspaceId: string,
+    pull: PullRow,
+    repoRowIn: RepoRow | undefined,
+    diffIn: UnifiedDiff | undefined,
+    log?: IntentLog,
+  ): Promise<Intent> {
+    const repoRow = repoRowIn ?? (await this.repo.getRepo(pull.repoId));
+    if (!repoRow) throw new NotFoundError('Repository not found');
+    const repoRef = { owner: repoRow.owner, name: repoRow.name };
+    const diff = diffIn ?? (await loadDiff(this.container, this.repo, workspaceId, pull, repoRow));
+
+    const parsed = parseReferences(pull.body, repoRef);
+    const github = await this.container.github().catch(() => null);
+    const webFetch = this.container.config.externalFetchEnabled ? this.container.webFetch : null;
+    const { refs } = await resolveReferences(parsed, {
+      repo: repoRef,
+      git: this.container.git,
+      github,
+      webFetch,
+      ...(log ? { log } : {}),
+    });
+
+    const choice = await resolveFeatureModel(this.container, workspaceId, 'review_intent');
+    const llm = await this.container.llm(choice.provider);
+    const tokenizer = this.container.tokenizer;
+    const { intent, savings } = await classifyIntent({
+      title: pull.title,
+      body: pull.body,
+      references: refs,
+      diff,
+      llm,
+      model: choice.model,
+      countTokens: (s) => tokenizer.count(s),
+    });
+
+    const refsChars = refs.reduce((n, r) => n + r.content.length, 0);
+    log?.info({ ...savings, refsChars }, savingsLogLine(savings, refsChars));
+    await this.repo.upsertIntent(pull.id, intent);
+    return intent;
+  }
+}
