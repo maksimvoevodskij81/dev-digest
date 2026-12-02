@@ -129,6 +129,19 @@ export function buildIntentMessages(input: {
 
 // ---- references ------------------------------------------------------------
 
+/**
+ * URL safe to put in logs: origin + path only. Query, fragment and userinfo may carry tokens
+ * (`?token=...`, `https://user:pass@host`), so they are dropped. Unparseable input -> placeholder.
+ */
+export function urlForLog(raw: string): string {
+  try {
+    const u = new URL(raw);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return '[invalid url]';
+  }
+}
+
 export function isSafeRepoPath(p: string): boolean {
   if (!p) return false;
   if (p.includes('\0') || p.includes('\\') || p.includes(':') || p.includes('~')) return false;

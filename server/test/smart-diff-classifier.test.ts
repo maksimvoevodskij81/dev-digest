@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import type { SmartDiffRole } from '@devdigest/shared';
+import { SmartDiffRole } from '@devdigest/shared';
 import { classifyFile } from '../src/modules/smart-diff/classifier.js';
+import { CLASSIFY_RULES, SMART_DIFF_ROLE_ORDER } from '../src/modules/smart-diff/constants.js';
 
 type Row = [path: string, role: SmartDiffRole];
 
@@ -64,6 +65,19 @@ const nestedBuildRows: Row[] = [
   ['server/dist/index.js', 'boilerplate'],
   ['client/build/x.js', 'boilerplate'],
 ];
+
+describe('classifier constants', () => {
+  it('display order is core, tests, wiring, docs, boilerplate', () => {
+    // Groups are shown in this fixed order; the UI relies on it.
+    expect(SMART_DIFF_ROLE_ORDER).toEqual(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
+  });
+
+  it('rules are checked boilerplate -> tests -> wiring -> docs and use only contract roles', () => {
+    // Rule order decides the edge cases; every role must exist in the shared enum.
+    expect(CLASSIFY_RULES.map((r) => r.role)).toEqual(['boilerplate', 'tests', 'wiring', 'docs']);
+    for (const r of CLASSIFY_RULES) expect(SmartDiffRole.options).toContain(r.role);
+  });
+});
 
 describe('classifyFile path -> role', () => {
   it.each(rows)('%s -> %s', (path, role) => {

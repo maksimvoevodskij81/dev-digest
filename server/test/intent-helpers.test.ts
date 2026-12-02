@@ -8,6 +8,7 @@ import {
   parseReferences,
   savingsLogLine,
   tokenSavings,
+  urlForLog,
   type ResolvedReference,
 } from '../src/modules/intent/helpers.js';
 import { MAX_GITHUB_REFS } from '../src/modules/intent/constants.js';
@@ -125,5 +126,16 @@ describe('token savings', () => {
     expect(s).toEqual({ fullDiffTokens: 100, inputTokens: 20, savedTokens: 80, savedPct: 80 });
     // Behaviour: operator log line advertises the saving.
     expect(savingsLogLine(s, 0)).toContain('saved');
+  });
+});
+
+describe('urlForLog', () => {
+  it.each([
+    ['https://example.com/a/b?token=t#frag', 'https://example.com/a/b'],
+    ['https://user:pass@example.com/x', 'https://example.com/x'],
+    ['not a url', '[invalid url]'],
+  ])('%s -> %s', (raw, expected) => {
+    // Logs keep origin + path only; query, fragment and credentials are dropped.
+    expect(urlForLog(raw)).toBe(expected);
   });
 });

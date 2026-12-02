@@ -4,6 +4,7 @@ import { MAX_ISSUE_BODY_CHARS, REFERENCE_BUDGET_CHARS } from './constants.js';
 import {
   applyReferenceBudget,
   isSafeRepoPath,
+  urlForLog,
   type ParsedRef,
   type ResolvedReference,
 } from './helpers.js';
@@ -54,7 +55,7 @@ async function resolveOne(ref: ParsedRef, deps: ResolveReferencesDeps): Promise<
     }
     case 'url': {
       if (!webFetch) {
-        log?.info({ url: ref.url }, 'intent: web fetch unavailable, url reference skipped');
+        log?.info({ url: urlForLog(ref.url) }, 'intent: web fetch unavailable, url reference skipped');
         return null;
       }
       const content = await webFetch.fetchText(ref.url);
@@ -76,7 +77,7 @@ export async function resolveReferences(
       const r = await resolveOne(ref, deps);
       if (r) resolved.push(r);
     } catch (e) {
-      const target = ref.kind === 'repo-file' ? ref.path : ref.kind === 'url' ? ref.url : `${ref.owner}/${ref.name}#${ref.number}`;
+      const target = ref.kind === 'repo-file' ? ref.path : ref.kind === 'url' ? urlForLog(ref.url) : `${ref.owner}/${ref.name}#${ref.number}`;
       try {
         log?.warn({ kind: ref.kind, target, error: errMessage(e) }, 'intent: reference skipped');
       } catch {

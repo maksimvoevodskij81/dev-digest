@@ -102,6 +102,17 @@ describe('resolveReferences', () => {
     expect(log.info).toHaveBeenCalledTimes(1);
   });
 
+  it('never logs the query string of a skipped url', async () => {
+    const log = makeLog();
+    await resolveReferences(
+      [{ kind: 'url', url: 'https://example.com/spec?token=secret#x' }],
+      { repo, git: new MockGitClient(), github: null, webFetch: null, log },
+    );
+    // Behaviour: a token in the query must not reach logs; origin + path is enough to debug.
+    expect(log.info.mock.calls[0]![0]).toEqual({ url: 'https://example.com/spec' });
+    expect(JSON.stringify(log.info.mock.calls)).not.toContain('secret');
+  });
+
   it('logs truncation exactly once when the budget is exceeded', async () => {
     const log = makeLog();
     const big = 'y'.repeat(REFERENCE_BUDGET_CHARS);
