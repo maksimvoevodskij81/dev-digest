@@ -16,11 +16,13 @@ user asks about FIRST - they are curated and may already answer it - then read c
 - NOT a monorepo workspace - each package has its own package.json/lockfile; cross-package
   code is shared via tsconfig path aliases.
 - `@devdigest/shared` contracts live in two copies: `server/src/vendor/shared/` and
-  `client/src/vendor/shared/`. Extend with NEW files; never edit existing ones.
+  `client/src/vendor/shared/`. Change BOTH copies in the same commit; they must stay identical
+  (enforced by `server/test/vendor-shared-sync.test.ts`; only listed exceptions may differ).
+  Prefer additive changes; never silently change the meaning of an existing field.
 - Before you say "done": typecheck + unit tests in every package you touched.
 
 ## Do-not-touch
-- Existing files in `vendor/shared/` and `server/src/db/migrations/` - never hand-edit.
+- Existing files in `server/src/db/migrations/` - never hand-edit; generate a new migration.
 - Lock files (pnpm-lock.yaml, package-lock.json) - only via the package manager.
 - `server/clones/` - runtime data. `.env` files and `~/.devdigest/secrets.json` - never print keys.
 

@@ -32,6 +32,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
+import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 
 /**
@@ -326,5 +327,22 @@ export class MockSecretsProvider implements SecretsProvider {
   constructor(private secrets: Partial<Record<string, string>> = {}) {}
   async get(key: SecretKey): Promise<string | undefined> {
     return this.secrets[key as string];
+  }
+}
+
+export interface MockWebFetchOptions {
+  pages?: Record<string, string>;
+  fail?: Set<string>;
+}
+
+export class MockWebFetchClient implements WebFetchClient {
+  calls: string[] = [];
+  constructor(private opts: MockWebFetchOptions = {}) {}
+  async fetchText(url: string): Promise<string> {
+    this.calls.push(url);
+    if (this.opts.fail?.has(url)) throw new Error(`MockWebFetchClient: forced failure for ${url}`);
+    const page = this.opts.pages?.[url];
+    if (page === undefined) throw new Error(`MockWebFetchClient: unknown URL ${url}`);
+    return page;
   }
 }
