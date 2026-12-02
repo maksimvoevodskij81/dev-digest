@@ -10,6 +10,7 @@ import type {
 import type { Container } from '../../platform/container.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import type { DbExecutor } from '../../db/client.js';
+import { isUniqueViolation } from '../../platform/db-errors.js';
 import type { SkillsRepository } from './repository.js';
 import { INITIAL_SKILL_VERSION } from './constants.js';
 import {
@@ -46,6 +47,8 @@ export class SkillsService {
   /** R2 — a new skill starts at v1 with its first `skill_versions` row. */
   async create(workspaceId: string, input: SkillCreateInput): Promise<Skill> {
     const row = await this.container.db.transaction(async (tx) => {
+      // W8: the unique index skills(workspace_id, name) is the real guard; this
+      // pre-check only gives the friendly message in the common case.
       await this.assertNameFree(workspaceId, input.name, undefined, tx);
       const skill = await this.repo.insert(
         {
@@ -62,7 +65,7 @@ export class SkillsService {
       );
       await this.repo.insertVersion(skill.id, INITIAL_SKILL_VERSION, skill.body, tx);
       return skill;
-    });
+    }).catch((err: unknown) => rethrowNameClash(err, input.name));
     return toSkillDto(row);
   }
 
@@ -89,7 +92,7 @@ export class SkillsService {
       );
       if (bodyChanged) await this.repo.insertVersion(id, version, patch.body!, tx);
       return updated ?? existing;
-    });
+    }).catch((err: unknown) => rethrowNameClash(err, patch.name ?? ''));
     return toSkillDto(row);
   }
 
@@ -148,4 +151,10 @@ export class SkillsService {
       throw new ValidationError(`A skill named "${name}" already exists`);
     }
   }
+}
+
+/** W8 / D1 — a concurrent insert/rename hit skills_ws_name_uq (pg 23505). */
+function rethrowNameClash(err: unknown, name: string): never {
+  if (isUniqueViolation(err)) throw new ValidationError(`A skill named "${name}" already exists`);
+  throw err;
 }
