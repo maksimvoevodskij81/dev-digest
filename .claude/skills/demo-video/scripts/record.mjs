@@ -162,6 +162,10 @@ async function runStep(s) {
     ab(['scroll', s.scroll, String(s.px ?? 400)]);
   } else if (s.scrollTo !== undefined) {
     await retry(locate(s.scrollTo, 'hover'), t);
+  } else if (s.scrollIntoView !== undefined) {
+    // Fork addition: real scroll-into-view (works inside drawers where hover is blocked
+    // by a sticky header). Selector syntax as agent-browser accepts, e.g. "text=…".
+    await retry(['scrollintoview', s.scrollIntoView], t);
   } else if (s.caption !== undefined) {
     js(`window.__demo && window.__demo.caption(${JSON.stringify(s.caption)})`);
     await wait(s.hold ?? pace.caption);
