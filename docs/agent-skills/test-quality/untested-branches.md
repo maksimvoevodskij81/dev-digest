@@ -11,6 +11,8 @@ execution into it. A branch is covered only if a test **asserts** on its outcome
 calling the function on the happy path does not cover the `else`, the `catch` or the early return.
 
 ## Rules
+0. Coverage is a team standard, not a judgement call: every uncovered branch is a finding.
+   Do NOT decide that missing coverage is "acceptable" because the function is small or simple.
 1. List the new/changed branches: `if`/`else`, `switch` cases, early `return`/`throw`,
    `catch`, `??`/`||` fallbacks, ternaries with side effects.
 2. For each, look for a test whose input forces that branch and asserts the result.
