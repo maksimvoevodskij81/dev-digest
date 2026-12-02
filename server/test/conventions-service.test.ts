@@ -57,6 +57,7 @@ function setup(opts: { clonePath?: string | null; samples?: string[]; llm?: Mock
         updatedAt: new Date(),
       })),
     listByStatus: async () => [],
+    lockRepoForScan: async () => {},
     deletePending: async () => {},
     insertMany: async (rows: InsertConvention[]) => void inserted.push(...rows),
     getScan: async () => undefined,

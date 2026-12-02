@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db, DbExecutor } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 
@@ -89,6 +89,11 @@ export class ConventionsRepository {
           inArray(t.conventions.status, statuses),
         ),
       );
+  }
+
+  /** Transaction-scoped advisory lock: concurrent scans of one repo run one after another. */
+  async lockRepoForScan(repoId: string, exec: DbExecutor): Promise<void> {
+    await exec.execute(sql`select pg_advisory_xact_lock(hashtext(${'conventions:' + repoId}))`);
   }
 
   async deletePending(workspaceId: string, repoId: string, exec: DbExecutor = this.db): Promise<void> {

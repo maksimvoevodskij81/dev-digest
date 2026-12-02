@@ -12,6 +12,8 @@ import type { ConventionRow, ConventionScanRow } from './repository.js';
 import {
   CONVENTIONS_SKILL_NAME,
   DEFAULT_CATEGORY,
+  EVIDENCE_MAX_LINES,
+  EVIDENCE_MIN_CHARS,
   SAMPLE_MAX_BYTES,
   SAMPLE_MAX_LINES,
   TRUNCATION_MARKER,
@@ -176,8 +178,10 @@ export function applyEvidenceGate(
   let dropped = 0;
   for (const c of candidates) {
     const file = byPath.get(normalizeRelPath(c.evidence_path));
-    const lines = file ? findSnippetLines(file.content, c.evidence_snippet) : null;
-    if (!file || !lines) {
+    const meaningful = c.evidence_snippet.replace(/s+/g, '').length >= EVIDENCE_MIN_CHARS;
+    const lines = file && meaningful ? findSnippetLines(file.content, c.evidence_snippet) : null;
+    // Trivial snippets (`}`, `import`) or whole-file dumps are not evidence of a convention.
+    if (!file || !lines || lines.end - lines.start + 1 > EVIDENCE_MAX_LINES) {
       dropped += 1;
       continue;
     }

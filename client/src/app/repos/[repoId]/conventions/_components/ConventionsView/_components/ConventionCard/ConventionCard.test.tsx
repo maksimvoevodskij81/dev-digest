@@ -65,18 +65,28 @@ describe("ConventionCard", () => {
     expect(onPatch).toHaveBeenLastCalledWith({ status: "rejected" });
   });
 
-  it("accepted card shows Accepted (pressed); clicking it again returns to pending", () => {
+  it("accepted card: Accept keeps its name, is pressed, and an Accepted badge shows; clicking returns to pending", () => {
     const onPatch = setup({ status: "accepted", accepted: true });
-    const btn = screen.getByRole("button", { name: "Accepted" });
+    const btn = screen.getByRole("button", { name: "Accept" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Accepted")).toBeInTheDocument();
     fireEvent.click(btn);
     expect(onPatch).toHaveBeenCalledWith({ status: "pending" });
   });
 
-  it("rejected card shows Rejected; clicking it again returns to pending", () => {
+  it("rejected card: Reject is pressed with a Rejected badge; clicking returns to pending", () => {
     const onPatch = setup({ status: "rejected" });
-    fireEvent.click(screen.getByRole("button", { name: "Rejected" }));
+    const btn = screen.getByRole("button", { name: "Reject" });
+    expect(btn).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Rejected")).toBeInTheDocument();
+    fireEvent.click(btn);
     expect(onPatch).toHaveBeenCalledWith({ status: "pending" });
+  });
+
+  it("the card is named by its rule (aria-labelledby) and the evidence is a labelled group", () => {
+    setup({});
+    expect(screen.getByRole("article")).toHaveAccessibleName(/./);
+    expect(screen.getByRole("group", { name: "Evidence" })).toBeInTheDocument();
   });
 
   it("Edit → inline textarea → Save patches only the trimmed rule", () => {

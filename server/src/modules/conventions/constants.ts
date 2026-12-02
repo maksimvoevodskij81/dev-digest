@@ -29,3 +29,9 @@ export const CONVENTIONS_SKILL_NAME = 'repo-conventions';
 
 /** Category used when the model/legacy row has none. */
 export const DEFAULT_CATEGORY = 'general';
+
+/** Evidence gate: a snippet must carry at least this many non-space chars (no `}` or `import`). */
+export const EVIDENCE_MIN_CHARS = 8;
+
+/** Evidence gate: a snippet may span at most this many lines of the file. */
+export const EVIDENCE_MAX_LINES = 10;

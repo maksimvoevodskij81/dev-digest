@@ -191,3 +191,35 @@ describe('isUniqueViolation (W8 / D1)', async () => {
     expect(isUniqueViolation(new Error('x'))).toBe(false);
   });
 });
+
+describe('evidence gate — meaningful evidence only (pr-self-review)', () => {
+  const file = {
+    path: 'src/a.ts',
+    content: Array.from({ length: 30 }, (_, i) => `const line${i} = ${i};`).join('\n') + '\n}\n',
+    excerpt: '',
+    truncated: false,
+  };
+  const cand = (snippet: string) => ({
+    category: 'style',
+    rule: 'Rule',
+    evidence_path: 'src/a.ts',
+    evidence_snippet: snippet,
+    confidence: 0.5,
+  });
+
+  it('drops trivial snippets (< 8 non-space chars)', () => {
+    expect(applyEvidenceGate([cand('}')], [file]).dropped).toBe(1);
+    expect(applyEvidenceGate([cand('const')], [file]).dropped).toBe(1);
+  });
+
+  it('drops snippets spanning more than 10 lines', () => {
+    const long = file.content.split('\n').slice(0, 12).join('\n');
+    expect(applyEvidenceGate([cand(long)], [file]).dropped).toBe(1);
+  });
+
+  it('keeps a real 1–10 line snippet', () => {
+    const r = applyEvidenceGate([cand('const line3 = 3;\nconst line4 = 4;')], [file]);
+    expect(r.dropped).toBe(0);
+    expect(r.kept[0]).toMatchObject({ evidenceLineStart: 4, evidenceLineEnd: 5 });
+  });
+});

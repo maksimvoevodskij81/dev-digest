@@ -79,6 +79,9 @@ export function ConventionsView({ repoId }: { repoId: string }) {
             <Link href="/skills" style={s.link}>
               {t("page.openSkills")}
             </Link>
+            <button type="button" onClick={() => setCreated(null)} aria-label={t("page.dismiss")} style={s.dismiss}>
+              <Icon.X size={14} />
+            </button>
           </div>
         )}
 

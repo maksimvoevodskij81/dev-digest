@@ -11,7 +11,7 @@ import {
   type ConventionSkillsCreate,
 } from '@devdigest/shared/contracts/conventions.js';
 import type { Container } from '../../platform/container.js';
-import { ExternalServiceError, NotFoundError, ValidationError } from '../../platform/errors.js';
+import { AppError, ExternalServiceError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
@@ -90,14 +90,19 @@ export class ConventionsService {
   }
 
   /** C2 → C3 → C4 → C6 (one tx) → scan upsert → the fresh list. */
-  async extract(workspaceId: string, repoId: string): Promise<ConventionList> {
+  async extract(
+    workspaceId: string,
+    repoId: string,
+    log?: { warn: (obj: object, msg: string) => void },
+  ): Promise<ConventionList> {
     const { repo, files } = await this.sampleFiles(workspaceId, repoId);
     const choice = await resolveFeatureModel(this.container, workspaceId, 'conventions');
     const modelLabel = `${choice.provider}/${choice.model}`;
 
+    // Provider resolution (missing key, unknown provider) keeps its own error/status.
+    const llm = await this.container.llm(choice.provider);
     let candidates: ConventionExtraction['candidates'];
     try {
-      const llm = await this.container.llm(choice.provider);
       const res = await llm.completeStructured({
         model: choice.model,
         schema: ConventionExtraction,
@@ -107,13 +112,20 @@ export class ConventionsService {
       });
       candidates = res.data.candidates;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      throw new ExternalServiceError(`Convention extraction failed (${modelLabel}): ${msg}`);
+      // Raw provider/SDK text can carry request ids, account hints or bodies — log it,
+      // return a fixed message (security: no upstream error passthrough).
+      if (err instanceof AppError) throw err;
+      log?.warn({ err, model: modelLabel }, 'convention extraction: model call failed');
+      throw new ExternalServiceError(
+        `Convention extraction failed (${modelLabel}) — the model call did not return a valid result. Try again or pick another model in Settings → Models.`,
+      );
     }
 
     const { kept, dropped } = applyEvidenceGate(candidates, files);
 
     await this.container.db.transaction(async (tx) => {
+      // Serialise concurrent scans of the same repo (C6 dedupe must see committed rows).
+      await this.repo.lockRepoForScan(repoId, tx);
       const reviewed = await this.repo.listByStatus(workspaceId, repoId, ['accepted', 'rejected'], tx);
       await this.repo.deletePending(workspaceId, repoId, tx);
       const fresh = dedupeCandidates(
@@ -183,6 +195,13 @@ export class ConventionsService {
         for (const draft of input.skills) {
           const found = await skills.getByName(workspaceId, draft.name, tx);
           const existing = found ? await skills.getForUpdate(workspaceId, found.id, tx) : undefined;
+          // Only an extracted convention skill may get a new version from here — never
+          // silently overwrite a user-authored or imported skill that happens to share the name.
+          if (existing && (existing.type !== 'convention' || existing.source !== 'extracted')) {
+            throw new ValidationError(
+              `A ${existing.type} skill named "${draft.name}" already exists — pick another name`,
+            );
+          }
           if (!existing) {
             const created = await skills.insert(
               {

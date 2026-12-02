@@ -112,9 +112,14 @@ export function useCreateConventionSkills(repoId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: ConventionSkillsCreate) => api.post<Skill[]>(`/repos/${repoId}/conventions/skills`, body),
-    onSuccess: () => {
+    onSuccess: (skills) => {
       qc.invalidateQueries({ queryKey: skillKeys.list });
       qc.invalidateQueries({ queryKey: conventionKeys.list(repoId) });
+      // An existing name gets a NEW VERSION — refresh that skill's page and history too.
+      for (const sk of skills) {
+        qc.invalidateQueries({ queryKey: skillKeys.one(sk.id) });
+        qc.invalidateQueries({ queryKey: skillKeys.versions(sk.id) });
+      }
     },
   });
 }

@@ -10,7 +10,7 @@ vi.mock("../api", () => ({
   api: { patch: (...a: unknown[]) => patch(...a), get: (...a: unknown[]) => get(...a) },
 }));
 
-import { conventionKeys, usePatchConvention } from "./conventions";
+import { applyConventionPatch, conventionKeys, usePatchConvention } from "./conventions";
 
 const REPO = "r1";
 const conv = (id: string): Convention => ({
@@ -67,5 +67,36 @@ describe("usePatchConvention", () => {
     await waitFor(() => expect(item("b")?.rule).toBe("New rule text"));
     await act(async () => reject(new Error("boom")));
     await waitFor(() => expect(item("b")?.rule).toBe("Rule b"));
+  });
+
+  it("concurrent edits: an older failure or response never overwrites a newer optimistic state", async () => {
+    let rejectFirst!: (e: unknown) => void;
+    let resolveSecond!: (c: Convention) => void;
+    patch
+      .mockReturnValueOnce(new Promise<Convention>((_, rej) => (rejectFirst = rej)))
+      .mockReturnValueOnce(new Promise<Convention>((res) => (resolveSecond = res)));
+    get.mockResolvedValue({ scan: null, items: [{ ...conv("a"), status: "rejected" }, conv("b")] });
+    const { result, item } = setup();
+
+    act(() => result.current.mutate({ id: "a", patch: { status: "accepted" } }));
+    act(() => result.current.mutate({ id: "a", patch: { status: "rejected" } }));
+    await waitFor(() => expect(item("a")?.status).toBe("rejected"));
+
+    await act(async () => rejectFirst(new Error("boom")));
+    expect(item("a")?.status).toBe("rejected"); // the older rollback did not resurrect "pending"
+
+    await act(async () => resolveSecond({ ...conv("a"), status: "rejected" }));
+    await waitFor(() => expect(item("a")?.status).toBe("rejected"));
+  });
+});
+
+describe("applyConventionPatch", () => {
+  it("patches only the matching item", () => {
+    const next = applyConventionPatch(LIST, "b", { status: "accepted", accepted: true })!;
+    expect(next.items.map((c) => c.status)).toEqual(["pending", "accepted"]);
+    expect(LIST.items[1]!.status).toBe("pending"); // immutable
+  });
+  it("keeps an empty cache empty", () => {
+    expect(applyConventionPatch(undefined, "a", { status: "accepted" })).toBeUndefined();
   });
 });

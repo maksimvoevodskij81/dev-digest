@@ -28,6 +28,7 @@ export function ConventionCard({
   const label = evidenceLabel(c);
   const url = evidenceUrl(c, repoFullName, branch);
   const pct = confidencePct(c.confidence);
+  const ruleId = React.useId();
 
   const startEdit = () => {
     setDraft(c.rule);
@@ -39,7 +40,7 @@ export function ConventionCard({
   };
 
   return (
-    <article style={s.card(c.status)} aria-label={c.rule}>
+    <article style={s.card(c.status)} aria-labelledby={ruleId}>
       <div style={s.main}>
         {editing ? (
           <>
@@ -61,12 +62,19 @@ export function ConventionCard({
             </div>
           </>
         ) : (
-          <div style={s.rule}>{c.rule}</div>
+          <div id={ruleId} style={s.rule}>
+            {c.rule}
+          </div>
         )}
         <div style={s.pillRow}>
           <Badge>{c.category}</Badge>
+          {/* State is shown as its own badge; the toggle buttons keep a fixed name (WAI-ARIA). */}
+          {accepted && (
+            <Badge color="var(--ok)" bg="var(--ok-bg)">{t("card.accepted")}</Badge>
+          )}
+          {rejected && <Badge>{t("card.rejected")}</Badge>}
         </div>
-        <div style={s.evidence}>
+        <div role="group" aria-label={t("card.evidence")} style={s.evidence}>
           <div style={s.evidenceHeader}>
             {url ? (
               <a
@@ -105,7 +113,7 @@ export function ConventionCard({
           onClick={() => onPatch(nextStatusPatch(c.status, "accepted"))}
           style={accepted ? s.accepted : undefined}
         >
-          {accepted ? t("card.accepted") : t("card.accept")}
+          {t("card.accept")}
         </Button>
         <Button
           size="sm"
@@ -115,7 +123,7 @@ export function ConventionCard({
           onClick={() => onPatch(nextStatusPatch(c.status, "rejected"))}
           style={rejected ? s.rejected : undefined}
         >
-          {rejected ? t("card.rejected") : t("card.reject")}
+          {t("card.reject")}
         </Button>
         {!editing && (
           <Button size="sm" kind="tertiary" icon="Edit" onClick={startEdit}>

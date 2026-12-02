@@ -29,5 +29,14 @@ export const s = {
     fontSize: 13.5,
   } satisfies CSSProperties,
   createdText: { flex: 1 } satisfies CSSProperties,
+  dismiss: {
+    background: "none",
+    border: "none",
+    padding: 4,
+    marginLeft: 4,
+    cursor: "pointer",
+    color: "var(--text-muted)",
+    display: "inline-flex",
+  } satisfies CSSProperties,
   link: { color: "var(--accent-text)", fontWeight: 600 } satisfies CSSProperties,
 } as const;

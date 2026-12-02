@@ -133,6 +133,14 @@ W1–W7 of that review were fixed before the PR; these were consciously deferred
 | L2.7 | INFO | `SkillsTab` | "Moved X to N" is announced before the save succeeds | Announce on success / announce rollback on error | S |
 | L2.8 | INFO | `pr-self-review/gate.md` | On Windows 8 legacy unit tests always fail → gate is always red | Baseline of known failures per platform | S |
 
+## 3c. Conventions Extractor — observed on a real scan (2026-12-02)
+| # | Sev | Where | Observation | Idea | Effort |
+|---|---|---|---|---|---|
+| C.1 | INFO | `repo-intel getConventionSamples` | All 12 ranked samples came from `server/src/platform/*`; client code never sampled | Per-top-level-directory quota (e.g. 4 server, 4 client, 2 reviewer-core) + several examples per rule | M |
+| C.2 | INFO | model output | Confidence ≈ 1.0 for almost everything; several generic rules (PascalCase/camelCase) | Ask for "evidence count" and derive confidence from it in code; prompt to skip language-default rules | S |
+| C.3 | INFO | re-scan dedupe | Paraphrased duplicates of accepted rules pass the exact-normalised check | Embedding / token-set similarity (≥ 0.8) against kept rules | S |
+| C.4 | WARNING | PR sync (`/poll`) | PRs synced without `pr_files` → empty diff → 0-finding review | Backfill files on sync, or block review until files are loaded | S |
+
 ## 4. Suggested order (after Lab 2 / HW 2, if time allows)
 1. Section 0 — inside the Skills feature (Lab 2).
 2. Quick S-wins: 1.15, 1.17, 2.10, 2.11, 2.13, 2.17.

@@ -213,6 +213,23 @@ d('conventions (Postgres)', () => {
     expect(dup.statusCode).toBe(422);
   });
 
+  it('never overwrites a non-convention skill that shares the name (pr-self-review)', async () => {
+    const manual = await app.inject({
+      method: 'POST',
+      url: '/skills',
+      payload: { name: 'repo-conventions-style', type: 'custom', body: '# mine', description: 'Use when testing' },
+    });
+    expect(manual.statusCode).toBe(201);
+    const r = await app.inject({
+      method: 'POST',
+      url: `/repos/${repoId}/conventions/skills`,
+      payload: { skills: [{ name: 'repo-conventions-style', description: 'x', body: '# extracted' }] },
+    });
+    expect(r.statusCode).toBe(422);
+    const after = (await app.inject({ method: 'GET', url: `/skills/${manual.json().id}` })).json();
+    expect(after).toMatchObject({ body: '# mine', type: 'custom', version: 1 });
+  });
+
   it('no clone → 422 with a clear message', async () => {
     const [bare] = await pg.handle.db
       .insert(t.repos)
