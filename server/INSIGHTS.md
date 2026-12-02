@@ -34,6 +34,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-24 · L01 Run Cost Badge (cost_usd on agent_runs, migration 0010, cost in runs + PR list routes) · appended 4 entries (secrets cache, reviewer-core costUsd, latest-review decision, Colima testcontainers); unit 179/179, integration 29/29
 - 2026-12-02 · L02 Skills (module, versions, import, agent links, run injection, seed) + pr-self-review fixes · appended 7 entries (body limit, fflate guard, Windows CLI entrypoint, it-test parallelism, legacy Windows failures, import source, seed links); unit 188 (+8 legacy), integration 39/39
 - 2026-12-02 · HW2 Conventions Extractor (migration 0011, module, evidence gate, skill drafts) · appended 4 entries (pr_files backfill pitfall, sampling concentration, drizzle error cause, model confidence/snippet drift); unit 221 (+8 legacy), integration 47/47
+- 2026-12-02 · Fix evidence-gate min-length regex (`/s+/` → `/\s+/`) + regression test · nothing new (plain typo); unit 225 (+8 legacy)
 
 ## Open Questions
 - 2026-11-24 · The course branch `lesson-1-lab/run-cost` has its own migration 0010 (`0010_solid_baron_zemo`) for the same column; merging course lab branches into this fork will conflict with our `0010_high_magdalene` — decide before pulling later lab branches · evidence: server/src/db/migrations/0010_high_magdalene.sql:1
