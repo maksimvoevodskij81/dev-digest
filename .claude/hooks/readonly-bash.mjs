@@ -41,6 +41,8 @@ export function check(command) {
     if (!words.length) continue;
     const [prog, ...args] = words;
     if (prog === 'git') {
+      // `git -C <dir>` only changes the working directory; allow it (repeatable).
+      while (args[0] === '-C' && args.length > 1) args.splice(0, 2);
       const sub = args.find((a) => !a.startsWith('-'));
       if (args[0]?.startsWith('-')) return `git global options (${args[0]}) are not allowed`;
       if (!GIT_READ.has(sub)) return `git ${sub ?? ''} is not a read-only git command`;
@@ -59,6 +61,7 @@ function selfTest() {
     'MSYS_NO_PATHCONV=1 git show origin/main:a.ts', 'ls -la server && wc -l a.ts',
     'grep -rn foo server/src | head -20', 'find . -name "*.ts" -not -path "*/node_modules/*"',
     'git diff main...HEAD --stat 2>/dev/null', 'git branch -a', 'cd server && git status --short',
+    'git -C server log --oneline -3', 'git -C ../x -C y diff --stat',
   ];
   const block = [
     'echo x > a.ts', 'cat a >> b', 'rm -rf server', 'git checkout -- .', 'git commit -m x',
@@ -66,6 +69,8 @@ function selfTest() {
     'sed -i s/a/b/ f', 'node -e "1"', 'npm install', 'echo $(rm x)', 'git -c core.pager=sh log',
     'GIT_EXTERNAL_DIFF=sh git diff', 'cat a | tee b', 'git remote add x y', 'xargs rm',
     'curl -o f http://x', 'git push', 'mv a b', 'cp a b', 'touch a',
+    'git -C server commit -m x', 'git -C server -c core.pager=sh log', 'git -C server branch -D x',
+    'for f in *; do rm $f; done',
   ];
   let fail = 0;
   for (const c of allow) if (check(c)) { fail++; console.log('SHOULD ALLOW:', c, '->', check(c)); }
