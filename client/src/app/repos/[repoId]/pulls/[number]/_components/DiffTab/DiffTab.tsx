@@ -2,7 +2,6 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { useQueryClient } from "@tanstack/react-query";
 import { SectionLabel, Button } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi, type DiffFindingApi } from "@/components/diff-viewer";
 import {
@@ -11,6 +10,7 @@ import {
   usePrReviews,
   usePrActiveRuns,
   useFindingAction,
+  useRefreshReviewsOnRunsFinished,
 } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
@@ -29,7 +29,6 @@ interface DiffTabProps {
 
 export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const t = useTranslations("prReview");
-  const qc = useQueryClient();
   const { data: comments } = usePrComments(prId);
   const { data: reviews } = usePrReviews(prId);
   const { data: activeRuns } = usePrActiveRuns(prId);
@@ -41,15 +40,7 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
   const [order, setOrder] = React.useState<"role" | "original">("role");
 
   // A finished run adds a review: refresh reviews + smart-diff counters (same key prefix).
-  const activeCount = activeRuns?.length;
-  const prevActive = React.useRef(0);
-  React.useEffect(() => {
-    if (activeCount === undefined) return;
-    if (prevActive.current > 0 && activeCount === 0) {
-      void qc.invalidateQueries({ queryKey: ["reviews", prId] });
-    }
-    prevActive.current = activeCount;
-  }, [activeCount, prId, qc]);
+  useRefreshReviewsOnRunsFinished(prId, activeRuns?.length);
 
   const commentCount = comments?.length ?? 0;
   const latestFindings = React.useMemo(() => selectLatestFindings(reviews ?? []), [reviews]);

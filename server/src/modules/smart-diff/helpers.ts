@@ -1,6 +1,6 @@
 import type { SmartDiff, SmartDiffFile, SmartDiffRole } from '@devdigest/shared';
 import type { FindingRow } from '../../db/rows.js';
-import type { ReviewRow } from '../reviews/repository.js';
+import type { ReviewRow } from '../../db/rows.js';
 import { classifyFile } from './classifier.js';
 import { SMART_DIFF_ROLE_ORDER } from './constants.js';
 
