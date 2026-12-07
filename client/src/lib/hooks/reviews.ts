@@ -35,6 +35,23 @@ export function usePrActiveRuns(prId: string | null | undefined) {
   });
 }
 
+/** When the PR's active runs drop to zero, a run has just finished and added a review:
+   invalidate the `["reviews", prId]` prefix (reviews list + smart-diff counters). */
+export function useRefreshReviewsOnRunsFinished(
+  prId: string | null | undefined,
+  activeCount: number | undefined,
+) {
+  const qc = useQueryClient();
+  const prevActive = React.useRef(0);
+  React.useEffect(() => {
+    if (activeCount === undefined) return;
+    if (prevActive.current > 0 && activeCount === 0) {
+      void qc.invalidateQueries({ queryKey: ["reviews", prId] });
+    }
+    prevActive.current = activeCount;
+  }, [activeCount, prId, qc]);
+}
+
 // ---- Full run history for a PR (every agent_runs row, any status) ----
 /** All runs for a PR — done, failed (with error), cancelled, running. Survives
    reload (DB-backed). Polls while anything is running so it self-updates. */

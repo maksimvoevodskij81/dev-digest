@@ -22,6 +22,8 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · Skill import from a local file is stored with `source: 'imported_url'` (UI label "Imported"): the `skill_source` enum has no file value and a new one needs a migration; crit 16 only needs "imported" provenance · evidence: server/src/db/schema/skills.ts (skillSource), docs/lab2/skills-spec.md R7
 - 2026-12-02 · Seed links demo skills to the Security Reviewer only when the catalog is first inserted — re-seeding must not restore links the user removed · evidence: server/src/db/seed.ts:228
 - 2026-11-24 · PR list COST = the latest review, not the latest run and not the sum: "Run all agents" starts several runs within seconds and there is no batch id, so priced runs within 2 min of the newest count as one review (lab: "$ of the last run") · evidence: server/src/modules/pulls/run-cost.ts:9 (latestReviewCost)
+- 2026-12-02 · Smart Diff classifier matches `dist/` and `build/` at ANY depth, not only at the root as the HW globs read: each package builds into its own folder, and `server/dist/index.js` would otherwise fall into wiring via the barrel rule (test-writer caught it with `it.fails`) · evidence: server/src/modules/smart-diff/constants.ts:23 (CLASSIFY_RULES)
+- 2026-12-02 · Smart Diff counts findings from the LATEST review per `agentId` only (older re-runs would double-count); the same rule is duplicated on purpose in client `selectLatestFindings` — change both together · evidence: server/src/modules/smart-diff/helpers.ts:13 (selectLatestReviews)
 - 2026-11-25 · supersedes: 2026-11-24 · PR list COST = the SUM of all priced runs of the PR; the mentor rejected "latest review" and showed the reference (two $0.038 runs → $0.076). When the slide text and the mentor's demo disagree, the demo is what gets graded · evidence: server/src/modules/pulls/routes.ts (costByPr, sum over agent_runs.cost_usd)
 
 ## Recurring Errors & Fixes
@@ -35,6 +37,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · L02 Skills (module, versions, import, agent links, run injection, seed) + pr-self-review fixes · appended 7 entries (body limit, fflate guard, Windows CLI entrypoint, it-test parallelism, legacy Windows failures, import source, seed links); unit 188 (+8 legacy), integration 39/39
 - 2026-12-02 · HW2 Conventions Extractor (migration 0011, module, evidence gate, skill drafts) · appended 4 entries (pr_files backfill pitfall, sampling concentration, drizzle error cause, model confidence/snippet drift); unit 221 (+8 legacy), integration 47/47
 - 2026-12-02 · Fix evidence-gate min-length regex (`/s+/` → `/\s+/`) + regression test · nothing new (plain typo); unit 225 (+8 legacy)
+- 2026-12-02 · L03 Intent Layer (module, web fetch, run injection) + Smart Diff (classifier, route) via subagents · appended 2 entries (dist/build depth, latest-review-per-agent duplication); unit 398 (+8 legacy), integration 48/48
 
 ## Open Questions
 - 2026-11-24 · The course branch `lesson-1-lab/run-cost` has its own migration 0010 (`0010_solid_baron_zemo`) for the same column; merging course lab branches into this fork will conflict with our `0010_high_magdalene` — decide before pulling later lab branches · evidence: server/src/db/migrations/0010_high_magdalene.sql:1

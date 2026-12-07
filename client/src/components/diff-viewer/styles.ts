@@ -66,6 +66,43 @@ export const s = {
   } satisfies CSSProperties,
 } as const;
 
+/** Findings styles: file-card dot, line bar/label, outside-diff block. */
+export const fs = {
+  lineLabel: {
+    flexShrink: 0,
+    alignSelf: "center",
+    marginLeft: "auto",
+    padding: "0 10px",
+    fontSize: 11,
+    fontWeight: 600,
+    textTransform: "uppercase",
+  } satisfies CSSProperties,
+  findingWrap: { margin: "4px 14px 4px 58px" } satisfies CSSProperties,
+  outsideWrap: {
+    borderTop: "1px solid var(--border)",
+    margin: "4px 14px 4px 14px",
+    paddingTop: 10,
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
+  outsideTitle: {
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+} as const;
+
+/** Small severity dot next to the file path (no number). */
+export function fileDotFor(color: string): CSSProperties {
+  return { width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 };
+}
+
+/** Row override: 3px left bar in the worst severity colour. */
+export function lineBarFor(color: string): CSSProperties {
+  return { borderLeft: `3px solid ${color}` };
+}
+
 /** Chevron rotates 90deg when the file card is open. */
 export function chevronFor(open: boolean): CSSProperties {
   return {

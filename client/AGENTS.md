@@ -13,8 +13,8 @@ Next.js 15 App Router UI over the Fastify API.
 - Data access only through hooks in src/lib/hooks/* -> src/lib/api.ts. No fetch in components.
 - All UI text goes into messages/en/<area>.json (next-intl). No hard-coded strings in TSX.
 - UI primitives come from src/vendor/ui (@devdigest/ui). Use them before writing new ones.
-- Contracts come from src/vendor/shared. Extend with new files (same file in server/);
-  never edit existing ones.
+- Contracts come from src/vendor/shared. Any change (new file or edit) is made identically in the
+  server/ copy in the same commit (server/test/vendor-shared-sync.test.ts checks it).
 
 ## Read when
 - Adding a page or finding which API a page uses -> README.md (UI route map)

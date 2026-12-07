@@ -6,15 +6,18 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 
 ## What Doesn't Work
 - 2026-12-02 · typecheck + vitest stay green while `next dev` fails with "Can't resolve './knowledge.js'": vendor/shared contracts use ESM `./x.js` specifiers and only TYPE imports were erased before; the first VALUE import (a zod schema) needs webpack `resolve.extensionAlias` `.js → .ts` (added in next.config.mjs) — always open the page in a browser after adding a contract value import · evidence: client/next.config.mjs (webpack), client/src/vendor/shared/contracts/skills.ts:2
+- 2026-12-02 · A card that renders `data` when present hid failed refetches: React Query keeps the old `data` when a refetch (or a mutation) errors, so check `isError` even with data and show a "showing last saved" alert · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/IntentCard/IntentCard.tsx:50
 - 2026-12-02 · Rendered markdown looked like plain text: Tailwind preflight resets h1–h4/ul/ol inside the `@devdigest/ui` `<Markdown>`; typography for `.dd-md` lives in app globals.css (primitive untouched) · evidence: client/src/app/globals.css (.dd-md)
 
 ## Codebase Patterns
 - 2026-11-24 · Per-run data on the PR page (cost, tokens) comes from `usePrRuns(prId)`, already loaded by page.tsx; child components call the same hook (shared React Query key `["pr-runs", prId]`) or get props from page.tsx — no new request · evidence: client/src/app/repos/[repoId]/pulls/[number]/page.tsx:46 (usePrRuns)
+- 2026-12-02 · Derived PR data that changes when reviews change goes UNDER the reviews key (`["reviews", prId, "smart-diff"]`): every existing `invalidateQueries({queryKey: ["reviews", prId]})` (finding accept, run done) then refreshes it by prefix, no new wiring · evidence: client/src/lib/hooks/smart-diff.ts:12 (useSmartDiff)
 - 2026-11-22 · `SeverityBadge` from `@devdigest/ui` already takes a `count` prop and `SEV[level].c` gives the severity color; reuse them for any per-severity UI instead of a new badge · evidence: client/src/vendor/ui/primitives/Badge.tsx:52 (SeverityBadge)
 
 ## Tool & Library Notes
 - 2026-12-02 · jsdom's `File` has no `arrayBuffer()`: component tests of file uploads must mock the byte-reading helper (e.g. `fileToBase64`) with `vi.mock("./helpers", async (orig) => ({...await orig(), fileToBase64: …}))`, keeping the real size checks · evidence: client/src/app/skills/_components/SkillsListView/_components/ImportSkillModal/ImportSkillModal.test.tsx
 - 2026-12-02 · `@devdigest/ui` `Toggle` has no aria-label prop and the kit `Modal`/`Drawer` × is hard-coded "Close" and ignores Esc; wrap Toggle in a `<label>` with visually hidden i18n text · evidence: client/src/app/skills/_components/SkillsListView/_components/SkillCard/SkillCard.tsx (label + srOnly)
+- 2026-12-02 · The UI kit has no `--success` CSS variable (it silently resolves to nothing); the green token is `var(--ok)` · evidence: client/src/vendor/ui/styles.css:34
 - 2026-11-22 · `@testing-library/user-event` is not installed in client; component tests use `fireEvent` from `@testing-library/react` (adding user-event means a lockfile change via pnpm) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx:2
 
 ## Decisions
@@ -32,5 +35,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-24 · L01 Run Cost Badge (RunCostBadge in PR list, verdict banner, trace drawer) · appended 2 entries (shared runs cache, lab placement decision); client tests 56/56
 - 2026-12-02 · L02 Skills Lab pages, agent Skills tab, trace token badge + pr-self-review fixes · appended 6 entries (extensionAlias, .dd-md typography, jsdom File, Toggle/Modal a11y gaps, Toggle decision, concurrent optimistic edits); client tests 135/135
 - 2026-12-02 · HW2 Conventions page, cards, create-skill modal · appended 1 entry (Next dev worker crash = restart); client tests 171/171
+- 2026-12-02 · L03 Intent card + Smart Diff DiffTab (groups, findings in diff, toggles) via subagents · appended 3 entries (stale data hides errors, reviews-prefix key, --ok token); client tests 217/217
 
 ## Open Questions

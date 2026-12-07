@@ -3,9 +3,13 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
+import { SEV } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
+import { worstSeverity } from "../findings";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { s, fs, lineRowFor, lineSignFor, lineBarFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -14,12 +18,20 @@ export function CodeLine({
   path,
   threads,
   commenting,
+  findings,
+  renderFinding,
+  show,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  findings?: FindingRecord[];
+  renderFinding?: (f: FindingRecord) => React.ReactNode;
+  /** Whether finding cards are shown (bar + label show regardless). */
+  show?: boolean;
 }) {
+  const t = useTranslations();
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
@@ -34,6 +46,9 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
+  const lineFindings = findings ?? [];
+  const worst = worstSeverity(lineFindings);
+  const worstColor = worst ? SEV[worst].c : null;
 
   return (
     <div
@@ -41,7 +56,9 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div
+        style={worstColor ? { ...lineRowFor(ln.kind), ...lineBarFor(worstColor) } : lineRowFor(ln.kind)}
+      >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button
@@ -62,7 +79,18 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {worst && worstColor && (
+          <span style={{ ...fs.lineLabel, color: worstColor }}>{t(`prReview.smartDiff.lineLabel.${worst}`)}</span>
+        )}
       </div>
+
+      {show &&
+        renderFinding &&
+        lineFindings.map((f) => (
+          <div key={f.id} style={fs.findingWrap}>
+            {renderFinding(f)}
+          </div>
+        ))}
 
       {commenting &&
         commenting.showComments &&

@@ -1,3 +1,4 @@
+import { REVIEW_INTENT_DEFAULT_MODEL } from "@devdigest/shared/contracts/intent-layer";
 import type { FeatureModelDef } from "./types";
 
 /**
@@ -22,8 +23,9 @@ export const FEATURE_MODELS: FeatureModelDef[] = [
     id: "review_intent",
     label: "PR Review · Intent",
     description: "Derives a PR’s intent and scope before review.",
-    defaultProvider: "openai",
-    defaultModel: "gpt-4.1",
+    // Effective default overrides the vendored registry (openai/gpt-4.1); see contracts/intent-layer.
+    defaultProvider: REVIEW_INTENT_DEFAULT_MODEL.provider,
+    defaultModel: REVIEW_INTENT_DEFAULT_MODEL.model,
   },
   {
     id: "risk_brief",
