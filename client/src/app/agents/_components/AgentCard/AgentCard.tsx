@@ -1,5 +1,5 @@
-/* AgentCard — model chip, skills count, enabled toggle. Stats are an A5 mount;
-   we render the provider/model + skill count here. */
+/* AgentCard — model chip, skills count, enabled toggle, delete (with a
+   confirmation modal). Stats are an A5 mount. */
 "use client";
 
 import React from "react";
@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon, Badge, Toggle } from "@devdigest/ui";
 import type { Agent } from "@devdigest/shared";
 import { useDeleteAgent } from "../../../../lib/hooks/agents";
+import { ConfirmDeleteModal } from "../../../../components/confirm-modal";
 import { modelColor } from "./helpers";
 import { s } from "./styles";
 
@@ -25,37 +26,45 @@ export function AgentCard({
 }) {
   const t = useTranslations("agents");
   const del = useDeleteAgent();
+  const [confirming, setConfirming] = React.useState(false);
   const color = modelColor(ag.model);
   return (
     <div onClick={onClick} style={s.card(!!active, ag.enabled)}>
+      {confirming && (
+        <ConfirmDeleteModal
+          title={t("card.deleteTitle")}
+          body={t("card.deleteBody", { name: ag.name })}
+          confirmLabel={t("card.deleteConfirm")}
+          pendingLabel={t("card.deleting")}
+          cancelLabel={t("card.deleteCancel")}
+          pending={del.isPending}
+          onConfirm={() => del.mutate(ag.id, { onSuccess: () => setConfirming(false) })}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
       <div style={s.headerRow}>
         <div style={s.iconBox}>
           <Icon.Cpu size={15} />
         </div>
         <span style={s.name}>{ag.name}</span>
         {onToggle && (
-          <div onClick={(e) => e.stopPropagation()}>
+          <label onClick={(e) => e.stopPropagation()} style={s.toggle} title={t("card.toggle", { name: ag.name })}>
+            <span style={s.srOnly}>{t("card.toggle", { name: ag.name })}</span>
             <Toggle on={ag.enabled} onChange={onToggle} size={14} />
-          </div>
+          </label>
         )}
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
-            if (window.confirm(`Delete agent "${ag.name}"? This cannot be undone.`)) del.mutate(ag.id);
+            setConfirming(true);
           }}
           disabled={del.isPending}
-          title="Delete agent"
-          aria-label="Delete agent"
-          style={{
-            background: "none",
-            border: "none",
-            cursor: del.isPending ? "not-allowed" : "pointer",
-            color: "var(--text-muted)",
-            display: "inline-flex",
-            padding: 4,
-          }}
+          title={t("card.delete", { name: ag.name })}
+          aria-label={t("card.delete", { name: ag.name })}
+          style={s.deleteBtn(del.isPending)}
         >
-          <Icon.Trash size={14} style={del.isPending ? { animation: "ddspin 1s linear infinite" } : undefined} />
+          <Icon.Trash size={14} />
         </button>
       </div>
       <div style={s.description}>{ag.description || t("card.noDescription")}</div>

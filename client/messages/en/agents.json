@@ -1,7 +1,15 @@
 {
   "card": {
     "noDescription": "No description",
-    "skillCount": "{count} skills"
+    "skillCount": "{count, plural, one {# skill} other {# skills}}",
+    "delete": "Delete agent {name}",
+    "deleteTitle": "Delete agent?",
+    "deleteBody": "“{name}” and its skill links will be deleted. This cannot be undone.",
+    "deleteConfirm": "Delete",
+    "deleting": "Deleting…",
+    "deleteCancel": "Cancel",
+    "deleted": "Agent “{name}” deleted",
+    "toggle": "Enable agent {name}"
   },
   "list": {
     "breadcrumbLab": "Skills Lab",
@@ -91,7 +99,20 @@
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach."
+    "filterLabel": "Filter skills by name",
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Drag to reorder.",
+    "keyboardHint": "Keyboard: focus a linked skill and press Alt+↑ / Alt+↓ to move it.",
+    "loadError": "Could not load skills.",
+    "emptyTitle": "No skills in this workspace yet",
+    "emptyBody": "Create or import skills on the Skills page, then link them here.",
+    "emptyCta": "Go to Skills",
+    "noMatch": "No skills match “{q}”.",
+    "disabled": "disabled",
+    "disabledTitle": "Disabled globally — stays linked but is not sent to the model",
+    "dragHandle": "Drag to reorder",
+    "toggle": "Link {name} to this agent",
+    "rowLabel": "{name}, position {position} of {count}. Alt+Arrow Up or Down to move.",
+    "moved": "Moved {name} to position {position}"
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."

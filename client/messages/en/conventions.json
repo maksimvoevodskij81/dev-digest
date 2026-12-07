@@ -5,22 +5,62 @@
     "headingPrefix": "Conventions in ",
     "repoFallback": "repo",
     "subtitle": "Scan the cloned repo to surface house-rules — each backed by evidence you can turn into a Skill.",
+    "scanSummary": "Detected from {count, plural, one {# sample file} other {# sample files}} · last scan {ago}",
+    "droppedSummary": "{count, plural, one {# candidate} other {# candidates}} dropped (evidence not found in code)",
+    "acceptedSummary": "<b>{accepted} of {total}</b> accepted",
     "scanning": "Scanning…",
+    "scanningBody": "Sampling files and asking the model once — this can take up to a minute.",
+    "runScan": "Run Scan",
     "rescan": "Re-scan",
+    "createSkill": "Create skill",
+    "createSkillHint": "Accept at least one convention to create a skill",
     "runExtraction": "Run extraction",
     "extractionFailed": "Extraction failed",
     "loadError": "Could not load conventions.",
     "empty": {
       "title": "No conventions extracted yet",
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
-      "cta": "Run extraction"
+      "cta": "Run extraction",
+      "afterScanBody": "The last scan kept no conventions: every candidate failed the evidence check. Try a re-scan."
     },
-    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files"
+    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files",
+    "created": "{count, plural, one {Skill saved:} other {Skills saved:}} {names}",
+    "openSkills": "Open Skills",
+    "dismiss": "Dismiss"
   },
   "card": {
     "confidence": "Confidence",
+    "confidencePct": "{pct}% confidence",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "acceptAsSkill": "Accept as Skill",
+    "accept": "Accept",
+    "reject": "Reject",
+    "rejected": "Rejected",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "ruleLabel": "Rule text",
+    "evidence": "Evidence",
+    "openOnGithub": "Open {path} on GitHub (new tab)"
+  },
+  "modal": {
+    "title": "Create skill from conventions",
+    "banner": "Merged from {count, plural, one {# accepted convention} other {# accepted conventions}} in {repo}. Everything below is editable before you save.",
+    "mode": "Skills to create",
+    "modeSingle": "One skill",
+    "modePerCategory": "One per category",
+    "loading": "Building drafts…",
+    "draftsFailed": "Could not build drafts: {reason}",
+    "draftHeading": "Skill {index} of {total}",
+    "name": "Name",
+    "description": "Description",
+    "body": "Body",
+    "tokens": "≈{count} tokens",
+    "nameError": "Use kebab-case: lowercase letters, digits and dashes",
+    "cancel": "Cancel",
+    "submit": "{count, plural, one {Create skill} other {Create # skills}}",
+    "saving": "Saving…",
+    "created": "{count, plural, one {Created skill {names}} other {Created # skills: {names}}}"
   }
 }
