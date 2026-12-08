@@ -16,7 +16,7 @@
     "ariaLabel": "Blast radius graph"
   },
   "title": "Blast radius",
-  "loading": "Computing blast radius…",
+  "loading": "Loading blast radius…",
   "error": "Could not load the blast radius.",
   "staleError": "Could not refresh the blast radius. Showing the last loaded one.",
   "endpointsLabel": "Endpoints",

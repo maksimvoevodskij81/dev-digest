@@ -18,9 +18,7 @@ const state = {
 vi.mock("../../../../../../../../../lib/hooks/blast", async (orig) => ({
   ...(await orig<typeof import("../../../../../../../../../lib/hooks/blast")>()),
   useBlastRadius: () => state.blast,
-}));
-vi.mock("../../../../../../../../../lib/hooks/repo-intel", () => ({
-  useResyncRepoIntel: () => ({ mutate, ...state.resync }),
+  useResyncBlast: () => ({ mutate, ...state.resync }),
 }));
 
 import { BlastCard } from "./BlastCard";
@@ -140,7 +138,7 @@ describe("BlastCard", () => {
   it("shows a busy skeleton while loading", () => {
     state.blast = { data: undefined, isLoading: true, isError: false };
     renderCard();
-    expect(screen.getByLabelText("Computing blast radius…")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByLabelText("Loading blast radius…")).toHaveAttribute("aria-busy", "true");
   });
 
   it("shows an error alert, and keeps stale data with a stale error", () => {

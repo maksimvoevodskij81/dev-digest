@@ -83,7 +83,10 @@ describe('BlastService', () => {
       blast: { changedSymbols: [], callers: [], impactedEndpoints: [], degraded: true, reason: 'no_data' },
       state: { repoId: 'r1', status: 'degraded', lastIndexedSha: null, degradedReason: null } as unknown as IndexState,
     });
-    const out = await t.service.get('ws', 'pr-1');
+    const info = vi.fn();
+    const out = await t.service.get('ws', 'pr-1', { info });
+    // the log must not claim an index read when there is no usable index
+    expect(info).toHaveBeenCalledWith(expect.anything(), 'blast: no usable index, facade fallback (no LLM)');
     expect(out.degraded).toBe(true);
     expect(out.reason).toBe('no_data');
     expect(out.commit_sha).toBe('head1');

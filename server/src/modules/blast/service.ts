@@ -55,7 +55,9 @@ export class BlastService {
         reason: out.reason,
         callers: out.stats.callers,
       },
-      'blast: read persisted index (no parse, no LLM)',
+      state.status === 'full' || state.status === 'partial'
+        ? 'blast: read persisted index (no parse, no LLM)'
+        : 'blast: no usable index, facade fallback (no LLM)',
     );
     return out;
   }

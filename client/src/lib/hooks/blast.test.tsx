@@ -1,13 +1,16 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { BlastRadiusResponse } from "@devdigest/shared/contracts/blast.js";
 
 const get = vi.fn();
-vi.mock("../api", () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+const post = vi.fn();
+vi.mock("../api", () => ({
+  api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },
+}));
 
-import { blastKeys, useBlastRadius } from "./blast";
+import { blastKeys, useBlastRadius, useResyncBlast } from "./blast";
 
 const blast = (): BlastRadiusResponse => ({
   changed_symbols: [],
@@ -48,5 +51,20 @@ describe("useBlastRadius", () => {
     const { wrapper } = setup();
     renderHook(() => useBlastRadius(null), { wrapper });
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe("useResyncBlast", () => {
+  it("posts /repos/:id/resync and invalidates the blast map and index state", async () => {
+    post.mockResolvedValue({ status: "accepted" });
+    const { qc, wrapper } = setup();
+    const spy = vi.spyOn(qc, "invalidateQueries");
+    const { result } = renderHook(() => useResyncBlast("p1", "r1"), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+    expect(post).toHaveBeenCalledWith("/repos/r1/resync");
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["blast", "p1"] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["repo-intel-state", "r1"] });
   });
 });

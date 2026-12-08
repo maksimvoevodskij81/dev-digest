@@ -2,7 +2,7 @@
    (changed symbols -> callers -> endpoints/crons). */
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { BlastRadiusResponse } from "@devdigest/shared/contracts/blast.js";
 
@@ -17,5 +17,20 @@ export function useBlastRadius(prId: string | null | undefined) {
     queryFn: () => api.get<BlastRadiusResponse>(`/pulls/${prId}/blast`),
     enabled: !!prId,
     retry: false,
+  });
+}
+
+/**
+ * Rebuild the repo index from the Blast radius card. Invalidates the blast map
+ * and the index state, so the card refetches once the resync is accepted.
+ */
+export function useResyncBlast(prId: string | null | undefined, repoId: string | null | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ status: string }>(`/repos/${repoId}/resync`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: blastKeys.detail(prId) });
+      qc.invalidateQueries({ queryKey: ["repo-intel-state", repoId] });
+    },
   });
 }

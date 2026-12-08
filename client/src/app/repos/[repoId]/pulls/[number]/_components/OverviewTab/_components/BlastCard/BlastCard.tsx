@@ -2,10 +2,8 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { useQueryClient } from "@tanstack/react-query";
 import { Button, SectionLabel, Skeleton } from "@devdigest/ui";
-import { blastKeys, useBlastRadius } from "../../../../../../../../../lib/hooks/blast";
-import { useResyncRepoIntel } from "../../../../../../../../../lib/hooks/repo-intel";
+import { useBlastRadius, useResyncBlast } from "../../../../../../../../../lib/hooks/blast";
 import { SymbolImpact } from "./_components/SymbolImpact";
 import { s } from "./styles";
 
@@ -15,14 +13,9 @@ interface BlastCardProps {
 
 export function BlastCard({ prId }: BlastCardProps) {
   const t = useTranslations("blast");
-  const qc = useQueryClient();
   const { data, isLoading, isError } = useBlastRadius(prId);
-  const resync = useResyncRepoIntel(data?.repo_id);
-
-  const onResync = () =>
-    resync.mutate(undefined, {
-      onSuccess: () => qc.invalidateQueries({ queryKey: blastKeys.detail(prId) }),
-    });
+  const resync = useResyncBlast(prId, data?.repo_id);
+  const onResync = () => resync.mutate();
 
   const stats = data
     ? ([
