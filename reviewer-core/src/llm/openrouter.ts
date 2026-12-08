@@ -6,6 +6,8 @@ import type {
   CompletionResult,
   StructuredRequest,
   StructuredResult,
+  StructuredPolicy,
+  ChatMessage,
 } from '@devdigest/shared';
 import { toJsonSchema, parseWithRepair } from './structured.js';
 
@@ -57,6 +59,7 @@ export class OpenRouterProvider implements LLMProvider {
   }
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    if (req.policy) return this.completeStructuredWithPolicy(req, req.policy);
     const jsonSchema = toJsonSchema(req.schema, req.schemaName);
     const maxRetries = req.maxRetries ?? 2;
     const messages = [...req.messages];
@@ -109,6 +112,91 @@ export class OpenRouterProvider implements LLMProvider {
           attempts: attempt,
         };
       }
+      messages.push({ role: 'assistant', content: lastRaw });
+      messages.push({ role: 'user', content: parsed.repromptMessage });
+    }
+    throw new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
+  }
+
+  /**
+   * Opt-in path: validation-only repair loop, per-request guard, one deadline,
+   * real attempt events. `transportRetries: 0` -> SDK `maxRetries: 0` per request.
+   */
+  private async completeStructuredWithPolicy<T>(
+    req: StructuredRequest<T>,
+    policy: StructuredPolicy,
+  ): Promise<StructuredResult<T>> {
+    const jsonSchema = toJsonSchema(req.schema, req.schemaName);
+    const maxRetries = req.maxRetries ?? 2;
+    const messages: ChatMessage[] = [...req.messages];
+    const deadline = policy.deadlineMs !== undefined ? Date.now() + policy.deadlineMs : undefined;
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let costFromApi: number | null = null;
+    let lastRaw = '';
+
+    for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+      const remaining = deadline !== undefined ? deadline - Date.now() : undefined;
+      if (remaining !== undefined && remaining <= 0) throw new Error('deadline exceeded');
+      policy.beforeRequest?.(messages, attempt);
+
+      const timeout = remaining ?? req.timeoutMs;
+      let res: OpenAI.Chat.Completions.ChatCompletion;
+      try {
+        res = await this.client.chat.completions.create(
+          {
+            model: req.model,
+            messages: [...messages],
+            temperature: req.temperature ?? 0,
+            ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
+            response_format: {
+              type: 'json_schema',
+              json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
+            },
+            ...(this.id === 'openrouter' && req.sessionId ? { session_id: req.sessionId } : {}),
+            ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
+          },
+          {
+            ...(policy.transportRetries !== undefined ? { maxRetries: policy.transportRetries } : {}),
+            ...(timeout !== undefined ? { timeout } : {}),
+          },
+        );
+        if (!res.choices?.[0]) {
+          const errMsg = (res as unknown as { error?: { message?: string } }).error?.message;
+          throw new Error(`OpenRouter returned no choices for ${req.schemaName}${errMsg ? `: ${errMsg}` : ''}`);
+        }
+      } catch (err) {
+        policy.onAttempt?.({
+          attempt,
+          outcome: 'error',
+          tokensIn: 0,
+          tokensOut: 0,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
+      lastRaw = res.choices[0]?.message?.content ?? '';
+      const aIn = res.usage?.prompt_tokens ?? 0;
+      const aOut = res.usage?.completion_tokens ?? 0;
+      tokensIn += aIn;
+      tokensOut += aOut;
+      const apiCost = (res.usage as { cost?: number } | null | undefined)?.cost;
+      if (typeof apiCost === 'number') costFromApi = (costFromApi ?? 0) + apiCost;
+
+      const parsed = parseWithRepair(req.schema, lastRaw);
+      if (parsed.ok) {
+        policy.onAttempt?.({ attempt, outcome: 'valid', tokensIn: aIn, tokensOut: aOut });
+        return {
+          data: parsed.data,
+          model: req.model,
+          tokensIn,
+          tokensOut,
+          costUsd: costFromApi ?? this.estimateCost?.(req.model, tokensIn, tokensOut) ?? null,
+          raw: lastRaw,
+          attempts: attempt,
+        };
+      }
+      policy.onAttempt?.({ attempt, outcome: 'invalid', tokensIn: aIn, tokensOut: aOut });
       messages.push({ role: 'assistant', content: lastRaw });
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
