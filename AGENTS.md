@@ -29,6 +29,7 @@ user asks about FIRST - they are curated and may already answer it - then read c
 ## Use when
 - Stack, commands, architecture, how to run -> read `README.md`
 - Working inside a package -> read that package's AGENTS.md: `server/AGENTS.md`,
-  `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`
+  `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`, `mcp-server/AGENTS.md`
+- DevDigest from Claude Code (MCP tools, `.mcp.json`) -> read `mcp-server/README.md`
 - Tests -> read `TESTING.md`
 - Agent prompt templates -> read `docs/agent-prompts/`
