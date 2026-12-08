@@ -51,6 +51,42 @@ export function wrapUntrusted(label: string, content: string): string {
   return `<untrusted source="${label}">\n${safe}\n</untrusted>`;
 }
 
+/**
+ * Trusted cite rule for the `## Project context` section when project documents
+ * are attached. Lives OUTSIDE the untrusted blocks (inside, the guard would ignore it).
+ */
+export const PROJECT_CONTEXT_CITE_RULE =
+  "When a finding relies on a project document below, name that document's path in the finding.";
+
+/** One attached project document (resolved text, untrusted). */
+export interface ProjectDocPart {
+  path: string;
+  text: string;
+}
+
+/** Attribute-safe label: entity-escape markup chars, turn CR/LF/control chars into a space. */
+function escAttr(value: string): string {
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+/** Neutralise any closing delimiter (case-insensitive, optional spaces) in document text. */
+function escBody(value: string): string {
+  return value.replace(/<\/untrusted\s*>/gi, '<\\/untrusted>');
+}
+
+/**
+ * Render one project document as an untrusted block labelled by its path.
+ * Escaping is scoped to project documents; wrapUntrusted stays unchanged.
+ */
+export function renderProjectDoc(path: string, text: string): string {
+  return `<untrusted source="project-doc:${escAttr(path)}">\n${escBody(text)}\n</untrusted>`;
+}
+
 /** Cap the PR description so a huge author body can't blow the token budget. */
 const MAX_PR_DESCRIPTION_CHARS = 4000;
 
@@ -63,6 +99,13 @@ export interface PromptParts {
   memory?: string[];
   /** Project-context spec chunks (untrusted content). */
   specs?: string[];
+  /**
+   * Attached project documents (untrusted text, labelled by path). When
+   * non-empty, the `## Project context` section is the trusted cite rule plus
+   * one block per document, and it replaces `specs` for that call. Empty /
+   * undefined → no change to the prompt.
+   */
+  projectDocs?: ProjectDocPart[];
   /**
    * Repo skeleton / map (T3): top-ranked symbols by signature, token-budgeted.
    * Untrusted (derived from repo code) — delimiter-wrapped. Rendered before
@@ -115,9 +158,12 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       ? parts.memory.map((m) => `- ${m}`).join('\n')
       : undefined;
   const specsBlock =
-    parts.specs && parts.specs.length > 0
-      ? parts.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
-      : undefined;
+    parts.projectDocs && parts.projectDocs.length > 0
+      ? `${PROJECT_CONTEXT_CITE_RULE}\n` +
+        parts.projectDocs.map((d) => renderProjectDoc(d.path, d.text)).join('\n\n')
+      : parts.specs && parts.specs.length > 0
+        ? parts.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
+        : undefined;
 
   const prDescription =
     parts.prDescription && parts.prDescription.trim().length > 0
