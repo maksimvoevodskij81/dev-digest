@@ -310,7 +310,10 @@ export class RepoIntelService implements RepoIntel {
    *
    * Callers are PRECISE: only references whose `decl_file` resolved to a changed
    * file count. That favours precision over recall — an ambiguous
-   * (NULL decl_file) reference is not asserted as a caller.
+   * (NULL decl_file) reference is not asserted as a caller. Callers inside a
+   * file that declares the same symbol are dropped, and the cap of
+   * MAX_CALLERS_PER_SYMBOL applies per changed symbol (highest rank first),
+   * not to the whole list.
    */
   private async tryPersistentBlast(
     repoId: string,
@@ -339,7 +342,17 @@ export class RepoIntelService implements RepoIntel {
     }
 
     // Resolved cross-file callers.
-    const callerRows = await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet]);
+    // Drop self-references: a caller row inside a file that declares the same
+    // symbol is not a downstream user (the ripgrep fallback does the same).
+    const declFilesBySymbol = new Map<string, Set<string>>();
+    for (const s of changedSymbols) {
+      const set = declFilesBySymbol.get(s.name);
+      if (set) set.add(s.file);
+      else declFilesBySymbol.set(s.name, new Set([s.file]));
+    }
+    const callerRows = (
+      await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet])
+    ).filter((c) => !declFilesBySymbol.get(c.toSymbol)?.has(c.fromPath));
     const callerFiles = [...new Set(callerRows.map((c) => c.fromPath))];
 
     // Enclosing caller symbol from the callers' persistent symbol rows.
@@ -381,9 +394,18 @@ export class RepoIntelService implements RepoIntel {
       for (const e of f.endpoints) endpoints.add(e);
     }
 
+    // Cap PER changed symbol (list is rank-sorted, so we keep the top callers).
+    const perSymbol = new Map<string, number>();
+    const capped = callers.filter((c) => {
+      const n = perSymbol.get(c.viaSymbol) ?? 0;
+      if (n >= MAX_CALLERS_PER_SYMBOL) return false;
+      perSymbol.set(c.viaSymbol, n + 1);
+      return true;
+    });
+
     return {
       changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
+      callers: capped,
       impactedEndpoints: [...endpoints],
       factsByFile,
       degraded: false,
