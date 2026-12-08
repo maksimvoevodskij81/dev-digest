@@ -12,6 +12,7 @@ import { SKILL_TYPE_COLOR, SKILL_TYPE_ICON, SkillTypePill } from "../../../../..
 import { useSkill } from "../../../../../lib/hooks/skills";
 import { ApiError } from "../../../../../lib/api";
 import { ConfigTab } from "./_components/ConfigTab";
+import { ProjectContextSection } from "./_components/ProjectContextSection";
 import { PreviewTab } from "./_components/PreviewTab";
 import { VersioningTab } from "./_components/VersioningTab";
 import { TABS, type SkillTab } from "./constants";
@@ -96,5 +97,11 @@ function TabBody({ tab, skill }: { tab: SkillTab; skill: Skill }) {
   if (tab === "versioning") return <VersioningTab skill={skill} />;
   // Re-mount the form when the skill or its version changes (save / restore)
   // instead of copying props into state with an effect.
-  return <ConfigTab key={`${skill.id}:${skill.version}`} skill={skill} />;
+  // The project-context section stays OUTSIDE that key: a skill save must not reset its draft.
+  return (
+    <>
+      <ConfigTab key={`${skill.id}:${skill.version}`} skill={skill} />
+      <ProjectContextSection skillId={skill.id} />
+    </>
+  );
 }

@@ -98,6 +98,10 @@
       "title": "Skill not found",
       "body": "It may have been deleted."
     },
+    "projectContext": {
+      "heading": "Project context to use",
+      "hint": "Attach Markdown documents from the active repository. Saving does not create a new skill version."
+    },
     "tabs": {
       "config": "Config",
       "preview": "Preview",
