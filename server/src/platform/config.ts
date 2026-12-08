@@ -29,6 +29,10 @@ const EnvSchema = z.object({
   // Intent layer: fetch external https:// links found in a PR body. Default ON;
   // INTENT_EXTERNAL_FETCH_ENABLED=false disables all outbound reference fetches.
   INTENT_EXTERNAL_FETCH_ENABLED: z.string().optional(),
+  // Project context: JSON array of document-root globs, e.g.
+  // PROJECT_CONTEXT_ROOTS='["**/{specs,docs,insights}/**/*.md","adr/**/*.md"]'.
+  // Unset/empty -> built-in defaults. Glob syntax is validated by the service.
+  PROJECT_CONTEXT_ROOTS: z.string().optional(),
   API_PORT: z.coerce.number().int().default(3001),
   // S2 (security hardening) — the API has no authentication, so it
   // binds to loopback by default. Binding anything wider (e.g. 0.0.0.0 inside
@@ -80,7 +84,26 @@ export type AppConfig = {
   repoIntelEnabled: boolean;
   /** Whether the intent layer may fetch external https:// references. Default true. */
   externalFetchEnabled: boolean;
+  /** Project-context document roots (globs). `null` -> DEFAULT_PROJECT_CONTEXT_ROOTS. */
+  projectContextRoots: string[] | null;
 };
+
+const RootsSchema = z.array(z.string().min(1)).min(1);
+
+function parseProjectContextRoots(raw: string | undefined): string[] | null {
+  if (raw === undefined || raw.trim() === '') return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new Error('PROJECT_CONTEXT_ROOTS must be a JSON array of glob strings, e.g. ["adr/**/*.md"]');
+  }
+  const res = RootsSchema.safeParse(json);
+  if (!res.success) {
+    throw new Error('PROJECT_CONTEXT_ROOTS must be a non-empty JSON array of non-empty glob strings');
+  }
+  return res.data;
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.parse(env);
@@ -110,5 +133,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
     externalFetchEnabled: parsed.INTENT_EXTERNAL_FETCH_ENABLED !== 'false',
+    projectContextRoots: parseProjectContextRoots(parsed.PROJECT_CONTEXT_ROOTS),
   };
 }
