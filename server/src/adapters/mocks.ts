@@ -6,6 +6,7 @@ import type {
   CompletionResult,
   StructuredRequest,
   StructuredResult,
+  ChatMessage,
   Embedder,
   GitHubClient,
   RepoRef,
@@ -34,6 +35,8 @@ import type {
 } from '@devdigest/shared';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import { parseWithRepair } from '../platform/structured.js';
+import { ExternalServiceError } from '../platform/errors.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -52,6 +55,12 @@ export interface MockLLMOptions {
    * by req.schemaName; falls back to `structured` when no entry matches.
    */
   structuredBySchema?: Record<string, unknown>;
+  /**
+   * Scripted attempts for completeStructured: each item is one request. An item that fails the
+   * schema -> onAttempt 'invalid' + repair messages; the first valid one returns with
+   * attempts = index + 1. Runs out (or exceeds maxRetries + 1) -> throws '... failed schema validation'.
+   */
+  structuredSequence?: unknown[];
   completionText?: string;
   embedding?: number[];
 }
@@ -59,6 +68,8 @@ export interface MockLLMOptions {
 export class MockLLMProvider implements LLMProvider {
   readonly id: 'openai' | 'anthropic';
   public calls: { method: string; req: unknown }[] = [];
+  /** Messages of each scripted request (structuredSequence mode only), snapshot at send time. */
+  public requests: ChatMessage[][] = [];
 
   constructor(
     id: 'openai' | 'anthropic' = 'openai',
@@ -89,6 +100,7 @@ export class MockLLMProvider implements LLMProvider {
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     this.calls.push({ method: 'completeStructured', req });
+    if (this.opts.structuredSequence) return this.runSequence(req, this.opts.structuredSequence);
     const fixture = this.opts.structuredBySchema?.[req.schemaName] ?? this.opts.structured ?? {};
     const parsed = (req.schema as z.ZodType<T>).safeParse(fixture);
     if (!parsed.success) {
@@ -103,6 +115,38 @@ export class MockLLMProvider implements LLMProvider {
       raw: JSON.stringify(fixture),
       attempts: 1,
     };
+  }
+
+  private async runSequence<T>(
+    req: StructuredRequest<T>,
+    sequence: unknown[],
+  ): Promise<StructuredResult<T>> {
+    const policy = req.policy;
+    const messages: ChatMessage[] = [...req.messages];
+    const max = (req.maxRetries ?? 2) + 1;
+    for (let attempt = 1; attempt <= Math.min(max, sequence.length); attempt++) {
+      policy?.beforeRequest?.(messages, attempt);
+      this.requests.push([...messages]);
+      const item = sequence[attempt - 1];
+      const raw = typeof item === 'string' ? item : JSON.stringify(item);
+      const parsed = parseWithRepair(req.schema, raw);
+      if (parsed.ok) {
+        policy?.onAttempt?.({ attempt, outcome: 'valid', tokensIn: 100, tokensOut: 50 });
+        return {
+          data: parsed.data,
+          model: req.model,
+          tokensIn: 100 * attempt,
+          tokensOut: 50 * attempt,
+          costUsd: 0.001 * attempt,
+          raw,
+          attempts: attempt,
+        };
+      }
+      policy?.onAttempt?.({ attempt, outcome: 'invalid', tokensIn: 100, tokensOut: 50 });
+      messages.push({ role: 'assistant', content: raw });
+      messages.push({ role: 'user', content: parsed.repromptMessage });
+    }
+    throw new ExternalServiceError('Mock structured output failed schema validation');
   }
 
   async embed(texts: string[]): Promise<number[][]> {

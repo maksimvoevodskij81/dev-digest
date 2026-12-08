@@ -52,6 +52,32 @@ export interface CompletionResult {
  * Structured-output request. `schema` is a Zod schema; `schemaName` names the
  * tool / json_schema. `maxRetries` controls reprompt-on-error.
  */
+/** One real structured request, reported through `StructuredPolicy.onAttempt`. */
+export interface StructuredAttempt {
+  /** 1-based request number inside one completeStructured call. */
+  attempt: number;
+  outcome: 'valid' | 'invalid' | 'error';
+  tokensIn: number;
+  tokensOut: number;
+  /** Set when outcome is 'error'. */
+  error?: string;
+}
+
+/**
+ * Optional per-call policy for completeStructured. Absent -> today's behaviour
+ * (withRetry + SDK default retries). Present -> validation-only repair loop.
+ */
+export interface StructuredPolicy {
+  /** 0 = no transport retry at all (SDK maxRetries 0, no withRetry). */
+  transportRetries?: number;
+  /** One deadline for the whole call; an exhausted deadline sends no request. */
+  deadlineMs?: number;
+  /** Runs before EVERY real request (repair text included). A throw aborts, no request is sent. */
+  beforeRequest?: (messages: ChatMessage[], attempt: number) => void;
+  /** Runs after every real request: valid, invalid, or a thrown request (error). */
+  onAttempt?: (a: StructuredAttempt) => void;
+}
+
 export interface StructuredRequest<T> {
   model: string;
   schema: z.ZodType<T>;
@@ -67,6 +93,8 @@ export interface StructuredRequest<T> {
    * the `session_id` body field; ignored by providers that don't support it.
    */
   sessionId?: string;
+  /** Opt-in per-call retry/deadline/guard policy (see StructuredPolicy). */
+  policy?: StructuredPolicy;
 }
 
 export interface StructuredResult<T> {

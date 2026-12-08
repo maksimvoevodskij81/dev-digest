@@ -6,6 +6,8 @@ import type {
   CompletionResult,
   StructuredRequest,
   StructuredResult,
+  StructuredPolicy,
+  ChatMessage,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 import { toJsonSchema, parseWithRepair } from '../../platform/structured.js';
@@ -86,6 +88,7 @@ export class OpenAIProvider implements LLMProvider {
   }
 
   async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+    if (req.policy) return this.completeStructuredWithPolicy(req, req.policy);
     const jsonSchema = toJsonSchema(req.schema, req.schemaName);
     const maxRetries = req.maxRetries ?? 2;
     const messages = [...req.messages];
@@ -125,6 +128,85 @@ export class OpenAIProvider implements LLMProvider {
         };
       }
       // reprompt-on-error
+      messages.push({ role: 'assistant', content: lastRaw });
+      messages.push({ role: 'user', content: parsed.repromptMessage });
+    }
+
+    throw new ExternalServiceError('OpenAI structured output failed schema validation', {
+      raw: lastRaw,
+    });
+  }
+
+  /** Opt-in path: validation-only repair, per-request guard, one deadline, real attempt events. */
+  private async completeStructuredWithPolicy<T>(
+    req: StructuredRequest<T>,
+    policy: StructuredPolicy,
+  ): Promise<StructuredResult<T>> {
+    const jsonSchema = toJsonSchema(req.schema, req.schemaName);
+    const maxRetries = req.maxRetries ?? 2;
+    const messages: ChatMessage[] = [...req.messages];
+    const deadline = policy.deadlineMs !== undefined ? Date.now() + policy.deadlineMs : undefined;
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let lastRaw = '';
+
+    for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+      const remaining = deadline !== undefined ? deadline - Date.now() : undefined;
+      if (remaining !== undefined && remaining <= 0) {
+        throw new ExternalServiceError('deadline exceeded');
+      }
+      policy.beforeRequest?.(messages, attempt);
+
+      const timeout = remaining ?? req.timeoutMs ?? DEFAULT_TIMEOUT;
+      const body = {
+        model: req.model,
+        messages: [...messages],
+        ...tuningParams(req.model, req.temperature, req.maxTokens),
+        response_format: {
+          type: 'json_schema' as const,
+          json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
+        },
+      };
+      let res: OpenAI.Chat.Completions.ChatCompletion;
+      try {
+        if (policy.transportRetries === 0) {
+          res = await this.client.chat.completions.create(body, { maxRetries: 0, timeout });
+        } else {
+          res = await withRetry(
+            () => withTimeout(this.client.chat.completions.create(body), timeout),
+            policy.transportRetries !== undefined ? { retries: policy.transportRetries } : {},
+          );
+        }
+      } catch (err) {
+        policy.onAttempt?.({
+          attempt,
+          outcome: 'error',
+          tokensIn: 0,
+          tokensOut: 0,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        throw err;
+      }
+      lastRaw = res.choices?.[0]?.message?.content ?? '';
+      const aIn = res.usage?.prompt_tokens ?? 0;
+      const aOut = res.usage?.completion_tokens ?? 0;
+      tokensIn += aIn;
+      tokensOut += aOut;
+
+      const parsed = parseWithRepair(req.schema, lastRaw);
+      if (parsed.ok) {
+        policy.onAttempt?.({ attempt, outcome: 'valid', tokensIn: aIn, tokensOut: aOut });
+        return {
+          data: parsed.data,
+          model: req.model,
+          tokensIn,
+          tokensOut,
+          costUsd: estimateCost(req.model, tokensIn, tokensOut),
+          raw: lastRaw,
+          attempts: attempt,
+        };
+      }
+      policy.onAttempt?.({ attempt, outcome: 'invalid', tokensIn: aIn, tokensOut: aOut });
       messages.push({ role: 'assistant', content: lastRaw });
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
