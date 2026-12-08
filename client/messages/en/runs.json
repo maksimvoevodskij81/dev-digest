@@ -49,7 +49,7 @@
       "skillsTokens": "≈{count} tokens",
       "memory": "Memory (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
-      "specs": "Project context (dynamic)",
+      "specs": "Project context attached specs",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "user": "User / diff (dynamic)",
       "copy": "Copy",
@@ -61,6 +61,29 @@
       "args": "args",
       "result": "result",
       "previewTruncated": "(preview truncated)"
+    },
+    "projectContext": {
+      "total": "{count} tokens attached",
+      "tokens": "{count} tokens",
+      "open": "show text",
+      "close": "hide text",
+      "openDoc": "Show full text of {path}",
+      "closeDoc": "Hide full text of {path}",
+      "chipLabel": "{path}, {count} tokens. Show full text",
+      "chipClose": "Hide full text",
+      "status": {
+        "attached": "attached",
+        "skipped": "skipped"
+      },
+      "reason": {
+        "not_found": "File not found",
+        "unreadable": "File could not be read",
+        "not_allowed": "Path not allowed",
+        "outside_repo": "Path is outside the repo",
+        "too_large": "File too large",
+        "over_budget": "Over the token budget",
+        "clone_missing": "Repo clone is missing"
+      }
     }
   },
   "drawer": {
