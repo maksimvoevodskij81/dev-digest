@@ -3,16 +3,19 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 /**
- * Scope guard: only the review run executor injects Project Context. CI and MCP
- * are non-goals, so nothing else may mention the service / `projectDocs` /
- * `resolveForAgent`, and the executor writes only `source: 'local'`.
+ * Scope guard: only the review run executor injects Project Context into review
+ * prompts, and the PR Brief (L05 homework, spec 2026-12-08-pr-brief AC-34) reads
+ * the same attached docs as facts. CI and MCP are non-goals, so nothing else may
+ * mention the service / `projectDocs` / `resolveForAgent`, and the executor
+ * writes only `source: 'local'`.
  */
 
 const serverRoot = resolve(__dirname, '..');
 const roots = [join(serverRoot, 'src'), join(serverRoot, '..', 'mcp-server', 'src')];
 const ALLOWED = (rel: string) =>
   rel === `src${sep}modules${sep}reviews${sep}run-executor.ts` ||
-  rel.startsWith(`src${sep}modules${sep}project-context${sep}`);
+  rel.startsWith(`src${sep}modules${sep}project-context${sep}`) ||
+  rel.startsWith(`src${sep}modules${sep}brief${sep}`);
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
