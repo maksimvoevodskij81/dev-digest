@@ -26,7 +26,7 @@ Main test PR #10 "fix(settings): skip null setting rows in rowsToSettings"
 
 ## Video 1 — Blast radius in the UI: what else can this diff touch?
 
-**Status:** ⏳ not recorded
+**Status:** ✅ recorded 2026-12-08 · [01-blast-radius-ui.mp4](../../demo/lab-l04-mcp/01-blast-radius-ui.mp4) · 65 s
 
 **Preconditions:** repo `maksimvoevodskij81/dev-digest` synced and its index `full`
 (`curl http://localhost:3001/repos/b76d5ae5-563f-4f15-9ab9-3090bad9785a/index-state` returns
@@ -57,7 +57,7 @@ InvoiceFlow note.
 
 ## Video 2 — Claude Code + devdigest-mcp: same map, no UI
 
-**Status:** ⏳ not recorded
+**Status:** ✅ recorded 2026-12-08 · [02-claude-mcp.mp4](../../demo/lab-l04-mcp/02-claude-mcp.mp4) · 72 s
 
 **Recorder:** VHS (terminal), not agent-browser. Output `demo/lab-l04-mcp/02-claude-mcp.mp4`.
 Tape file: `demo/lab-l04-mcp/02-claude-mcp.tape` (content below). Run
