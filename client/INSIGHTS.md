@@ -15,6 +15,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-22 · `SeverityBadge` from `@devdigest/ui` already takes a `count` prop and `SEV[level].c` gives the severity color; reuse them for any per-severity UI instead of a new badge · evidence: client/src/vendor/ui/primitives/Badge.tsx:52 (SeverityBadge)
 
 ## Tool & Library Notes
+- 2026-12-08 · `pnpm test -- <path>` does NOT filter in client (the whole suite runs); for one file use `pnpm exec vitest run <path>` · evidence: client/package.json (test script)
 - 2026-12-02 · jsdom's `File` has no `arrayBuffer()`: component tests of file uploads must mock the byte-reading helper (e.g. `fileToBase64`) with `vi.mock("./helpers", async (orig) => ({...await orig(), fileToBase64: …}))`, keeping the real size checks · evidence: client/src/app/skills/_components/SkillsListView/_components/ImportSkillModal/ImportSkillModal.test.tsx
 - 2026-12-02 · `@devdigest/ui` `Toggle` has no aria-label prop and the kit `Modal`/`Drawer` × is hard-coded "Close" and ignores Esc; wrap Toggle in a `<label>` with visually hidden i18n text · evidence: client/src/app/skills/_components/SkillsListView/_components/SkillCard/SkillCard.tsx (label + srOnly)
 - 2026-12-02 · The UI kit has no `--success` CSS variable (it silently resolves to nothing); the green token is `var(--ok)` · evidence: client/src/vendor/ui/styles.css:34
@@ -31,6 +32,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · `next dev` answers 500 "Jest worker encountered 2 child process exceptions, exceeding retry limit" for some routes while others work: the compile workers died (here under memory pressure while test suites ran in parallel) — not a code bug; kill the :3000 process and restart `pnpm dev` · evidence: client/next.config.mjs (dev server), session 2026-12-02
 
 ## Session Notes
+- 2026-12-08 · L05 Project Context UI (page, picker, Context tabs, trace) + PR Brief card and Files changed deep link · appended 1 entry (vitest path filter); client 328/328
 - 2026-12-08 · L04 HW BlastCard on Overview + useBlastRadius/useResyncBlast hooks · nothing new (follows existing hook/card patterns); client tests 234/234
 - 2026-11-22 · L01 severity counters in FindingsPanel (counts + click-to-filter + clear) · appended 3 entries (ui badge reuse, no user-event, active-counter decision); client tests 42/42 pass
 - 2026-11-24 · L01 Run Cost Badge (RunCostBadge in PR list, verdict banner, trace drawer) · appended 2 entries (shared runs cache, lab placement decision); client tests 56/56
