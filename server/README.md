@@ -74,6 +74,9 @@ flowchart TB
   subgraph Blast["Blast radius"]
     blast["blast<br/>/pulls/:id/blast"]
   end
+  subgraph ProjectContext["Project Context"]
+    projectContext["project-context<br/>/repos/:id/project-context/(docs|doc|attached-to|attachments)<br/>/agents/:id/project-context · /skills/:id/project-context"]
+  end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id"]
   end
@@ -86,6 +89,27 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+### Project Context
+
+Markdown docs of a repo clone (specs, docs, insights) that an agent or skill can attach to its runs.
+Documents are read-only (no create/edit/delete route). Attachments are `(owner, path)` pairs; they do
+not bump the agent version. Resolved document text is a service API for the run executor only,
+there is no HTTP route for it.
+
+| Route | Notes |
+|-------|-------|
+| `GET /repos/:id/project-context/docs` | list; `status: not_cloned` when there is no clone |
+| `GET /repos/:id/project-context/doc?path=` | preview (truncated for big files); 404 if the path is not listed |
+| `GET /repos/:id/project-context/attached-to?path=` | owners a doc is attached to |
+| `PUT /repos/:id/project-context/attachments` | toggle one `(owner, path)`; 422 if unlisted or over 512 KB |
+| `GET`/`PUT /agents/:id/project-context` | `?repoId=` on GET; PUT body `{repo_id, paths, detach}` (2 MB body limit) |
+| `GET`/`PUT /skills/:id/project-context` | same as agents |
+
+`PROJECT_CONTEXT_ROOTS` (optional) is a JSON array of globs relative to the clone root, for example
+`PROJECT_CONTEXT_ROOTS='["**/{specs,docs,insights}/**/*.md","adr/**/*.md"]'`. Default:
+`["**/{specs,docs,insights}/**/*.md"]`. Supported glob syntax: `**`, `*`, `?`, `{a,b}`. Anything else
+fails config validation and the error names the bad glob.
 
 ## Environment
 
