@@ -2,7 +2,7 @@
  * Compact, structured verdicts. The agent pays tokens for every field, so the
  * answer keeps what a reviewer acts on and drops UI-only data.
  */
-import type { Finding, Review } from './types.js';
+import type { BlastRadius, Finding, Review } from './types.js';
 
 const SEVERITY_ORDER = ['CRITICAL', 'WARNING', 'SUGGESTION'];
 const MAX_TEXT = 300;
@@ -65,4 +65,34 @@ export function latestPerAgent(reviews: Review[]): Review[] {
     if (!prev || r.created_at > prev.created_at) byAgent.set(r.agent_id, r);
   }
   return [...byAgent.values()];
+}
+
+export interface CompactBlast {
+  summary: string;
+  stats: BlastRadius['stats'];
+  degraded: boolean;
+  reason: string | null;
+  symbols: { symbol: string; callers: string[]; endpoints: string[]; crons: string[] }[];
+  no_callers: string[];
+  limit: number;
+}
+
+/** Keeps the route's order and numbers: no re-sorting, no re-counting. */
+export function compactBlast(b: BlastRadius): CompactBlast {
+  const withCallers = new Set(b.downstream.filter((d) => d.callers.length > 0).map((d) => d.symbol));
+  const no_callers = [...new Set(b.changed_symbols.map((s) => s.name))].filter((n) => !withCallers.has(n));
+  return {
+    summary: b.summary,
+    stats: b.stats,
+    degraded: b.degraded,
+    reason: b.reason,
+    symbols: b.downstream.map((d) => ({
+      symbol: d.symbol,
+      callers: d.callers.map((c) => `${c.file}:${c.line} (${c.name})`),
+      endpoints: d.endpoints_affected,
+      crons: d.crons_affected,
+    })),
+    no_callers,
+    limit: b.max_callers_per_symbol,
+  };
 }

@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { api } from '../api.js';
+import { compactBlast } from '../format.js';
 import { resolvePull } from '../resolve.js';
+import type { BlastRadius } from '../types.js';
 import { safe } from './result.js';
 
-/**
- * Honest stub (L04 lab). The L04 homework replaces the body with a call to
- * GET /pulls/:id/blast; the name, description and schema stay as they are.
- */
 export function registerGetBlastRadius(server: McpServer) {
   server.registerTool(
     'get_blast_radius',
@@ -22,11 +21,13 @@ export function registerGetBlastRadius(server: McpServer) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     safe(async ({ repo, pr_number }) => {
-      const { repo: r } = await resolvePull(repo, pr_number); // still validates the PR
+      const { repo: r, pull } = await resolvePull(repo, pr_number);
+      const b = await api<BlastRadius>(`/pulls/${pull.id}/blast`);
+      const out = { pr: `${r.full_name}#${pr_number}`, ...compactBlast(b) };
+      if (!b.degraded) return out;
       return {
-        pr: `${r.full_name}#${pr_number}`,
-        implemented: false,
-        next: 'Blast radius is not implemented yet in DevDigest. Read the diff and search callers with grep instead.',
+        ...out,
+        next: `Index incomplete (${b.reason}). Ask the user to click Resync on the PR Overview, or POST /repos/${b.repo_id}/resync.`,
       };
     }),
   );

@@ -32,7 +32,7 @@ Env: `DEVDIGEST_API_URL` (default `http://localhost:3001`), `MCP_TOOL_TIMEOUT` (
 | `run_agent_on_pr` | no (starts an LLM run) | `POST /pulls/:id/review`, polls `GET /pulls/:id/runs`, then `GET /pulls/:id/reviews` | The API is fire-and-forget; the tool waits for the verdict |
 | `get_findings` | yes | `GET /pulls/:id/reviews` | Stored verdict, newest review per agent, or one `run_id` |
 | `get_conventions` | yes | `GET /repos/:id/conventions` | Repo rules from the L02 Conventions Extractor |
-| `get_blast_radius` | yes | — (stub) | Implemented in the L04 homework via `GET /pulls/:id/blast` |
+| `get_blast_radius` | yes | `GET /pulls/:id/blast` | Changed symbols, callers (`file:line`), endpoints and crons; no LLM; `degraded` + `next` when the index is incomplete |
 
 Repos and PRs are given the way a person says them (`"owner/name"`, `pr_number: 3`); the server maps them to
 internal ids with `GET /repos` and `GET /repos/:id/pulls`. `list_prs` / `list_repos` are not tools on purpose:

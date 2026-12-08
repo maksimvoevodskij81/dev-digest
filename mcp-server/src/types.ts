@@ -65,3 +65,20 @@ export interface Convention {
   evidence_line_end: number;
   confidence: number;
 }
+
+/** Slice of GET /pulls/:id/blast (BlastRadiusResponse). */
+export interface BlastRadius {
+  changed_symbols: { name: string; file: string; kind: string }[];
+  downstream: {
+    symbol: string;
+    callers: { name: string; file: string; line: number }[];
+    endpoints_affected: string[];
+    crons_affected: string[];
+  }[];
+  summary: string;
+  stats: { symbols: number; callers: number; endpoints: number; crons: number };
+  degraded: boolean;
+  reason: string | null;
+  repo_id: string;
+  max_callers_per_symbol: number;
+}
