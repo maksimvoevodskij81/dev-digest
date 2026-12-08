@@ -81,7 +81,7 @@ function setup(linked: ReturnType<typeof skill>[]) {
   } as unknown as AgentRow;
   const pull = { id: 'pr-1', repoId: 'r', number: 1, title: 't', base: 'main', headSha: 'h', body: null } as unknown as PullRow;
   const repoRow = { owner: 'o', name: 'n' } as never;
-  const exec = new ReviewRunExecutor(container, repo, agents);
+  const exec = new ReviewRunExecutor(container, repo, agents, { resolveForAgent: async () => [] });
   return {
     run: () => exec.executeRuns('ws', pull, repoRow, [{ agent, runId: 'run-1' }]),
     log: () => runBus.buffer('run-1').map((e) => e.msg),
