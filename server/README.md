@@ -111,6 +111,20 @@ there is no HTTP route for it.
 `["**/{specs,docs,insights}/**/*.md"]`. Supported glob syntax: `**`, `*`, `?`, `{a,b}`. Anything else
 fails config validation and the error names the bad glob.
 
+### Brief
+
+PR Why + Risk Brief: a short summary, risk areas and review focus for one pull request, cached per PR.
+
+| Route | Notes |
+|-------|-------|
+| `GET /pulls/:id/brief` | cache only, **never calls the model**; `brief: null` if none yet; `stale: true` when the PR head moved since generation; 404 for an unknown PR |
+| `POST /pulls/:id/brief` | generate (or join the running generation of the same PR), ONE structured model call, then cache; 422 if the PR has no changed files; rate limited to 10 per minute per client (429) |
+
+Budget: 8,000 tokens per call in total (prompt <= 5,700, output <= 2,000, 300 kept for one repair). The prompt is
+trimmed in a fixed order (specs, linked issue, description, blast callers, hunk headers, files) and the
+trimmed parts are listed in `meta.truncated`. Missing inputs (intent, blast, specs, ...) are listed in
+`meta.missing`; the model is the `risk_brief` feature model from Settings.
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):
