@@ -43,6 +43,11 @@ type MetaList =
   | { status: 'not_cloned'; docs: ListedDoc[]; truncated: false }
   | { status: 'ok'; docs: ListedDoc[]; truncated: boolean };
 
+/** `budget`: undefined = default PC budget, number = custom, null = no budget step. */
+export interface ResolveOptions {
+  budget?: number | null;
+}
+
 /** Estimate used when a file is not tokenized (over the size limit or unreadable). */
 const estimateTokens = (sizeBytes: number): number => Math.ceil(sizeBytes / 4);
 
@@ -186,20 +191,28 @@ export class ProjectContextService {
   // ---- run-time resolve (AC-39) ---------------------------------------------
 
   /** AC-39 service API for other features (no HTTP endpoint): repo is loaded scoped by `ws`. */
-  async resolveForAgentRepo(ws: string, agentId: string, repoId: string): Promise<ResolvedProjectDoc[]> {
+  async resolveForAgentRepo(
+    ws: string,
+    agentId: string,
+    repoId: string,
+    opts: ResolveOptions = {},
+  ): Promise<ResolvedProjectDoc[]> {
     const repo = await this.requireRepo(ws, repoId);
-    return this.resolveForAgent(ws, agentId, { id: repo.id, clonePath: repo.clonePath });
+    return this.resolveForAgent(ws, agentId, { id: repo.id, clonePath: repo.clonePath }, opts);
   }
 
   /**
    * Resolve the agent's attached documents (direct, then enabled linked skills in link order)
    * against the working tree of `repo`. Reads files only; never the git port, an LLM or the network.
    * Result order = resolve order; `text` is the raw document (null when skipped).
+   * `opts.budget`: undefined = the default 16 000-token budget, a number = that budget,
+   * null = unbudgeted (no document is `over_budget`; every other skip reason stays).
    */
   async resolveForAgent(
     ws: string,
     agentId: string,
     repo: { id: string; clonePath: string | null },
+    opts: ResolveOptions = {},
   ): Promise<ResolvedProjectDoc[]> {
     const agent = await this.container.agentsRepo.getById(ws, agentId);
     if (!agent) throw new NotFoundError('Agent not found');
@@ -254,7 +267,8 @@ export class ProjectContextService {
       .map((e, i) => ({ e, o: outcomes[i]! }))
       .filter((x): x is { e: (typeof entries)[number]; o: { readable: { text: string; tokens: number } } } => 'readable' in x.o)
       .map((x) => ({ e: x.e, ...x.o.readable }));
-    const { overBudget } = applyBudget(readable, PROJECT_CONTEXT_BUDGET_TOKENS);
+    const budget = opts.budget === undefined ? PROJECT_CONTEXT_BUDGET_TOKENS : opts.budget;
+    const { overBudget } = budget === null ? { overBudget: [] } : applyBudget(readable, budget);
     const over = new Set(overBudget.map((c) => c.e.path));
 
     return entries.map((e, i): ResolvedProjectDoc => {
