@@ -8,51 +8,50 @@ session keeps the conclusions, not the file dumps.
 Agents are loaded at **session start**: after adding or renaming one, restart Claude Code in
 the repo root (`C:\dev-digest\dev-digest`, not the outer folder).
 
-## Flow
+## Flow (Spec-Driven Development, L05)
 
 ```mermaid
 flowchart LR
-    U[Request] --> M[Main session]
-    M -->|unclear facts| R[researcher]
-    M --> P[planner]
-    P -->|optional| R
-    P -->|docs/plans/feature.md| M
-    M -->|one task each, disjoint owned paths| I1[implementer T1]
-    M --> I2[implementer T2]
-    I1 --> M
-    I2 --> M
-    M -->|optional| T[test-writer]
-    T --> M
-    M --> A[architecture-reviewer]
-    M --> PV[plan-verifier]
-    A --> M
-    PV --> M
-    M -->|optional| D[doc-writer]
-    M --> C[Main session commits]
+    U[Request + design] --> SC[spec-creator]
+    SC -->|blocking questions| U
+    SC -->|specs/feature/spec.md approved| IP[implementation-planner]
+    IP -->|specs/feature/plan.md, tasks cite AC-N| RP[/run-plan/]
+    RP -->|one task each, disjoint owned paths| I[implementer x N]
+    I --> RP
+    RP --> A[architecture-reviewer]
+    A -->|fixes, max 2 rounds| I
+    RP --> PV[plan-verifier: AC -> task -> test -> commit]
+    PV --> M[Main session commits, PR]
+    M -.manual.-> WR[/workflow-retro/]
 ```
 
-1. **researcher** answers fact questions about the repo or the web, with locators.
-2. **planner** writes one Development Plan in `docs/plans/<feature>.md`: tasks with owned paths,
-   a dependency DAG, skills and measurable acceptance.
-3. **implementer**: one instance per task; tasks in the same parallel group run at once.
-4. **test-writer** adds missing tests; **architecture-reviewer** and **plan-verifier** run in parallel
-   on the diff (structure vs. completeness); **doc-writer** documents what shipped.
-5. Only the **main session** commits, after review, and runs `/engineering-insights`.
+1. **spec-creator** (run by hand) writes `specs/<YYYY-MM-DD>-<feature>/spec.md`: goals, non-goals,
+   EARS criteria `AC-N`, edge cases, input provenance. Blocking questions first, the rest as
+   `[NEEDS CLARIFICATION]`. WHAT and WHY only.
+2. **implementation-planner** (run by hand) turns the approved spec into `plan.md` in the same
+   folder. Every task cites the `AC-N` it covers; asks single vs multi-agent. HOW only.
+3. **/run-plan** (skill) executes the plan: implementers per group, checks once, architecture
+   review with fix rounds, **plan-verifier** as the last gate. test-writer is off by default.
+4. **/workflow-retro** (skill, manual only) reads the run's transcripts and proposes concrete
+   savings; one line per run goes to `docs/retros/ledger.md`.
+5. **researcher** answers fact questions for any step; **doc-writer** documents what shipped.
+   Only the **main session** commits, after review, and runs `/engineering-insights`.
 
 ## Agents
 
 | Agent | Model | Tools | Guard hook | Returns | Call when |
 |---|---|---|---|---|---|
 | `researcher` | sonnet | Read, Glob, Grep, Bash, WebSearch, WebFetch | `readonly-bash.mjs` (Bash) | Repo/Web report: findings with `path:line` or URL, *Not found* list | You need facts before deciding; never for changes |
-| `planner` | opus | Read, Glob, Grep, Bash, Write, Agent | `readonly-bash.mjs` (Bash), `write-scope.mjs --scope=plans` (Write/Edit) | Plan path + 2-4 line summary + parallel groups | A feature, change or fix needs a plan before code |
+| `spec-creator` | opus | Read, Glob, Grep, Bash, Write, Edit, Agent, read-only `devdigest` MCP tools | `readonly-bash.mjs` (Bash), `write-scope.mjs --scope=specs` (Write/Edit) | Spec path or `## Blocking questions` + summary + AC count | A feature needs a spec (WHAT/WHY) before any plan |
+| `implementation-planner` | opus | Read, Glob, Grep, Bash, Write, Agent | `readonly-bash.mjs` (Bash), `write-scope.mjs --scope=plans` (Write/Edit) | Mode question + plan path + summary + parallel groups + `AC covered: n/n` | An approved spec needs a plan (HOW) before code |
 | `implementer` | sonnet | Read, Glob, Grep, Edit, Write, Bash, Skill | `implementer-guard.mjs` (Write/Edit/Bash) | `## Implementer result`: Changed, Skills applied, Verification, Blocked | Executing ONE task of an approved plan |
 | `test-writer` | sonnet | Read, Glob, Grep, Edit, Write, Bash, Skill | `write-scope.mjs --scope=tests` (Write/Edit), `implementer-guard.mjs` (Write/Edit/Bash) | `## Test Writer result`: Changed, Verification, Suspected bugs | Adding/extending server, reviewer-core or client tests |
-| `architecture-reviewer` | opus | Read, Glob, Grep, Bash | `readonly-bash.mjs` (Bash) | Findings per rule A1-A9 with `path:line` + PASS/FAIL | After implementation, on a diff/branch: structure check |
-| `plan-verifier` | opus | Read, Glob, Grep, Bash | `readonly-bash.mjs --allow-tests` (Bash) | Traceability matrix R/T -> done/partial/missing + PASS/FAIL | After a plan is claimed done: completeness check |
+| `architecture-reviewer` | sonnet | Read, Glob, Grep, Bash | `readonly-bash.mjs` (Bash) | Findings per rule A1-A9 with `path:line` + PASS/FAIL | After implementation, on a diff/branch: structure check |
+| `plan-verifier` | sonnet | Read, Glob, Grep, Bash | `readonly-bash.mjs --allow-tests` (Bash) | AC -> task -> test -> commit matrix + PASS/FAIL | After a plan is claimed done: completeness check |
 | `doc-writer` | sonnet | Read, Glob, Grep, Write, Edit, Bash, Skill | `write-scope.mjs --scope=docs` (Write/Edit), `readonly-bash.mjs` (Bash) | `## Doc Writer result`: Written, Sources, Grounding gaps | Docs, per-folder AGENTS.md (intent layer), ADRs, diagrams |
 
-Model choice: `opus` where reasoning quality decides the outcome (planning, both reviews), `sonnet` for
-bounded execution and research. Agents preload only the skills they always need (`skills:`);
+Model choice: `opus` only where reasoning decides the outcome (spec, plan); `sonnet` for execution,
+research and both reviews (L05 token budget: the reviews are checklists, sonnet is enough). Agents preload only the skills they always need (`skills:`);
 the rest are named in the plan and loaded on demand with `Skill`, to keep startup context small.
 
 ## Guardrails
@@ -63,8 +62,8 @@ is missing, the call is blocked (fail closed). An unreadable hook payload is blo
 
 | Hook | Used by | Blocks |
 |---|---|---|
-| `readonly-bash.mjs` | researcher, planner, architecture-reviewer, doc-writer; plan-verifier with `--allow-tests` | Any Bash not on a read-only allowlist: redirection, `$(...)`, `rm`/`mv`/`cp`, package managers, `node`, `for`, mutating git (`git -C <dir>` read commands are allowed). `--allow-tests` additionally allows `pnpm/npm typecheck|test` and `pnpm exec vitest run` without `-u`/`--update`/`--outputFile`/`--coverage` |
-| `write-scope.mjs --scope=<s>` | planner (`plans`), test-writer (`tests`), doc-writer (`docs`) | Write/Edit outside the scope: `plans` = `docs/plans/**/*.md`; `tests` = `*.test.ts[x]`, `*.it.test.ts`, files in `__tests__/`, `test/`, `fixtures/` of a package; `docs` = `*.md` except `.claude/`, `INSIGHTS.md`, `vendor/`, `node_modules/`, clones. Also `..` traversal, paths outside the repo, a missing/unknown scope |
+| `readonly-bash.mjs` | researcher, spec-creator, implementation-planner, architecture-reviewer, doc-writer; plan-verifier with `--allow-tests` | Any Bash not on a read-only allowlist: redirection, `$(...)`, `rm`/`mv`/`cp`, package managers, `node`, `for`, mutating git (`git -C <dir>` read commands are allowed). `--allow-tests` additionally allows `pnpm/npm typecheck|test` and `pnpm exec vitest run` without `-u`/`--update`/`--outputFile`/`--coverage` |
+| `write-scope.mjs --scope=<s>` | implementation-planner (`plans`), spec-creator (`specs`), test-writer (`tests`), doc-writer (`docs`) | Write/Edit outside the scope: `plans` = `docs/plans/**/*.md` or `specs/**/plan.md`; `specs` = `specs/**/*.md` (root or `<pkg>/specs/`) except `plan.md`; `tests` = `*.test.ts[x]`, `*.it.test.ts`, files in `__tests__/`, `test/`, `fixtures/` of a package; `docs` = `*.md` except `.claude/`, `INSIGHTS.md`, `vendor/`, `node_modules/`, clones. Also `..` traversal, paths outside the repo, a missing/unknown scope |
 | `implementer-guard.mjs` | implementer, test-writer | Edits to `server/src/db/migrations/`, lock files, `.env*`, `server/clones/`, `.claude/`, `.git/`, paths outside the repo (vendor/shared edits are allowed; copy sync is checked by `server/test/vendor-shared-sync.test.ts`); Bash `git commit/push/reset/checkout/...`, `pnpm/npm add/install/remove`, `npx`, reading `.env`/`secrets.json`, `rm -r`, shell writes into protected paths (incl. `vendor/shared`: use Edit/Write) |
 
 `guard-utils.mjs` holds the shared parts (payload parsing, path normalisation incl. git-bash
@@ -88,7 +87,7 @@ Note: a parent session in `acceptEdits`, `auto` or `bypassPermissions` overrides
 ## Why no `isolation: worktree`
 
 Implementers run in parallel on the **same branch**. Safety comes from the plan: tasks that can
-run at the same time never share an owned path (the planner's Red-flags check). This keeps the
+run at the same time never share an owned path (the implementation-planner's Red-flags check). This keeps the
 setup simple (no worktree merge step, same `node_modules`, same dev DB). If two tasks must touch
 one file, the plan makes one depend on the other.
 

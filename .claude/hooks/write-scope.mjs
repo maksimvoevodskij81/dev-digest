@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse guard for Write/Edit: the file must be inside the agent's write scope.
-//   --scope=plans  planner:     Markdown under docs/plans/
+//   --scope=plans  implementation-planner: Markdown under docs/plans/, or a plan.md next to a spec in specs/
+//   --scope=specs  spec-creator: Markdown under specs/ (root or <package>/specs/), never plan.md
 //   --scope=tests  test-writer: test files and test folders (fixtures, __tests__)
 //   --scope=docs   doc-writer:  Markdown, except .claude/, INSIGHTS.md, vendor/, node_modules/, clones
 // Anything else, a missing/unknown scope or a path outside the repo is blocked (exit 2).
@@ -9,9 +10,14 @@ import { projectRoot, relToRoot, runHook } from './guard-utils.mjs';
 
 const SCOPES = {
   plans: {
-    allow: [/^docs\/plans\/([^/]+\/)*[^/]+\.md$/],
+    allow: [/^docs\/plans\/([^/]+\/)*[^/]+\.md$/, /^((server|client|reviewer-core|e2e|mcp-server)\/)?specs\/([^/]+\/)+plan\.md$/],
     deny: [],
-    what: 'a Markdown file under docs/plans/ (the planner writes only its plan)',
+    what: 'a Markdown file under docs/plans/ or a plan.md in a specs/<feature>/ folder (the planner writes only its plan)',
+  },
+  specs: {
+    allow: [/^((server|client|reviewer-core|e2e|mcp-server)\/)?specs\/([^/]+\/)*[^/]+\.md$/],
+    deny: [/(^|\/)plan\.md$/],
+    what: 'a Markdown spec under specs/ (root or <package>/specs/), not a plan.md',
   },
   tests: {
     allow: [
@@ -47,8 +53,12 @@ function selfTest() {
   const root = process.platform === 'win32' ? 'C:\\repo' : '/repo';
   const cases = {
     plans: {
-      allow: ['docs/plans/intent-layer.md', 'docs/plans/sub/x.md', `${root}/docs/plans/a.md`],
-      block: ['server/src/app.ts', 'docs/plans/x.ts', 'docs/plan.md', 'docs/plans/../../server/a.md', '../x/docs/plans/a.md', '', undefined],
+      allow: ['docs/plans/intent-layer.md', 'docs/plans/sub/x.md', `${root}/docs/plans/a.md`, 'specs/2026-12-08-pr-brief/plan.md'],
+      block: ['server/src/app.ts', 'docs/plans/x.ts', 'docs/plan.md', 'docs/plans/../../server/a.md', '../x/docs/plans/a.md', '', undefined, 'specs/2026-12-08-pr-brief/spec.md', 'specs/plan.md'],
+    },
+    specs: {
+      allow: ['specs/2026-12-08-pr-brief/spec.md', 'specs/README.md', 'server/specs/x/spec.md', 'client/specs/pages.md'],
+      block: ['specs/2026-12-08-pr-brief/plan.md', 'docs/plans/a.md', 'server/src/app.ts', 'specs/x.ts', '.claude/specs/a.md', 'specs/../server/a.md', '', undefined],
     },
     tests: {
       allow: [

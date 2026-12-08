@@ -33,3 +33,5 @@ user asks about FIRST - they are curated and may already answer it - then read c
 - DevDigest from Claude Code (MCP tools, `.mcp.json`) -> read `mcp-server/README.md`
 - Tests -> read `TESTING.md`
 - Agent prompt templates -> read `docs/agent-prompts/`
+- A new feature (Spec-Driven Development) -> `specs/README.md` and `.claude/agents/README.md`:
+  spec-creator -> implementation-planner -> /run-plan -> plan-verifier

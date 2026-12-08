@@ -48,7 +48,7 @@ unclear and changes the result, ask 1-3 questions with defaults; otherwise decid
 | How to run / stack / architecture overview | root `README.md` |
 | Rules an agent must follow in a package (intent layer) | `<pkg>/AGENTS.md` (+ a sub-folder `AGENTS.md` only where local rules differ) |
 | Package or feature docs, guides | `<pkg>/docs/` or `docs/<topic>/` |
-| Specs and plans | `docs/plans/` (plans come from `planner`), `<pkg>/specs/` |
+| Specs and plans | `specs/<feature>/spec.md` + `plan.md` (from `spec-creator` / `implementation-planner`), older plans in `docs/plans/`, `<pkg>/specs/` |
 | Testing strategy | `TESTING.md` |
 | Review-agent prompts | `docs/agent-prompts/` |
 

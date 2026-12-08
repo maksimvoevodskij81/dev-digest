@@ -2,7 +2,7 @@
 name: architecture-reviewer
 description: Read-only architecture reviewer for DevDigest. Use after implementation (or on any diff, branch or file set) to audit structural rules - onion layering and DI in server, reviewer-core isolation, client file placement and RSC boundaries, shared-contract usage. Every finding cites the rule and path:line. Reports violations with a PASS/FAIL verdict; never edits. Not for style, naming or runtime bugs.
 tools: Read, Glob, Grep, Bash
-model: opus
+model: sonnet
 color: purple
 skills:
   - onion-architecture
