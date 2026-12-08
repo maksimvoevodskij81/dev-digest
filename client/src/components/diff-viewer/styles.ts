@@ -118,6 +118,13 @@ export function lineRowFor(kind: Line["kind"]): CSSProperties {
   return { display: "flex", alignItems: "stretch", fontSize: 13, lineHeight: "20px", background };
 }
 
+/** Extra row style for the deep-linked line. */
+export const focusRow: CSSProperties = {
+  outline: "2px solid var(--accent, #6366f1)",
+  outlineOffset: -2,
+  boxShadow: "inset 0 0 0 9999px rgba(99, 102, 241, 0.12)",
+};
+
 /** Gutter sign colour per line kind. */
 export function lineSignFor(kind: Line["kind"]): CSSProperties {
   return {

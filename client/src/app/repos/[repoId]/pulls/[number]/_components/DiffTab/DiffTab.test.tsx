@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff } from "@devdigest/shared";
@@ -222,5 +222,50 @@ describe("DiffTab findings", () => {
     expect(mutate).toHaveBeenLastCalledWith(
       expect.objectContaining({ findingId: "fa", action: "dismiss", prId: "p1" }),
     );
+  });
+});
+
+describe("DiffTab deep-link focus", () => {
+  const scroll = vi.fn();
+  beforeEach(() => {
+    scroll.mockReset();
+    Element.prototype.scrollIntoView = scroll;
+  });
+
+  function tree(focus: { file: string; line: number | null }, qc: QueryClient) {
+    return (
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+          <DiffTab prId="p1" filesCount={FILES.length} files={FILES} focus={focus} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+  }
+  const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 50)));
+
+  it("holds the scroll while smart-diff loads, then opens the collapsed group file once", async () => {
+    state.smart = undefined;
+    const qc = new QueryClient();
+    const focus = { file: "pnpm-lock.yaml", line: 2 };
+    const view = render(tree(focus, qc));
+    await wait();
+    // protects: no scroll before smart-diff is known
+    expect(scroll).not.toHaveBeenCalled();
+    state.smart = SMART;
+    view.rerender(tree(focus, qc));
+    await wait();
+    // protects: file in the collapsed boilerplate group is rendered, open, scrolled once
+    expect(screen.getByText("lock-body")).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    // protects: a docs-group file without focus stays collapsed
+    expect(screen.queryByText("docs-body")).toBeNull();
+  });
+
+  it("resolves ./src/a.ts to src/a.ts", async () => {
+    render(tree({ file: "./src/a.ts", line: 2 }, new QueryClient()));
+    await wait();
+    // protects: leading ./ is normalized to the actual diff path
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-focus-target="true"]')).not.toBeNull();
   });
 });

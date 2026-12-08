@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon, SEV } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
-import { AUTO_EXPAND_MAX_LINES } from "../constants";
+import { AUTO_EXPAND_MAX_LINES, FOCUS_HIGHLIGHT_MS } from "../constants";
 import { parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
@@ -52,18 +52,67 @@ export function FileCard({
   commenting,
   findings,
   defaultOpen,
+  focusLine,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
   defaultOpen?: boolean;
+  /** Set when this file is the deep-link target; `line: null` = header only. */
+  focusLine?: { line: number | null } | null;
 }) {
   const t = useTranslations("shell");
   const tp = useTranslations();
   const [open, setOpen] = React.useState(
-    defaultOpen ?? (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    !!focusLine || (defaultOpen ?? (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES)
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+
+  // Deep link: force open, then (after the lines are rendered) scroll once and mark the line.
+  const isTarget = !!focusLine;
+  const targetLine = focusLine?.line ?? null;
+  const headerRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const doneRef = React.useRef<string | null>(null);
+  const [marked, setMarked] = React.useState(false);
+  const [outside, setOutside] = React.useState(false);
+  const focusedIndex =
+    targetLine === null ? -1 : lines.findIndex((l) => l.kind !== "hunk" && l.newNo === targetLine);
+
+  React.useEffect(() => {
+    if (!isTarget) {
+      doneRef.current = null;
+      setOutside(false);
+      return;
+    }
+    if (!open) setOpen(true);
+  }, [isTarget, targetLine, open]);
+
+  React.useEffect(() => {
+    if (!isTarget || !open) return;
+    const key = String(targetLine);
+    if (doneRef.current === key) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const raf = requestAnimationFrame(() => {
+      doneRef.current = key;
+      const row =
+        targetLine === null
+          ? null
+          : bodyRef.current?.querySelector<HTMLElement>(`[data-new-line="${targetLine}"]`) ?? null;
+      if (row) {
+        row.scrollIntoView({ block: "center" });
+        setMarked(true);
+        timer = setTimeout(() => setMarked(false), FOCUS_HIGHLIGHT_MS);
+      } else {
+        headerRef.current?.scrollIntoView({ block: "start" });
+        setOutside(targetLine !== null);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (timer) clearTimeout(timer);
+    };
+  }, [isTarget, open, targetLine, lines]);
 
   const allFindings = findings?.findings;
   const fileFindings = React.useMemo(
@@ -95,7 +144,7 @@ export function FileCard({
 
   return (
     <div style={s.fileCard}>
-      <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+      <div ref={headerRef} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
@@ -122,7 +171,8 @@ export function FileCard({
         )}
       </div>
       {open && (
-        <div style={s.fileBody}>
+        <div ref={bodyRef} style={s.fileBody}>
+          {outside && isTarget ? <div style={s.noDiff}>{t("diffViewer.lineOutsideHunks")}</div> : null}
           {lines.length === 0 ? (
             <div style={s.noDiff}>{t("diffViewer.noDiffText")}</div>
           ) : (
@@ -136,6 +186,7 @@ export function FileCard({
                 findings={findingsForLine(ln, matchedFindings)}
                 renderFinding={findings?.renderFinding}
                 show={findings?.show}
+                highlighted={marked && i === focusedIndex}
               />
             ))
           )}

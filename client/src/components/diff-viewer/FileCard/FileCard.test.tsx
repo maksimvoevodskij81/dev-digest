@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { render, screen, cleanup, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 import prReview from "../../../../messages/en/prReview.json";
@@ -86,5 +86,69 @@ describe("FileCard findings", () => {
     renderCard(api([mk("anch", "CRITICAL", 2)]));
     // protects: small files still auto-expand by default
     expect(screen.getByText("added")).toBeInTheDocument();
+  });
+});
+
+describe("FileCard deep-link focus", () => {
+  const scroll = vi.fn();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    scroll.mockReset();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const BIG_PATCH = ["@@ -1,300 +1,300 @@", ...Array.from({ length: 300 }, (_, i) => ` line${i + 1}`)].join("\n");
+  const BIG = { path: "big.ts", additions: 150, deletions: 150, patch: BIG_PATCH, status: "modified" } as unknown as PrFile;
+
+  function renderFocus(file: PrFile, focusLine: { line: number | null }, defaultOpen?: boolean) {
+    return render(
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+        <FileCard file={file} focusLine={focusLine} defaultOpen={defaultOpen} />
+      </NextIntlClientProvider>,
+    );
+  }
+  const flush = () => act(() => { vi.advanceTimersByTime(20); });
+
+  it("opens a closed 300-line file, scrolls the row, marks 2500 ms", () => {
+    const { container } = renderFocus(BIG, { line: 12 }, false);
+    flush();
+    // protects: focus forces the closed card open and scrolls once
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "center" });
+    const row = () => container.querySelector('[data-new-line="12"]')!;
+    expect(row().getAttribute("data-focus-target")).toBe("true");
+    act(() => { vi.advanceTimersByTime(2000); });
+    // protects: still marked at 2000 ms
+    expect(row().getAttribute("data-focus-target")).toBe("true");
+    act(() => { vi.advanceTimersByTime(600); });
+    // protects: cleared after 2500 ms
+    expect(row().getAttribute("data-focus-target")).toBeNull();
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the outside-hunks note when the line is not rendered", () => {
+    renderFocus(FILE, { line: 99 });
+    flush();
+    // protects: header scroll + note (AC-17)
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("This line is outside the changed hunks.")).toBeInTheDocument();
+  });
+
+  it("shows the note for a patch-less file", () => {
+    renderFocus({ ...FILE, patch: null } as unknown as PrFile, { line: 3 });
+    flush();
+    // protects: EC-18 binary / no patch
+    expect(screen.getByText("This line is outside the changed hunks.")).toBeInTheDocument();
+  });
+
+  it("line null scrolls the header without a note", () => {
+    renderFocus(FILE, { line: null });
+    flush();
+    // protects: header only, no note
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("This line is outside the changed hunks.")).not.toBeInTheDocument();
   });
 });

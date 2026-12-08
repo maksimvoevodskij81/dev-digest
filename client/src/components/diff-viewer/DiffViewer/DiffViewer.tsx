@@ -17,11 +17,14 @@ export function DiffViewer({
   commenting,
   findings,
   defaultOpen,
+  openFile,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
   defaultOpen?: boolean;
+  /** Deep link: force this file open, scroll to `line` (null = header) and mark it. */
+  openFile?: { path: string; line: number | null } | null;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -36,6 +39,7 @@ export function DiffViewer({
           commenting={commenting}
           findings={findings}
           defaultOpen={defaultOpen}
+          focusLine={openFile && openFile.path === f.path ? { line: openFile.line } : null}
         />
       ))}
     </div>
