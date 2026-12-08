@@ -1,24 +1,52 @@
 {
   "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
-  "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
-  },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
-  },
-  "editor": {
-    "loadError": "Couldn’t load spec",
+  "picker": {
+    "repoLabel": "Repository: {repo}",
+    "noRepo": {
+      "title": "Pick a repository",
+      "body": "Choose a repository in the sidebar to attach its documents."
+    },
+    "notCloned": {
+      "title": "Repository is not cloned yet",
+      "body": "Sync this repository first. Then its documents will show up here."
+    },
+    "noMatch": {
+      "title": "No documents found",
+      "body": "No Markdown files match the document roots: {roots}"
+    },
+    "loadError": "Couldn’t load project documents",
+    "searchPlaceholder": "Search by path",
+    "searchLabel": "Search documents",
+    "truncated": "The list is cut at {cap} documents. Narrow it with the search.",
+    "type": {
+      "spec": "spec",
+      "doc": "doc",
+      "insight": "insight",
+      "other": "other"
+    },
+    "tokens": "{tokens} tokens",
+    "tokensEstimate": "~{tokens} tokens (estimate)",
+    "checkboxLabel": "Attach {path}",
+    "preview": "Preview {path}",
+    "closePreview": "Close preview",
+    "notInRepo": "not in this repo",
+    "detach": "Detach {path}",
+    "detachPending": "will be detached",
+    "tooLarge": "too large to attach",
+    "summary": "{count} selected · {tokens} tokens total",
+    "includesEstimates": "includes estimates",
+    "overBudget": "Over the budget of {budget} tokens. Extra documents are skipped at run time.",
     "save": "Save",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "saveError": "Couldn’t save the attachments"
+  },
+  "preview": {
+    "loading": "Loading document…",
+    "loadError": "Couldn’t load the document",
+    "region": "Preview of {path}",
+    "truncated": "Preview is cut. The full document is used at run time.",
+    "tokens": "{tokens} tokens",
+    "showPlain": "Plain text",
+    "showRendered": "Rendered"
   }
 }
