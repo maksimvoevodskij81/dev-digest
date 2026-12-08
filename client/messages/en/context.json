@@ -48,5 +48,24 @@
     "tokens": "{tokens} tokens",
     "showPlain": "Plain text",
     "showRendered": "Rendered"
+  },
+  "page": {
+    "crumbLab": "Skills Lab",
+    "repoFallback": "this repository",
+    "intro": "Markdown documents from this repository. Read only. Pick a document to see who uses it.",
+    "loading": "Loading documents…",
+    "select": "Select {path}",
+    "usedBy": "{count, plural, one {used by # agent} other {used by # agents}}",
+    "attachedTo": {
+      "title": "Attached to",
+      "region": "Attached to panel for {path}",
+      "agents": "Agents",
+      "skills": "Skills",
+      "toggle": "Attach to {name}",
+      "noAgents": "No agents yet.",
+      "noSkills": "No skills yet.",
+      "loadError": "Couldn’t load the attachments",
+      "toggleError": "Couldn’t change the attachment"
+    }
   }
 }
