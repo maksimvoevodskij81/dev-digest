@@ -31,6 +31,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · `next dev` answers 500 "Jest worker encountered 2 child process exceptions, exceeding retry limit" for some routes while others work: the compile workers died (here under memory pressure while test suites ran in parallel) — not a code bug; kill the :3000 process and restart `pnpm dev` · evidence: client/next.config.mjs (dev server), session 2026-12-02
 
 ## Session Notes
+- 2026-12-08 · L04 HW BlastCard on Overview + useBlastRadius/useResyncBlast hooks · nothing new (follows existing hook/card patterns); client tests 234/234
 - 2026-11-22 · L01 severity counters in FindingsPanel (counts + click-to-filter + clear) · appended 3 entries (ui badge reuse, no user-event, active-counter decision); client tests 42/42 pass
 - 2026-11-24 · L01 Run Cost Badge (RunCostBadge in PR list, verdict banner, trace drawer) · appended 2 entries (shared runs cache, lab placement decision); client tests 56/56
 - 2026-12-02 · L02 Skills Lab pages, agent Skills tab, trace token badge + pr-self-review fixes · appended 6 entries (extensionAlias, .dd-md typography, jsdom File, Toggle/Modal a11y gaps, Toggle decision, concurrent optimistic edits); client tests 135/135
