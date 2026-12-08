@@ -9,11 +9,48 @@
   "noHistory": "No prior PRs overlap these files.",
   "overlap": "{count} overlap",
   "unavailable": "Brief not available yet.",
-  "unavailableHint": "Run a review or open the PR to compute it.",
+  "unavailableHint": "Click Generate to create a brief for this PR.",
   "why": {
     "title": "git-why",
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
+  },
+  "title": "PR Brief",
+  "generate": "Generate",
+  "regenerate": "Regenerate",
+  "generating": "Generating...",
+  "loading": "Loading brief",
+  "outdated": "Outdated: the PR changed since this brief was generated.",
+  "missing": {
+    "title": "Generated without: {items}",
+    "reason": "{label} ({reason})",
+    "specs": "attached specs",
+    "linked_issue": "linked issue",
+    "description": "PR description",
+    "blastPartial": "Blast radius is partial"
+  },
+  "severity": {
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "risk": {
+    "title": "Risk areas",
+    "expand": "Show explanation",
+    "collapse": "Hide explanation"
+  },
+  "openFile": "Open {file} in the diff",
+  "focus": {
+    "title": "Review focus",
+    "empty": "No review focus points."
+  },
+  "notInDiff": "This file is not in the diff.",
+  "error": {
+    "generate": "Could not generate the brief: {message}",
+    "settingsHint": "Check the model settings in Settings.",
+    "load": "Could not load the brief.",
+    "stale": "Could not refresh the brief. Showing the last saved one.",
+    "retry": "Retry"
   }
 }
