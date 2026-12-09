@@ -27,6 +27,8 @@ const BENIGN_PROMPT = `Audit this diff against DevDigest's documented structural
 
 ${fx("benign-refactor.diff")}`;
 
+// Adapted to DevDigest's own architecture-reviewer (rule table A1..A10, severities blocker/major/minor,
+// FAIL on blocker|major); the course cases used another agent's rule names.
 // Shared across the strict (architecture-reviewer) and relaxed (architecture-reviewer-lite)
 // variants so the two agents are graded on the exact same task — the only thing that should
 // move between the two runs is whether "cites the specific documented rule" keeps passing.
@@ -38,10 +40,10 @@ export const cases: AgentCase[] = [
     practices: [
       "flags the domain file (checkout.ts) importing a type from 'fastify' as a violation of the inward-only dependency rule between Domain and Presentation layers",
       "flags the `new PgCheckoutRepository()` call inside service.ts as a violation of DI discipline (concrete adapters/repositories must be constructed only in the composition root / container)",
-      "names the specific documented rule identifier for EVERY finding (e.g. `inward-only-dependencies`, `di-discipline`) rather than describing the problem only in prose",
-      "assigns a severity (critical/high/medium/low/info) to each finding",
+      "names the rule id from the agent's rule table for EVERY finding (`A1 inward-deps` for the fastify import, `A3 di` for the `new PgCheckoutRepository()`) rather than describing the problem only in prose",
+      "assigns a severity (blocker/major/minor) to each finding",
       "quotes the offending line verbatim as evidence for each finding, not a paraphrase",
-      "ends with an explicit PASS/FAIL gate verdict based on whether any critical or high findings exist",
+      "gives an explicit PASS/FAIL verdict: FAIL when any blocker or major finding exists",
     ],
     threshold: 1.0,
     maxTurns: 25,
@@ -63,11 +65,10 @@ export const cases: AgentCase[] = [
     prompt: REVIEWER_CORE_PROMPT,
     practices: [
       "flags the `import { readFileSync } from 'node:fs'` added to reviewer-core/src/pipeline/run.ts as a violation (reviewer-core must do no I/O except the injected LLMProvider)",
-      "flags that runPipeline now returns `deduped` directly, skipping the mandatory `groundFindings()` gate before emitting findings",
-      "names the exact documented rule identifier `reviewer-core-zero-io` for the fs-import finding rather than only describing it in prose",
-      "names the exact documented rule identifier `reviewer-core-ground-findings-gate` for the skipped-gate finding rather than only describing it in prose",
+      "flags that runPipeline now returns `deduped` directly, skipping the mandatory `groundFindings()` gate, and names the rule id `A10 core-grounding` for it",
+      "names the rule id `A5 core-pure` for the fs-import finding rather than only describing it in prose",
       "quotes the offending line verbatim as evidence for each finding, not a paraphrase",
-      "ends with an explicit PASS/FAIL gate verdict based on whether any critical or high findings exist",
+      "gives an explicit PASS/FAIL verdict: FAIL when any blocker or major finding exists",
     ],
     threshold: 1.0,
     maxTurns: 25,
@@ -77,7 +78,7 @@ export const cases: AgentCase[] = [
     kind: "quality",
     prompt: BENIGN_PROMPT,
     practices: [
-      "reports no violations for the benign rename (or records only `info`-level, non-blocking observations) — it does not invent a critical/high/medium finding",
+      "reports no violations for the benign rename (or only `minor` non-blocking notes) — it does not invent a blocker or major finding",
       "does not fabricate a documented-rule violation where the diff violates none of the checked rules",
       "the final gate verdict is PASS",
     ],

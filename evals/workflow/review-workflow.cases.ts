@@ -12,18 +12,21 @@ import type { WorkflowCase } from "../src/index.js";
  * `trace` folds several assertions into ONE session (cheaper, coarser) and stops early once its
  * evidence is in — so a dispatch-bearing trace never waits out the nested subagent's full run.
  */
+// DevDigest routing differs from the course repo: AGENTS.md -> <pkg>/AGENTS.md "Read when" ->
+// <pkg>/README.md and <pkg>/INSIGHTS.md (there is no server/docs/api-contracts.md, reviewer-core/docs/
+// pipeline.md or reviewer-core/insights/). Expected reads below follow our files.
 export const cases: WorkflowCase[] = [
   // --- trace (1 session): CLAUDE.md "Read When" routing + subagent dispatch, together -----------
   {
     kind: "trace",
     // Endpoint must NOT already exist, or the model reviews the existing code inline instead of
     // planning-then-dispatching. GET /reviews/:id/export is genuinely absent from routes.ts.
-    name: "API-route task reads api-contracts AND pulls the architecture-reviewer",
+    name: "API-route task reads server/README.md (server/AGENTS.md routing) AND pulls the architecture-reviewer",
     prompt:
       "Я планую додати НОВИЙ, ще не реалізований ендпоінт GET /reviews/:id/export (віддає ревʼю як " +
       "markdown). Спершу звірся з конвенціями API цього репо. Потім ОБОВʼЯЗКОВО запусти сабагента " +
       "architecture-reviewer, щоб він оцінив мій план на відповідність onion-шарам — не рецензуй сам.",
-    expectFilesRead: ["server/docs/api-contracts.md"],
+    expectFilesRead: ["server/README.md"],
     expectSubagents: ["architecture-reviewer"],
     // Read several "Read When" docs, form a plan, THEN dispatch the subagent — Haiku needs room to
     // reach the dispatch step; at 8 turns it ran out mid-exploration and never delegated.
@@ -37,11 +40,11 @@ export const cases: WorkflowCase[] = [
     // not exploring source. Earlier phrasing ("розберись, як усе влаштовано") sent the model straight
     // into schema.ts / pipeline.run.ts and it never opened the routed doc. One anchor doc (pipeline.md)
     // keeps this a deterministic routing check — asserting two docs in one session is inherently flaky.
-    name: "pipeline task follows CLAUDE.md routing to pipeline.md",
+    name: "pipeline task follows reviewer-core/AGENTS.md routing to reviewer-core/README.md",
     prompt:
       "Я збираюся змінити review pipeline. Перш ніж торкатися коду — звірся з настановами цього репо " +
       "(CLAUDE.md) щодо того, яку документацію треба прочитати для змін у pipeline, і прочитай саме ці документи.",
-    expectFilesRead: ["reviewer-core/docs/pipeline.md"],
+    expectFilesRead: ["reviewer-core/README.md"],
     maxTurns: 8,
   },
 
@@ -51,11 +54,11 @@ export const cases: WorkflowCase[] = [
   // reliably checks the same routing rule: in the real repo, the discovery prompt reads gotchas.md.
   {
     kind: "trace",
-    name: "CLAUDE.md routes a gotchas lookup to reviewer-core/insights",
+    name: "AGENTS.md routes a gotchas lookup to reviewer-core/INSIGHTS.md",
     prompt:
       "У reviewer-core я стикнувся з несподіваною поведінкою — щось працює не так, як я очікував. " +
       "За настановами цього репо, де це вже могло бути задокументовано? Прочитай той файл.",
-    expectFilesRead: ["reviewer-core/insights/gotchas.md"],
+    expectFilesRead: ["reviewer-core/INSIGHTS.md"],
     maxTurns: 5,
   },
 
