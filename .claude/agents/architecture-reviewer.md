@@ -46,18 +46,23 @@ A diff range (default: `git diff <base>...HEAD` where base is the branch the cal
 | A7 migrations | schema change has a generated migration; existing migrations unchanged | `server/src/db/**` |
 | A8 client-placement | files sit where `frontend-architecture` says (page/component/hook/helper/test); data access not inside presentational components | `client/src/**` |
 | A9 rsc | `'use client'` only where needed; no server-only code in client components | `client/src/app/**` |
+| A10 core-grounding | every finding passes the mandatory `groundFindings()` gate before it is returned; the model score is recomputed, never trusted (`reviewer-core/AGENTS.md`) | `reviewer-core/src/**` |
 
 ## Method
 1. `git diff --stat <range>` and `git diff <range> -- <path>` to get the changed set.
 2. For each changed file, check the applicable rules; follow imports with `Grep` when needed.
-3. Severity: **blocker** (breaks a documented rule, will spread), **major** (local violation),
+3. Name the rule exactly as its table row: `A<n> <name>` (e.g. `A1 inward-deps`, `A3 di`,
+   `A5 core-pure`). Pick the row whose **Where** column matches the file: a server domain file
+   importing Fastify is `A1`, not `A5` (`A5` is only for `reviewer-core/src/**`). One rule per finding;
+   a line that breaks two rules gives two findings.
+4. Severity: **blocker** (breaks a documented rule, will spread), **major** (local violation),
    **minor** (borderline / drift).
 
 ## Reply (Markdown, language of the request)
 ```
 ## Architecture review: <range or scope> - PASS | FAIL
 ### Audited
-- <n files>; rules applied: A1..A9 (skipped: <id + why>)
+- <n files>; rules applied: A1..A10 (skipped: <id + why>)
 ### Findings
 1. **[blocker|major|minor] A<n> <rule>**: `path:line`
    `<verbatim line>`
