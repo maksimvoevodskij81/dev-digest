@@ -1,0 +1,35 @@
+<!-- generated from: docs/lab5/hw5-text.md («Як перевірити», P1), specs/2026-12-08-pr-brief/spec.md, client/messages/en/brief.json, live page snapshot | 2026-12-09 -->
+# Demo: Lab 5 + Homework 5 — PR Brief (DevDigest)
+
+Scenario for the `demo-video` skill (`/demo-video docs/demos/lab-l05-sdd.md`). Each `## Video N`
+becomes `demo/lab-l05-sdd/0N-<name>.mp4` (git-ignored). `Caption:` lines appear on screen.
+
+Common setup: stack running (web http://localhost:3000, API http://localhost:3001), 1440×900, dark theme.
+Repo `maksimvoevodskij81/dev-digest` (id `b76d5ae5-563f-4f15-9ab9-3090bad9785a`).
+Settings: `risk_brief` = openrouter / `openai/gpt-4.1-mini`.
+
+---
+
+## Video 1 — PR Brief: what to look at first in this PR
+
+**Status:** ✅ recorded 2026-12-09 · [01-pr-brief.mp4](../../demo/lab-l05-sdd/01-pr-brief.mp4) · 86 s
+
+Follows the homework «Як перевірити» (Generate → brief → Review focus → Files changed) plus the P1 reload check.
+
+**Preconditions:** PR #1 "feat(agents): add lightweight agent summary endpoint" (`/repos/b76d5ae5-563f-4f15-9ab9-3090bad9785a/pulls/1`)
+has no brief yet, has a saved Intent and a Blast radius; General Reviewer has
+`docs/architecture/module-boundaries.md` attached (Project Context), so the brief gets attached specs.
+**Changes data:** one brief generation for PR #1 (one model call, < $0.001).
+
+1. Open PR #1. Overview shows the PR Brief card with the **Generate** button.
+   Caption: PR #1 adds an agent summary endpoint. No brief yet: opening the page never calls the model
+2. Click **Generate** **(changes data)**. *(off camera: wait for "Risk areas")*
+   Caption: One model call over facts only: Intent, Blast radius, hunk headers, attached specs
+3. Hold on the summary and **Risk areas** (title, severity, file).
+   Caption: Summary says what the PR does and why; each risk names a file from this PR
+4. Scroll to **Review focus**.
+   Caption: Review focus: file:line and the reason to look there first
+5. Reload the page. The brief appears at once, with **Regenerate**.
+   Caption: After reload the brief is back at once: cached per head SHA, no new model call
+6. Click the Review focus item `server/src/modules/reviews/routes.ts:…`. Files changed opens on that file and line.
+   Caption: One click opens Files changed on that exact file and line
