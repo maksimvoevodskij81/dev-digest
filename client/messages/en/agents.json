@@ -55,6 +55,9 @@
       "title": "Project context",
       "hint": "Attach Markdown documents from the active repo. Attached documents are added to this agent's prompt on every run."
     },
+    "evals": {
+      "viewDashboard": "View full dashboard"
+    },
     "tabs": {
       "config": "Config",
       "skills": "Skills",
