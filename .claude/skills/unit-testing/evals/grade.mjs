@@ -69,6 +69,14 @@ function ioOnlyMocks() {
 }
 const FAKE = /complete\s*[:(]|\{\s*complete\s*\}/;
 const fakeProvider = () => [has(FAKE) && has(/summarizeReview\(\s*\w+/), `fake object with complete(): ${has(FAKE)}`];
+function realTimersAfterEach() {
+  const ok = /useRealTimers\(/.test(afterEachBody());
+  return [ok, ok ? 'vi.useRealTimers() in afterEach' : 'no vi.useRealTimers() in afterEach'];
+}
+function unitNotMocked() {
+  const bad = has(/vi\.mock\(\s*['"]\.\/stale-review/) || has(/spyOn\([^)]*['"]isReviewStale['"]/);
+  return [!bad, bad ? 'isReviewStale or its module is mocked' : 'unit under test is not mocked'];
+}
 const noModuleMock = () => [!has(/vi\.mock\(/), has(/vi\.mock\(/) ? 'vi.mock(...) used' : 'no vi.mock'];
 
 // grader file name -> code check; anything not listed is judged by an LLM
@@ -83,6 +91,10 @@ const CODE_GRADERS = {
   '06-io-only-mocks': ioOnlyMocks,
   '05-fake-llm-provider': fakeProvider,
   '06-no-module-mock': noModuleMock,
+  '02-fixed-clock': fixedClock,
+  '03-real-timers-after-each': realTimersAfterEach,
+  '04-unit-not-mocked': unitNotMocked,
+  '05-contract-comments': commentBeforeEveryExpect,
 };
 
 const gradersDir = join(here, caseName, 'graders');

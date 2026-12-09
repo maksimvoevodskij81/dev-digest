@@ -23,3 +23,19 @@ node .claude/skills/unit-testing/evals/grade.mjs <run-dir> <case-name>   # <run-
   They stay as regression guards but do not show the skill's value.
 - 18 of 24 assertions are checked by code, 6 by a judge.
 - Cost of the skill: +3.5 s and +2.4k tokens per run. One run is not a conclusion: use a 5-10 run series.
+
+## Step 2 - the user case `stale-review-clock` (2026-12-09, sonnet, 1 run each)
+
+Prompt: «Напиши юніт-тести для функції isReviewStale». Practices: fake timers + `setSystemTime`,
+`useRealTimers` in `afterEach`, `isReviewStale` not mocked, a comment before every `expect`.
+
+| Practice | With skill | Without skill |
+|---|---|---|
+| tests pass | ✓ 8/8 | ✓ 8/8 |
+| fixed clock | ✓ | ✓ |
+| real timers in afterEach | ✓ | ✓ |
+| unit not mocked | ✓ | ✓ |
+| comment before every expect | ✓ 8/8 | ✗ 0/8 |
+
+As the lab predicts: the clock practices the model does on its own; the comment rule is a project rule
+and appears only with the skill. All five checks are code checks (`grade.mjs`), no judge needed.
