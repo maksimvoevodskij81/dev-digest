@@ -139,6 +139,10 @@ the same frozen set, scores the result with pure code, and shows the metrics ove
 - AC-72 The client shall render case diffs, PR meta, finding titles, system prompts and prompt diffs as plain text (no HTML, no links taken from that text). (US-3, US-7)
 - AC-73 The server shall not write case diff contents or system prompts into logs; logs shall contain only ids, sizes, counts, metrics, model and cost. (US-5)
 
+## Addendum after the plan review (2026-12-09, main session; behaviour the user already approved in scope)
+- AC-17a When a finding-based case is saved, the server shall check that the PR head SHA and the finding decision still match the preview; if either changed, it shall reject the save with 409 "PR changed, regenerate the preview" and save nothing.
+- AC-17b When the user edits the frozen diff before saving, the case shall store `source.edited = true` and the server shall re-run the AC-10 validation on the edited diff.
+
 ## Edge cases
 - EC-1 Finding neither accepted nor dismissed -> AC-2
 - EC-2 PR got new commits after the review; finding lines no longer in the current diff -> AC-10, AC-17
