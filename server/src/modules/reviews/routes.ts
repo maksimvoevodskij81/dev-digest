@@ -6,6 +6,8 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { ReviewService } from './service.js';
+import { eq, sql } from 'drizzle-orm';
+import { findings } from '../../db/schema/reviews.js';
 
 /**
  * reviews module.
@@ -20,6 +22,16 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
   const service = new ReviewService(container);
+
+  // ---- Finding count for a review (quick badge) --------------------
+  app.get('/reviews/:id/finding-count', { schema: { params: IdParams } }, async (req) => {
+    await getContext(container, req);
+    const [row] = await container.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(findings)
+      .where(eq(findings.reviewId, req.params.id));
+    return { count: row?.count ?? 0 };
+  });
 
   // ---- Run a review (manual trigger) -------------------------------
   // Tight per-route limit: each call can fan out to expensive LLM runs.
