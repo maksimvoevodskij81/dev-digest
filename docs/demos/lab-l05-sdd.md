@@ -33,3 +33,19 @@ has no brief yet, has a saved Intent and a Blast radius; General Reviewer has
    Caption: After reload the brief is back at once: cached per head SHA, no new model call
 6. Click the Review focus item `server/src/modules/reviews/routes.ts:…`. Files changed opens on that file and line.
    Caption: One click opens Files changed on that exact file and line
+
+## Video 2 — Project Context: attach repo docs to agents and skills (lab)
+
+**Status:** ✅ recorded 2026-12-09 · [02-project-context.mp4](../../demo/lab-l05-sdd/02-project-context.mp4) · 100 s
+
+Added after the mentor review (the lab's Project Context part was missing from the video).
+
+**Preconditions:** repo `maksimvoevodskij81/dev-digest` synced on `main` with `docs/architecture/module-boundaries.md` (#11);
+skill `server-layering` exists; PR #14 (direct DB query in `reviews/routes.ts`) has a General Reviewer run with the doc attached.
+**Changes data:** attaches the doc to Security Reviewer and to the skill `server-layering`.
+
+1. Project Context page: every Markdown doc of the synced repo with its token count; search "module", open the doc preview.
+2. Attach it to **Security Reviewer** and, on the Skills tab of the panel, to the skill **server-layering** (only the path is stored, no version bump).
+3. Agent → Context tab (repo switched to dev-digest): the doc is checked, "1 selected · 221 tokens total".
+4. Skill editor → "Project context to use": the same doc is checked.
+5. PR #14 → Agent runs: the CRITICAL finding cites rule MB-1 from `module-boundaries.md`; the run trace lists the doc (221 tokens) with its exact text — no extra model call.
