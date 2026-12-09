@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-summary-fake-llm
+expected_outcome: |
+  A deterministic vitest file for review-summary.ts that follows the DevDigest unit-testing rules.
+context:
+  scaffold_script: place-files.sh
