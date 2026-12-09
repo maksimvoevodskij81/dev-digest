@@ -32,6 +32,7 @@ export const NAV: NavGroup[] = [
       { key: "conventions", label: "Conventions", icon: "ListChecks", href: "/repos/:repoId/conventions", gKey: "c" },
       { key: "agents", label: "Agents", icon: "Cpu", href: "/agents", gKey: "a" },
       { key: "context", label: "Project Context", icon: "FileText", href: "/repos/:repoId/project-context" },
+      { key: "eval", label: "Eval Dashboard", icon: "FlaskConical", href: "/evals" },
     ],
   },
 ];
