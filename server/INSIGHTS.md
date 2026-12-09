@@ -5,12 +5,15 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 ## What Works
 
 ## What Doesn't Work
+- 2026-12-08 · Do not trust the HW text that the blast facade already drops the declaring file and caps per symbol: the persistent path did neither (global `slice(0, MAX_CALLERS_PER_SYMBOL)`); fixed in ab7e6c1, the course reference branch still has it · evidence: server/src/modules/repo-intel/service.ts (tryPersistentBlast)
 - 2026-12-02 · PRs synced by `POST /repos/:id/poll` have NO `pr_files` until `GET /pulls/:id` runs (the PR page backfills them); a review started before that gets an empty "Diff to review" and returns 0 findings with "approve" — open the PR (or GET it) before reviewing freshly synced PRs · evidence: server/src/modules/reviews/diff-loader.ts:30 (diffFromPrFiles), docs/lab2/experiment.md
 - 2026-12-02 · `getConventionSamples(repo, 12)` concentrated all 12 picks in `server/src/platform/*` on this repo (rank favours highly-imported infra files), so extracted conventions are server-only and generic; better coverage needs per-directory sampling (HW stretch "more, better findings") · evidence: server/src/modules/repo-intel/service.ts:630, convention_scans for maksimvoevodskij81/dev-digest
 - 2026-12-02 · A route-level Zod/contract size limit is not enough for big bodies: the app-wide Fastify `bodyLimit` is 1 MB, so `POST /skills/import` returned 413 for ~900 KB before validation ran; large-upload routes need their own `bodyLimit` option · evidence: server/src/app.ts:50, server/src/modules/skills/routes.ts:40 (SKILL_IMPORT_BODY_LIMIT)
 - 2026-11-24 · Editing `~/.devdigest/secrets.json` by hand does nothing until the API restarts: the secrets file is read once and cached, and `tsx watch` does not watch it; restart `pnpm dev` after a manual edit · evidence: server/src/adapters/secrets/local.ts:25 (load)
 
 ## Codebase Patterns
+- 2026-12-08 · A PR's blast map is empty until its `pr_files` exist: after `POST /repos/:id/poll` open `GET /pulls/:id` once (the PR page does this) before calling `GET /pulls/:id/blast` · evidence: server/src/modules/blast/service.ts (BlastService.get)
+- 2026-12-08 · The endpoint extractor only records `app.get('/path'` when method and path are on ONE line, so multi-line route files (`smart-diff/routes.ts`, `reviews/routes.ts`) have no endpoint facts and blast shows 0 endpoints for their callers; pick a demo helper whose caller has single-line routes (`settings/helpers.ts` → `settings/routes.ts`) · evidence: server/src/adapters/codeindex/extract.ts:186
 - 2026-11-24 · Run cost already exists in reviewer-core: `ReviewOutcome.costUsd` is OpenRouter's real `usage.cost`, falling back to the `pricing.ts` estimate; read it from the outcome, never recompute from tokens (a real run was $0.00062 vs $0.00096 estimated) · evidence: reviewer-core/src/llm/openrouter.ts:97 (usage.cost), server/src/modules/reviews/run-executor.ts:213
 
 ## Tool & Library Notes
@@ -33,6 +36,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-24 · `*.it.test.ts` fails with "Could not find a working container runtime strategy" although `docker` works: Docker here is Colima, with no /var/run/docker.sock. Run with `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock TESTCONTAINERS_RYUK_DISABLED=true pnpm exec vitest run .it.test` · evidence: server/test/helpers/pg.ts:36 (PostgreSqlContainer)
 
 ## Session Notes
+- 2026-12-08 · L04 HW Blast Radius (facade fix, contract, mapper, route) via planner → implementers → reviewers · appended 3 entries (single-line endpoint regex, facade gaps vs HW text, pr_files before blast); unit 433/433
 - 2026-11-24 · L01 Run Cost Badge (cost_usd on agent_runs, migration 0010, cost in runs + PR list routes) · appended 4 entries (secrets cache, reviewer-core costUsd, latest-review decision, Colima testcontainers); unit 179/179, integration 29/29
 - 2026-12-02 · L02 Skills (module, versions, import, agent links, run injection, seed) + pr-self-review fixes · appended 7 entries (body limit, fflate guard, Windows CLI entrypoint, it-test parallelism, legacy Windows failures, import source, seed links); unit 188 (+8 legacy), integration 39/39
 - 2026-12-02 · HW2 Conventions Extractor (migration 0011, module, evidence gate, skill drafts) · appended 4 entries (pr_files backfill pitfall, sampling concentration, drizzle error cause, model confidence/snippet drift); unit 221 (+8 legacy), integration 47/47

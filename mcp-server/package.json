@@ -1,0 +1,24 @@
+{
+  "name": "@devdigest/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "devdigest-mcp: a thin local MCP server (stdio) over the DevDigest Fastify API.",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "inspect": "npx -y @modelcontextprotocol/inspector tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "call": "tsx scripts/call.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

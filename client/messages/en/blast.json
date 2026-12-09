@@ -14,5 +14,27 @@
   "graph": {
     "empty": "No downstream callers to graph.",
     "ariaLabel": "Blast radius graph"
-  }
+  },
+  "title": "Blast radius",
+  "loading": "Loading blast radius…",
+  "error": "Could not load the blast radius.",
+  "staleError": "Could not refresh the blast radius. Showing the last loaded one.",
+  "endpointsLabel": "Endpoints",
+  "cronsLabel": "Cron jobs",
+  "callerAt": "Open {file} line {line} on GitHub",
+  "limitNote": "Up to {max} callers per symbol",
+  "degraded": {
+    "title": "Index incomplete"
+  },
+  "reason": {
+    "flag_off": "Repo intelligence is turned off, so callers may be missing.",
+    "index_failed": "The last index run failed, so callers may be missing.",
+    "index_partial": "The index covers only part of the repository, so callers may be missing.",
+    "repo_too_large": "The repository is too large to index fully, so callers may be missing.",
+    "no_data": "There is no index data for this repository yet."
+  },
+  "resync": "Resync",
+  "resyncing": "Resyncing…",
+  "resyncStarted": "Resync started. The map updates when it finishes.",
+  "resyncFailed": "Could not start the resync."
 }

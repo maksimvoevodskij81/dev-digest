@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "devdigest": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "mcp-server", "start"],
+      "env": {
+        "DEVDIGEST_API_URL": "http://localhost:3001",
+        "MCP_TOOL_TIMEOUT": "150000"
+      }
+    }
+  }
+}

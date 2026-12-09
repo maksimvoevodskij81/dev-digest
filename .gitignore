@@ -26,3 +26,6 @@ test-results/
 
 # demo-video recordings (videos, steps files, contact sheets)
 demo/
+
+# personal Claude Code settings (never commit)
+.claude/settings.local.json
