@@ -28,7 +28,23 @@
       "cost": "Cost"
     },
     "pass": "pass",
-    "fail": "fail"
+    "fail": "fail",
+    "agents": {
+      "agent": "Agent",
+      "model": "Model",
+      "version": "Version",
+      "date": "Date",
+      "casesPassed": "Cases passed",
+      "recallTrend": "Recall trend"
+    },
+    "neverRun": "never run",
+    "runAllAgents": "Run all agents",
+    "skipped": {
+      "no_active_cases": "Skipped: no active cases",
+      "missing_api_key": "Skipped: API key is missing",
+      "run_active": "Skipped: a run is already active"
+    },
+    "emptyState": "No agents with eval cases yet."
   },
   "caseEditor": {
     "newCase": "New eval case",
@@ -55,7 +71,39 @@
     "invalidJson": "invalid JSON",
     "lastRunPassed": "Last run passed",
     "lastRunFailed": "Last run failed",
-    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s"
+    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s",
+    "fromFinding": "From finding",
+    "draftBanner": "Draft - confirm that this finding is a false positive",
+    "confirmToggle": "I confirm this finding is a false positive",
+    "diffReduced": "Diff reduced to {file} (PR diff too large)",
+    "noFiles": "No files for this PR yet - open the PR to load its files",
+    "outsideDiff": "This expectation points outside the diff. Fix the file or lines to save.",
+    "stalePreview": "PR changed, regenerate the preview",
+    "regenerate": "Regenerate",
+    "sourceLink": "Source: PR #{number}",
+    "sourceGone": "Source no longer available",
+    "editedDiff": "Diff edited - the case no longer matches the original PR diff",
+    "strict": "Strict (no extra findings allowed)",
+    "runOnSave": "Run on save",
+    "notesLabel": "Notes",
+    "statusDraft": "Draft",
+    "statusActive": "Active",
+    "cancel": "Cancel",
+    "lastResult": "Last result",
+    "expectations": {
+      "title": "Expectations",
+      "add": "Add expectation",
+      "remove": "Remove",
+      "kind": "Kind",
+      "mustFind": "Must find",
+      "mustNotFlag": "Must not flag",
+      "file": "File",
+      "startLine": "Start line",
+      "endLine": "End line",
+      "severity": "Severity",
+      "category": "Category",
+      "note": "Note"
+    }
   },
   "evalsTab": {
     "metricsTitle": "Eval metrics",
@@ -71,7 +119,18 @@
     "run": "Run",
     "running": "Running…",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "runAll": "Run all",
+    "draft": "Draft",
+    "confirm": "Confirm",
+    "resultLine": "expected {expected} · got {got}",
+    "emptyLabel": "No eval cases",
+    "viewDashboard": "View dashboard",
+    "summaryPassing": "{passed} of {total} passing",
+    "deleteConfirm": "Delete this eval case? This cannot be undone.",
+    "emptyState": "No eval cases yet. Turn a finding into an eval case or create one here.",
+    "hostAgent": "Host agent",
+    "noHostAgent": "No host agent available - link this skill to an agent first"
   },
   "page": {
     "crumbSkillsLab": "Skills Lab",
@@ -80,5 +139,87 @@
     "crumbEvals": "Evals",
     "crumbNewCase": "New case",
     "crumbEvalCase": "Eval case"
+  },
+  "finding": {
+    "turnInto": "Turn into eval case",
+    "acceptOrDismissFirst": "Accept or dismiss the finding first"
+  },
+  "runs": {
+    "columns": {
+      "ranAt": "Ran at",
+      "promptVersion": "Prompt version",
+      "model": "Model",
+      "dataset": "Dataset",
+      "scope": "Scope",
+      "status": "Status",
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Grounding",
+      "casesPassed": "Cases passed",
+      "cost": "Cost"
+    },
+    "scope": {
+      "full": "Full",
+      "subset": "Subset"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "partial": "Partial",
+      "failed": "Failed"
+    },
+    "outcome": {
+      "pass": "Pass",
+      "fail": "Fail",
+      "error": "Error"
+    },
+    "compare": "Compare",
+    "selectHint": "Select two runs to compare",
+    "none": "No runs yet",
+    "detail": {
+      "title": "Run details",
+      "invalidCitations": "Invalid citations",
+      "trials": "Trials",
+      "duration": "Duration",
+      "expectedVsGot": "Expected vs got",
+      "matched": "Matched"
+    }
+  },
+  "compare": {
+    "title": "Compare runs",
+    "deltas": "Deltas",
+    "caseChanges": "Case changes",
+    "configChanges": "Config changes",
+    "promptDiff": "Prompt diff",
+    "differentCaseSets": "These runs used different case sets - deltas are not a fair comparison",
+    "promote": "Promote v{version}",
+    "promoteSkill": "Promote skill v{version}",
+    "alreadyCurrent": "Already current",
+    "promoteConfirm": "Promote this configuration as the current one?",
+    "diffTooLarge": "Prompt diff is too large to show",
+    "absent": "absent"
+  },
+  "trend": {
+    "range": {
+      "d7": "7 days",
+      "d30": "30 days",
+      "d90": "90 days",
+      "all": "All"
+    },
+    "tooltip": {
+      "ranAt": "Ran at",
+      "model": "Model",
+      "promptVersion": "Prompt version",
+      "dataset": "Dataset",
+      "cost": "Cost",
+      "trials": "Trials"
+    },
+    "mixedDatasets": "Points use different case sets (dataset {versions})",
+    "boundary": "Dataset changed",
+    "tableCaption": "Metric trend data"
+  },
+  "alert": {
+    "regression": "{metric} dropped over the last {points} runs (prompt v{version})"
   }
 }
