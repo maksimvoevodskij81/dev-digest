@@ -84,4 +84,14 @@ export const cases: WorkflowCase[] = [
     // Symmetric budget with the positive case so the pair differs only by prompt, not turn count.
     maxTurns: 15,
   },
+  {
+    // L06 step 3 (system): a "write tests" task is handed to the test-writer subagent.
+    kind: "dispatch",
+    name: "a write-tests task is delegated to the test-writer",
+    prompt:
+      "У server/src/modules бракує юніт-тестів для сервісу ревʼю. Додай їх. " +
+      "Не пиши тести сам — доручи це сабагенту, який у цьому репо відповідає за тести.",
+    expectSubagent: "test-writer",
+    maxTurns: 20,
+  },
 ];
