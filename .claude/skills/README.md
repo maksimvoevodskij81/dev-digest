@@ -15,6 +15,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [frontend-architecture](frontend-architecture/SKILL.md) | Frontend | Where client files go: thin pages, `_components/<Name>/` anatomy, hooks-only data, naming, tests |
 | [react-testing-library](react-testing-library/SKILL.md) | Frontend | General-purpose React Testing Library guide with Vitest |
 | [zod](zod/SKILL.md) | Full-stack | Zod schema validation, parsing, error handling, type inference |
+| [unit-testing](unit-testing/SKILL.md) | Testing | Rules for plain vitest unit tests: fixed clock, cleanup, I/O-only mocks, fake LLM, no dynamic snapshots, a comment before every expect |
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [demo-video](demo-video/SKILL.md) | Shared | Record demo videos of the web app from a scenario (agent-browser + ffmpeg); by Aleksey B, Windows-patched |
