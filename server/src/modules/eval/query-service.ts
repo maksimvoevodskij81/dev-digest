@@ -94,11 +94,7 @@ export class EvalQueryService {
     this.skills = deps.skills ?? (new SkillsService(container) as SkillsPort);
     this.now = deps.now ?? (() => new Date());
     this.readDatasetVersion =
-      deps.datasetVersion ??
-      // No read-only version query exists in the repository: `lockOwner` creates the counter row
-      // when missing and returns the version. The lock is held only for this short transaction.
-      ((ws, owner) =>
-        container.db.transaction((tx) => (repo as EvalRepository).lockOwner(tx, ws, owner)));
+      deps.datasetVersion ?? ((ws, owner) => (repo as EvalRepository).getDatasetVersion(ws, owner));
   }
 
   /** One run with its frozen config and results (AC-43). */

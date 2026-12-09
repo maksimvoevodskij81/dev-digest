@@ -187,6 +187,21 @@ export class EvalRepository {
     return row!.version;
   }
 
+  /** Read-only dataset version; 0 when the owner has no counter row yet. No lock, no insert. */
+  async getDatasetVersion(ws: string, owner: OwnerRef): Promise<number> {
+    const [row] = await this.db
+      .select({ version: t.evalDatasets.version })
+      .from(t.evalDatasets)
+      .where(
+        and(
+          eq(t.evalDatasets.workspaceId, ws),
+          eq(t.evalDatasets.ownerKind, owner.kind),
+          eq(t.evalDatasets.ownerId, owner.id),
+        ),
+      );
+    return row?.version ?? 0;
+  }
+
   /** Add 1 to the dataset version (caller holds the lock). Returns the new version. */
   async bumpDatasetVersion(tx: DbExecutor, ws: string, owner: OwnerRef): Promise<number> {
     const [row] = await tx
