@@ -2,6 +2,7 @@
 
 Verifier: `plan-verifier` (sonnet), 2026-12-08, range `3764fa6..e2845f2`.
 Verdict: **PASS - 39/40 AC done, AC-40 pending** (T15 real-LLM demo waits for PR #11, the invariants doc on the default branch).
+Update 2026-12-09 (main session): AC-40 **done** after #11 merged - see `demo.md` (PR #14, finding cites `docs/architecture/module-boundaries.md`). Now **40/40**.
 
 Architecture review (`architecture-reviewer`, same range): 1 major + 3 minors.
 - Major A6 (`trace.ts` edited) - false positive: the current rule (root `AGENTS.md`, reviewer rule A6) allows additive edits made identically in both copies; `vendor-shared-sync.test.ts` passes. The stale line in the `frontend-architecture` skill was fixed (eba079b).
@@ -30,6 +31,6 @@ Architecture review (`architecture-reviewer`, same range): 1 major + 3 minors.
 | AC-36 exact rendered text, full text in UI | T8, T14 | done | `renderProjectDoc` in trace; `ProjectContextTrace.test.tsx` [4983137] |
 | AC-38 per-doc and total tokens in UI | T14 | done | `ProjectContextTrace.test.tsx` |
 | AC-39 reusable resolved shape (service API, no HTTP text route) | T1, T6 | done | `resolveForAgent`, `resolveForAgentRepo` |
-| AC-40 reviewer cites the attached doc (real LLM) | T15 | pending | `demo.md` after PR #11 merges |
+| AC-40 reviewer cites the attached doc (real LLM) | T15 | done | `demo.md`: PR #14, CRITICAL finding cites MB-1 in `docs/architecture/module-boundaries.md` |
 
 Commands: server typecheck + unit 502/502; server integration 64/64 (main session, Postgres via Colima); reviewer-core 38/38; client 282/282; mcp-server 11/11.
