@@ -45,3 +45,22 @@ See `.claude/skills/unit-testing/evals/README.md`: 100% vs 87% on 3 cases; the u
   mislabelled a server Fastify import as A5. Added rule `A10 core-grounding` and "name the rule exactly as its
   table row" -> local 2/4 -> 4/4, CI green.
 - Only the changed artifacts run: #16 touched one skill, so agents and workflow did not run at all.
+
+## Skill benchmark: `pnpm eval:benchmark skills/unit-testing -n 5` (haiku, with vs without the skill)
+
+| Case | with skill | without |
+|---|---|---|
+| isReviewStale (user case) | 100% | 0% |
+| session expiry | 80% | 0% |
+| review summary (fake LLM) | 100% | 80% |
+| fetch with retry | 80% | 0% |
+| **mean** | **90%** | **20%** |
+
+Per practice (5 runs each): with the skill, fake timers + `setSystemTime` 100% vs 0-60%; `useRealTimers` in
+`afterEach` 100% vs 0-40%; fetch-only stub 80% vs 20%; a comment before every `expect` 60-100% vs 0%.
+Non-discriminating (both 100%): 404 no-retry, no snapshots, fake LLM provider, no `vi.mock`, structure assertions.
+
+Open: in the fetch case "a comment before every expect" fails **with** the skill too (0/5) - check whether the
+judge is stricter than the skill there (e.g. `await expect(...).rejects` chains under one comment).
+Note: the raw report also has architecture-reviewer rows - those runs overlapped with the benchmark and
+share `results/records.jsonl`; run eval series one at a time.
