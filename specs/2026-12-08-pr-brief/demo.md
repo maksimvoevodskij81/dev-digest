@@ -42,7 +42,10 @@ brief: generated             calls: 1  attempts: 1  maxRequestTokens: 631  costU
 
 ## Pending
 - Demo video (1-3 min) following "Як перевірити".
-- Specs in the brief: needs a document attached to a reviewer agent (Project Context); the
-  invariants doc waits for PR #11 to be merged into the default branch.
 
 Total model cost of this demo: about $0.0012 (two generations).
+
+## 6. Specs in the brief (2026-12-09, after #11 merged)
+`docs/architecture/module-boundaries.md` attached to General Reviewer (Project Context). `POST` brief on test PR #14
+(direct DB query in `reviews/routes.ts`) -> `attempts: 1`, `missing: [linked_issue]` (specs are no longer missing).
+Summary: "... The change violates the module boundary MB-1 by accessing the database directly in the route file."
