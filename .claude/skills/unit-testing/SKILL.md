@@ -13,9 +13,10 @@ behaviour it protects. These rules apply to every plain `*.test.ts` / `*.test.ts
   `vi.useFakeTimers()` and a fixed date: `vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))`.
 - Advance time explicitly (`vi.advanceTimersByTime(ms)`, `await vi.advanceTimersByTimeAsync(ms)`),
   never wait for real time.
-- No real `Date.now()`, `new Date()` without arguments, `Math.random()` or `crypto.randomUUID()` in
-  a test body or expectation. Random ids: pin them (inject or stub) or assert only their shape
-  (`expect.any(String)`, a regex).
+- No real clock: `Date.now()` / `new Date()` are fine only while fake timers are on (they return the
+  pinned time); never read them before `vi.useFakeTimers()` or after `vi.useRealTimers()`.
+- Random values (`Math.random()`, `crypto.randomUUID()`): pin them (inject or stub) or assert only
+  their shape (`expect.any(String)`, a regex) - never compare with a hard-coded generated value.
 
 ## 2. Clean up after every test
 - Whatever a test turns on, an `afterEach` turns off: `vi.useRealTimers()`, `vi.restoreAllMocks()`,
