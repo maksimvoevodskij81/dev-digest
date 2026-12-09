@@ -24,3 +24,24 @@ See `.claude/skills/unit-testing/evals/README.md`: 100% vs 87% on 3 cases; the u
   restored real timers in only 20-50% of runs - that rule lives in the skill, not in the agent. With the skill: 100%.
 - **no-agent** = `EVAL_CONFIG=baseline`, same tools, no agent text: plain haiku does not use fake timers at all.
 - One v2 run crashed before writing a record (4 valid runs).
+
+## Step 3 (system): workflow tier
+- New case "a write-tests task is delegated to the test-writer" -> passes; the trace shows subagent `test-writer`.
+- The course's 3 routing cases expected files that exist only in the course repo
+  (`server/docs/api-contracts.md`, `reviewer-core/docs/pipeline.md`, `reviewer-core/insights/gotchas.md`).
+  Adapted to our routing (`<pkg>/AGENTS.md` "Read when" -> `server/README.md`, `reviewer-core/README.md`,
+  `reviewer-core/INSIGHTS.md`) -> 3/3 pass.
+
+## Step 4: GitHub Actions (`.github/workflows/evals.yml`)
+
+| PR | What changed | changes -> jobs | Result |
+|---|---|---|---|
+| #15 lab, run 1 | skill, 2 agents, workflow cases | skills(unit-testing), agents(test-writer, architecture-reviewer), workflow | skills ✓, test-writer ✓, **architecture-reviewer ✗**, workflow ✗ (report only) |
+| #15 lab, run 2 | + adapted cases, reviewer fix | same | **all 5 jobs ✓** |
+| #16 demo | 2 rules removed from `unit-testing` | **skills(unit-testing) only** | **skills ✗ -> PR blocked**; the failed practice is the removed rule (comment before every expect) |
+
+- Run 1 found two real things: (a) the course's `architecture-reviewer` cases use another agent's rule names;
+  adapted to our A1..A10 table; (b) **our reviewer had no rule for the mandatory `groundFindings()` gate** and
+  mislabelled a server Fastify import as A5. Added rule `A10 core-grounding` and "name the rule exactly as its
+  table row" -> local 2/4 -> 4/4, CI green.
+- Only the changed artifacts run: #16 touched one skill, so agents and workflow did not run at all.
