@@ -150,7 +150,7 @@ dead process. A second API instance on the same DB would have its live runs reap
 so a timed-out execution is stored as `error: "timeout"` and the executor waits for the in-flight call before the next
 trial (the model call may still bill).
 
-Limitations:
+Operational limits:
 - L1 Runs are in-process only: no queue, no resume after restart (reaped as failed).
 - L2 One active run per owner (409 otherwise).
 - L3 At most 100 executions (cases x trials) per run; at most 200 cases per owner.
@@ -162,6 +162,19 @@ Limitations:
 - L9 Promote restores prompt/model/provider/strategy (agents) or the skill version; it never changes links.
 - L10 Template-era `eval_runs` rows are kept in `eval_runs_legacy` and are not read.
 - L11 Single workspace today; ids are still scoped by workspace.
+
+Scoring limitations (the rule is "same file + overlapping line range", pure code, no model; spec 2026-12-09-eval-pipeline):
+- S1 Location, not meaning: a finding about a different problem on the same lines counts as "found". Recall measures "the agent pointed at the right place", not "the agent explained the right bug".
+- S2 Wide ranges over-match: a finding that cites lines 1-200 overlaps almost every expectation in that file; one wide finding can be TP for several expectations.
+- S3 Partial labels: findings that match no expectation are ignored (unless strict), so precision is "precision on labelled locations", not global precision. Good new findings and new false positives in unlabelled code are both invisible.
+- S4 Duplicates are not punished: two findings on the same `must_find` are both TP.
+- S5 One finding can satisfy several `must_find` expectations that are close together.
+- S6 Severity and category are not scored: a critical bug reported as a suggestion still counts as found.
+- S7 Line drift: expectations are tied to the frozen diff; a case is only valid for that diff. Re-freezing a diff needs the expectations to be checked again.
+- S8 Grounding is a separate gate: findings dropped as invalid citations never reach scoring, so a model that cites wrong lines loses recall AND shows invalid citations.
+- S9 Full-file finding kinds (`secret_leak`, `lethal_trifecta`, `phantom`, `hook`) pass grounding by file only, but scoring still needs overlapping lines.
+- S10 Non-determinism: one trial per case is noisy; small deltas (1 case) may be noise. Trials (AC-29) reduce, not remove, that noise.
+- S11 Small dataset: 8 cases is a minimum for the exercise, not a production dataset (homework).
 
 ## Environment
 
