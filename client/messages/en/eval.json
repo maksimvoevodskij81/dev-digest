@@ -220,6 +220,6 @@
     "tableCaption": "Metric trend data"
   },
   "alert": {
-    "regression": "{metric} dropped over the last {points} runs (prompt v{version})"
+    "regression": "{metric} dropped {points} pts on prompt v{version} vs the previous comparable run"
   }
 }
