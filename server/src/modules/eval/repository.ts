@@ -43,6 +43,8 @@ export interface TrendRow {
   promptVersionLabel: string | null;
   model: string | null;
   metrics: unknown;
+  trials: number;
+  costUsd: number | null;
 }
 
 export interface LinkedSkillSnapshot {
@@ -73,6 +75,8 @@ export interface LastResultRow {
   precision: number | null;
   groundingPassRate: number | null;
   pass: boolean | null;
+  error: string | null;
+  gotFindings: number;
 }
 
 export interface DashboardAgentRows {
@@ -301,6 +305,8 @@ export class EvalRepository {
         precision: t.evalRunResults.precision,
         groundingPassRate: t.evalRunResults.groundingPassRate,
         pass: t.evalRunResults.pass,
+        error: t.evalRunResults.error,
+        gotFindings: sql<number>`coalesce(jsonb_array_length(case when jsonb_typeof(${t.evalRunResults.findings}) = 'array' then ${t.evalRunResults.findings} end), 0)::int`.as('got_findings'),
         rk: sql<number>`dense_rank() over (partition by ${t.evalRunResults.caseId} order by ${t.evalRuns.startedAt} desc, ${t.evalRuns.id})`.as(
           'rk',
         ),
@@ -320,6 +326,8 @@ export class EvalRepository {
         precision: ranked.precision,
         groundingPassRate: ranked.groundingPassRate,
         pass: ranked.pass,
+        error: ranked.error,
+        gotFindings: ranked.gotFindings,
       })
       .from(ranked)
       .where(eq(ranked.rk, 1))
@@ -473,6 +481,8 @@ export class EvalRepository {
         promptVersionLabel: t.evalRuns.promptVersionLabel,
         model: t.evalRuns.model,
         metrics: t.evalRuns.metrics,
+        trials: t.evalRuns.trials,
+        costUsd: t.evalRuns.costUsd,
       })
       .from(t.evalRuns)
       .where(
