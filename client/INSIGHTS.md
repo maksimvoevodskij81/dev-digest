@@ -13,6 +13,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-24 · Per-run data on the PR page (cost, tokens) comes from `usePrRuns(prId)`, already loaded by page.tsx; child components call the same hook (shared React Query key `["pr-runs", prId]`) or get props from page.tsx — no new request · evidence: client/src/app/repos/[repoId]/pulls/[number]/page.tsx:46 (usePrRuns)
 - 2026-12-02 · Derived PR data that changes when reviews change goes UNDER the reviews key (`["reviews", prId, "smart-diff"]`): every existing `invalidateQueries({queryKey: ["reviews", prId]})` (finding accept, run done) then refreshes it by prefix, no new wiring · evidence: client/src/lib/hooks/smart-diff.ts:12 (useSmartDiff)
 - 2026-11-22 · `SeverityBadge` from `@devdigest/ui` already takes a `count` prop and `SEV[level].c` gives the severity color; reuse them for any per-severity UI instead of a new badge · evidence: client/src/vendor/ui/primitives/Badge.tsx:52 (SeverityBadge)
+- 2026-12-09 · Any test that renders `FindingCard` now needs the `eval` messages in its intl provider (the Turn into eval case button); without them next-intl logs MISSING_MESSAGE (noise, not a failure) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx (TurnIntoEvalButton)
 
 ## Tool & Library Notes
 - 2026-12-08 · `pnpm test -- <path>` does NOT filter in client (the whole suite runs); for one file use `pnpm exec vitest run <path>` · evidence: client/package.json (test script)
@@ -30,6 +31,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 
 ## Recurring Errors & Fixes
 - 2026-12-02 · `next dev` answers 500 "Jest worker encountered 2 child process exceptions, exceeding retry limit" for some routes while others work: the compile workers died (here under memory pressure while test suites ran in parallel) — not a code bug; kill the :3000 process and restart `pnpm dev` · evidence: client/next.config.mjs (dev server), session 2026-12-02
+- 2026-12-09 · `ProjectContextView.test.tsx` fails ~1 in 3 FULL `pnpm test` runs (7 tests at once, ~46 ms) but passes 6/6 alone - a load/order flake, not a code bug; re-run before treating it as a regression · evidence: client/src/app/repos/[repoId]/project-context/_components/ProjectContextView/ProjectContextView.test.tsx:1
 
 ## Session Notes
 - 2026-12-08 · L05 Project Context UI (page, picker, Context tabs, trace) + PR Brief card and Files changed deep link · appended 1 entry (vitest path filter); client 328/328
@@ -39,5 +41,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · L02 Skills Lab pages, agent Skills tab, trace token badge + pr-self-review fixes · appended 6 entries (extensionAlias, .dd-md typography, jsdom File, Toggle/Modal a11y gaps, Toggle decision, concurrent optimistic edits); client tests 135/135
 - 2026-12-02 · HW2 Conventions page, cards, create-skill modal · appended 1 entry (Next dev worker crash = restart); client tests 171/171
 - 2026-12-02 · L03 Intent card + Smart Diff DiffTab (groups, findings in diff, toggles) via subagents · appended 3 entries (stale data hides errors, reviews-prefix key, --ok token); client tests 217/217
+- 2026-12-09 · L06 Eval Pipeline UI (cases panel, editor, compare, dashboards); ProjectContextView flake noted.
 
 ## Open Questions

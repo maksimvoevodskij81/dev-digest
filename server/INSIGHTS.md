@@ -3,6 +3,7 @@
 Append-only. Each entry: date, what, evidence (file:line). Only what is not obvious from the code.
 
 ## What Works
+- 2026-12-09 · Case-from-finding validation (AC-10) catches hallucinated findings in old reviews: PR #1 findings on `sandbox/discount.ts` (not in that PR's diff) were rejected with 422 instead of becoming bad gold data · evidence: server/src/modules/eval/validation.ts (expectationOutsideDiff)
 
 ## What Doesn't Work
 - 2026-12-08 · Do not use a reasoning model (e.g. `deepseek/deepseek-v4-flash`) for a capped structured call: its hidden reasoning tokens count against `max_tokens`, the JSON gets cut at the 2 000 cap and a repair request follows (brief: attempts 2). Pick a non-reasoning model in Settings (`openai/gpt-4.1-mini` -> attempts 1) · evidence: specs/2026-12-08-pr-brief/demo.md, server/src/modules/brief/service.ts (generate)
@@ -22,6 +23,8 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · drizzle 0.45 wraps postgres-js errors: the pg code (e.g. `23505` unique violation) is on `err.cause`, not `err` — check both (`isUniqueViolation`) · evidence: server/src/platform/db-errors.ts
 - 2026-12-02 · `deepseek/deepseek-v4-flash` returns confidence 1.0 for most convention candidates and ~20% of its evidence snippets are not verbatim from the file — the code-side evidence gate is what keeps them out (3 of 15 dropped on a re-scan) · evidence: server/src/modules/conventions/helpers.ts (evidence gate), convention_scans.dropped_count
 - 2026-12-02 · fflate `unzipSync` inflates into a buffer of the entry's declared `originalSize` (no resize), so the zip-bomb guard on `originalSize` holds only because of that library detail; with `filter` only the chosen entry is decompressed · evidence: server/src/modules/skills/helpers.ts:195 (decodeUpload)
+- 2026-12-09 · `drizzle-kit generate --custom` creates an EMPTY migration file meant for hand-written SQL (e.g. copying a table before a generated DROP); the implementer guard blocks writes to `migrations/`, so the main session fills it. It is a new file, not an edit of an existing migration · evidence: server/src/db/migrations/0013_eval_runs_legacy.sql:1
+- 2026-12-09 · Fastify passes `null` (not `undefined`) as the body of a POST with no body/content-type, so a Zod body schema must be `.nullish()`, not `.optional()`, or the client's bodyless start call gets 422 · evidence: server/src/modules/eval/routes.ts (EvalRunCreateInput.nullish)
 
 ## Decisions
 - 2026-12-02 · Skill import from a local file is stored with `source: 'imported_url'` (UI label "Imported"): the `skill_source` enum has no file value and a new one needs a migration; crit 16 only needs "imported" provenance · evidence: server/src/db/schema/skills.ts (skillSource), docs/lab2/skills-spec.md R7
@@ -30,6 +33,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · Smart Diff classifier matches `dist/` and `build/` at ANY depth, not only at the root as the HW globs read: each package builds into its own folder, and `server/dist/index.js` would otherwise fall into wiring via the barrel rule (test-writer caught it with `it.fails`) · evidence: server/src/modules/smart-diff/constants.ts:23 (CLASSIFY_RULES)
 - 2026-12-02 · Smart Diff counts findings from the LATEST review per `agentId` only (older re-runs would double-count); the same rule is duplicated on purpose in client `selectLatestFindings` — change both together · evidence: server/src/modules/smart-diff/helpers.ts:13 (selectLatestReviews)
 - 2026-11-25 · supersedes: 2026-11-24 · PR list COST = the SUM of all priced runs of the PR; the mentor rejected "latest review" and showed the reference (two $0.038 runs → $0.076). When the slide text and the mentor's demo disagree, the demo is what gets graded · evidence: server/src/modules/pulls/routes.ts (costByPr, sum over agent_runs.cost_usd)
+- 2026-12-09 · Eval executions are sequential and in-process; on timeout the executor marks `error: timeout` but awaits the in-flight provider call before the next trial (adapters cannot cancel). With `deepseek-v4-flash` one execution took ~40 s and one hit the 120 s timeout - pick a non-reasoning model for eval demos · evidence: server/src/modules/eval/executor.ts (runExecution)
 
 ## Recurring Errors & Fixes
 - 2026-12-08 · `reviews.it.test.ts > finding actions: accept, dismiss` failed once inside the full `.it.test` run (load) and passed alone and on re-run - re-run before chasing it · evidence: server/test/reviews.it.test.ts
@@ -46,6 +50,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · HW2 Conventions Extractor (migration 0011, module, evidence gate, skill drafts) · appended 4 entries (pr_files backfill pitfall, sampling concentration, drizzle error cause, model confidence/snippet drift); unit 221 (+8 legacy), integration 47/47
 - 2026-12-02 · Fix evidence-gate min-length regex (`/s+/` → `/\s+/`) + regression test · nothing new (plain typo); unit 225 (+8 legacy)
 - 2026-12-02 · L03 Intent Layer (module, web fetch, run injection) + Smart Diff (classifier, route) via subagents · appended 2 entries (dist/build depth, latest-review-per-agent duplication); unit 398 (+8 legacy), integration 48/48
+- 2026-12-09 · L06 homework Eval Pipeline (22-task plan, multi): custom migration, nullish body, eval timeouts, AC-10 on real data.
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)
