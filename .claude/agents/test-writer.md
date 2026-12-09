@@ -40,6 +40,9 @@ behaviour is unclear (what should happen, not just which file), return `Blocked`
     integration tests end in `*.it.test.ts` and use the real Postgres testcontainer setup.
   - reviewer-core: inject a fake at the LLM provider interface; no DB, network or file system.
   - client: React Testing Library + jsdom, `fetch` mocked; query by role/label, use `userEvent`.
+- **Every test file starts with a `// Covers:` comment block** that lists, one per line, the
+  behaviours the file checks (e.g. `// - a review open for 7+ days is stale`). A reader sees what is
+  protected before reading the tests.
 - **No commits, no new dependencies** (enforced by `implementer-guard.mjs`). If a test helper
   library is missing, report it.
 
