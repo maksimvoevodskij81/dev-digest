@@ -1,0 +1,89 @@
+/* TurnIntoEvalButton - "Turn into eval case" action of the FindingCard (design 01).
+   Disabled with a hint until the finding is accepted or dismissed. On click it loads the
+   server preview: an existing case opens in edit mode, otherwise the Case Editor opens
+   from the draft. The draft hook runs only after the click, so a closed button costs no
+   request. The owner agent comes from the server response (FindingRecord has no agent id). */
+"use client";
+
+import React from "react";
+import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Button } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
+import { useEvalDraft } from "../../../../../../../../../lib/hooks/eval";
+import { EvalCaseEditor } from "../../../../../../../../../components/eval-case-editor";
+import { sourceHrefFor } from "./helpers";
+
+function EvalFlow({ findingId, onClose }: { findingId: string; onClose: () => void }) {
+  const t = useTranslations("eval");
+  const params = useParams<{ repoId?: string }>();
+  const repoId = params?.repoId;
+  const q = useEvalDraft(findingId, true);
+
+  const existing = q.data?.existing_case ?? null;
+  const draft = q.data?.draft ?? null;
+
+  if (existing) {
+    return (
+      <EvalCaseEditor
+        owner={{ kind: existing.owner_kind, id: existing.owner_id }}
+        caseId={existing.id}
+        sourceHref={sourceHrefFor(repoId, existing.source.pr_number)}
+        onClose={onClose}
+      />
+    );
+  }
+  if (draft) {
+    return (
+      <EvalCaseEditor
+        owner={{ kind: draft.owner_kind, id: draft.owner_id }}
+        draft={draft}
+        sourceHref={sourceHrefFor(repoId, draft.source.pr_number)}
+        onRegenerate={() => q.refetch()}
+        onClose={onClose}
+      />
+    );
+  }
+  if (q.isError) {
+    return (
+      <div role="alert" style={{ fontSize: 12, marginTop: 6 }}>
+        {(q.error as Error).message}
+      </div>
+    );
+  }
+  return (
+    <div role="status" style={{ fontSize: 12, marginTop: 6 }}>
+      {t("evalsTab.loadingCases")}
+    </div>
+  );
+}
+
+export function TurnIntoEvalButton({ f, pending }: { f: FindingRecord; pending?: boolean }) {
+  const t = useTranslations("eval");
+  const [open, setOpen] = React.useState(false);
+  const decided = !!f.accepted_at || !!f.dismissed_at;
+  const hintId = `eval-hint-${f.id}`;
+  const hint = t("finding.acceptOrDismissFirst");
+
+  return (
+    <>
+      <Button
+        kind="ghost"
+        size="sm"
+        icon="FlaskConical"
+        disabled={pending || !decided}
+        title={decided ? undefined : hint}
+        aria-describedby={decided ? undefined : hintId}
+        onClick={() => setOpen(true)}
+      >
+        {t("finding.turnInto")}
+      </Button>
+      {!decided && (
+        <span id={hintId} style={{ fontSize: 11, opacity: 0.7 }}>
+          {hint}
+        </span>
+      )}
+      {open && <EvalFlow findingId={f.id} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
