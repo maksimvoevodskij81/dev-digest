@@ -125,6 +125,44 @@ trimmed in a fixed order (specs, linked issue, description, blast callers, hunk 
 trimmed parts are listed in `meta.truncated`. Missing inputs (intent, blast, specs, ...) are listed in
 `meta.missing`; the model is the `risk_brief` feature model from Settings.
 
+### Eval pipeline
+
+Eval cases (a PR diff plus expected findings) per agent or skill, run through the real reviewer with the frozen config,
+scored, compared, and promoted. Module: `modules/eval` (routes -> case/run/query service -> repository).
+
+| Route | Notes |
+|-------|-------|
+| `GET`/`POST /agents/:id/eval-cases`, `/skills/:id/eval-cases` | list / create (201); 422 with the reasons; cap 200 per owner |
+| `GET`/`PUT`/`DELETE /eval-cases/:id` | one case; DELETE is 204 |
+| `POST /eval-cases/:id/confirm` | draft -> active; repeat is a no-op |
+| `GET /findings/:id/eval-draft` | preview of a case built from a finding (not stored) |
+| `POST /agents/:id/eval-runs`, `/skills/:id/eval-runs` | 202 `EvalRunSummary`; body optional (`case_ids`, `trials` 1-5, `host_agent_id` for skills); 409 `conflict` if the owner has an active run; 422 `missing_api_key` / `no_active_cases` |
+| `GET /eval-runs/active` | queued/running runs, all owners (client polling) |
+| `GET /eval-runs/:id`, `GET /eval-runs/compare?base=&head=` | run detail / compare (same owner only, else 422) |
+| `POST /eval-runs/:id/promote` | restore the run's frozen config as a new version; 422 "Already current" if equal |
+| `GET /agents/:id/eval-overview?days=7\|30\|90\|all`, `/skills/:id/eval-overview` | trend, latest run, deltas (default 30) |
+| `GET /eval-dashboard` | every agent with its latest full run, plus recent agent runs |
+
+An id from another workspace is 404. Run `pnpm verify:l06` for the no-Docker, no-key proof (scoring, snapshot, contract sync).
+
+Single instance: runs execute in the API process, and the boot reaper (`app.ts`) fails every queued/running run left by a
+dead process. A second API instance on the same DB would have its live runs reaped. Timeouts: adapters cannot abort a call,
+so a timed-out execution is stored as `error: "timeout"` and the executor waits for the in-flight call before the next
+trial (the model call may still bill).
+
+Limitations:
+- L1 Runs are in-process only: no queue, no resume after restart (reaped as failed).
+- L2 One active run per owner (409 otherwise).
+- L3 At most 100 executions (cases x trials) per run; at most 200 cases per owner.
+- L4 Executions run sequentially, one at a time.
+- L5 Frozen inputs only: no repo map, callers, intent or project docs reach the model.
+- L6 Skill runs need a linked host agent (the skill is judged inside that agent).
+- L7 Cost is null if the provider reports none for any execution.
+- L8 Cases keep a copy of the diff; they do not follow the PR when it changes (stale preview -> 409).
+- L9 Promote restores prompt/model/provider/strategy (agents) or the skill version; it never changes links.
+- L10 Template-era `eval_runs` rows are kept in `eval_runs_legacy` and are not read.
+- L11 Single workspace today; ids are still scoped by workspace.
+
 ## Environment
 
 `server/.env` (copied from `.env.example`):
