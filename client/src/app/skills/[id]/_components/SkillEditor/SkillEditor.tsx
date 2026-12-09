@@ -1,4 +1,4 @@
-/* SkillEditor — /skills/:id view: header + tabs Config · Preview · Versioning.
+/* SkillEditor — /skills/:id view: header + tabs Config · Preview · Versioning · Evals.
    The active tab lives in ?tab= so it survives reloads and can be linked. */
 "use client";
 
@@ -6,11 +6,12 @@ import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { Skill } from "@devdigest/shared";
-import { Badge, EmptyState, ErrorState, Icon, Skeleton, Tabs } from "@devdigest/ui";
+import { Badge, Button, EmptyState, ErrorState, Icon, Skeleton, Tabs } from "@devdigest/ui";
 import { AppShell } from "../../../../../components/app-shell";
 import { SKILL_TYPE_COLOR, SKILL_TYPE_ICON, SkillTypePill } from "../../../../../components/skill-type-pill";
 import { useSkill } from "../../../../../lib/hooks/skills";
 import { ApiError } from "../../../../../lib/api";
+import { EvalsTab } from "./_components/EvalsTab";
 import { ConfigTab } from "./_components/ConfigTab";
 import { ProjectContextSection } from "./_components/ProjectContextSection";
 import { PreviewTab } from "./_components/PreviewTab";
@@ -79,6 +80,11 @@ export function SkillEditor({ id }: { id: string }) {
               {t("card.version", { version: skill.version })}
             </Badge>
             {!skill.enabled && <Badge color="var(--text-muted)">{t("panel.disabled")}</Badge>}
+            <span style={{ marginLeft: "auto" }}>
+              <Button kind="secondary" icon="Play" onClick={() => setTab("evals")}>
+                {t("detail.runOnEvals")}
+              </Button>
+            </span>
           </div>
         </div>
         <div style={s.tabsBar}>
@@ -94,6 +100,7 @@ export function SkillEditor({ id }: { id: string }) {
 
 function TabBody({ tab, skill }: { tab: SkillTab; skill: Skill }) {
   if (tab === "preview") return <PreviewTab body={skill.body} />;
+  if (tab === "evals") return <EvalsTab skill={skill} />;
   if (tab === "versioning") return <VersioningTab skill={skill} />;
   // Re-mount the form when the skill or its version changes (save / restore)
   // instead of copying props into state with an effect.

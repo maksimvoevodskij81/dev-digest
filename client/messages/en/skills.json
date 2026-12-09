@@ -105,8 +105,16 @@
     "tabs": {
       "config": "Config",
       "preview": "Preview",
-      "versioning": "Versioning"
-    }
+      "versioning": "Versioning",
+      "evals": "Evals"
+    },
+    "runOnEvals": "Run on evals"
+  },
+  "evalsTab": {
+    "hostLabel": "Host agent",
+    "hostHelp": "The skill is tested inside this agent, with only this skill attached.",
+    "noHostAgent": "Link this skill to an agent first",
+    "loadingAgents": "Loading agents…"
   },
   "config": {
     "title": "Configuration",
