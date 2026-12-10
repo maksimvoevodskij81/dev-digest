@@ -17,3 +17,20 @@ export const DIFF_REDUCED = (file: string): string => `Diff reduced to ${file} (
 
 /** Task line sent as the "PR description" frame of an eval execution (wrapped as untrusted by reviewer-core). */
 export const EVAL_TASK_LINE = 'Review this pull request diff.';
+
+// ---- Eval parity: estimate and Run all (P-12, P-13, P-26, P-39, SA-4) -------
+/** History window per owner and model (P-12). */
+export const ESTIMATE_OWNER_RUNS = 10;
+/** History window per model across the workspace (P-13). */
+export const ESTIMATE_WORKSPACE_RUNS = 20;
+/** Total executions allowed in one Run all batch (P-26). */
+export const MAX_BATCH_EXECUTIONS = 500;
+/** Runner deadline = executions x (timeout + grace) + base (SA-4). */
+export const RUNNER_GRACE_MS = 5_000;
+export const RUNNER_BASE_MS = 30_000;
+export const BATCH_DEADLINE_ERROR = 'batch deadline exceeded';
+export const BATCH_WAITING_MESSAGE = 'This eval is waiting in a Run all batch';
+export const TOO_MANY_EXECUTIONS = (max: number, arms: 1 | 2): string =>
+  arms === 2
+    ? `Too many executions (max ${max} per run) - skill runs execute every case twice`
+    : `Too many executions (max ${max} per run)`;
