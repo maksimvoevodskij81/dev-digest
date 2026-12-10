@@ -12,11 +12,14 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · `getConventionSamples(repo, 12)` concentrated all 12 picks in `server/src/platform/*` on this repo (rank favours highly-imported infra files), so extracted conventions are server-only and generic; better coverage needs per-directory sampling (HW stretch "more, better findings") · evidence: server/src/modules/repo-intel/service.ts:630, convention_scans for maksimvoevodskij81/dev-digest
 - 2026-12-02 · A route-level Zod/contract size limit is not enough for big bodies: the app-wide Fastify `bodyLimit` is 1 MB, so `POST /skills/import` returned 413 for ~900 KB before validation ran; large-upload routes need their own `bodyLimit` option · evidence: server/src/app.ts:50, server/src/modules/skills/routes.ts:40 (SKILL_IMPORT_BODY_LIMIT)
 - 2026-11-24 · Editing `~/.devdigest/secrets.json` by hand does nothing until the API restarts: the secrets file is read once and cached, and `tsx watch` does not watch it; restart `pnpm dev` after a manual edit · evidence: server/src/adapters/secrets/local.ts:25 (load)
+- 2026-12-10 · Editing any file under server/src while a live eval run is in flight kills it: `pnpm dev` (tsx watch) restarts the API and the boot reaper marks the run failed "interrupted (server restart)". Do not touch server code until live eval runs finish · evidence: server/src/modules/eval/run-service.ts (reapInterrupted)
 
 ## Codebase Patterns
 - 2026-12-08 · A PR's blast map is empty until its `pr_files` exist: after `POST /repos/:id/poll` open `GET /pulls/:id` once (the PR page does this) before calling `GET /pulls/:id/blast` · evidence: server/src/modules/blast/service.ts (BlastService.get)
 - 2026-12-08 · The endpoint extractor only records `app.get('/path'` when method and path are on ONE line, so multi-line route files (`smart-diff/routes.ts`, `reviews/routes.ts`) have no endpoint facts and blast shows 0 endpoints for their callers; pick a demo helper whose caller has single-line routes (`settings/helpers.ts` → `settings/routes.ts`) · evidence: server/src/adapters/codeindex/extract.ts:186
 - 2026-11-24 · Run cost already exists in reviewer-core: `ReviewOutcome.costUsd` is OpenRouter's real `usage.cost`, falling back to the `pricing.ts` estimate; read it from the outcome, never recompute from tokens (a real run was $0.00062 vs $0.00096 estimated) · evidence: reviewer-core/src/llm/openrouter.ts:97 (usage.cost), server/src/modules/reviews/run-executor.ts:213
+- 2026-12-10 · `@devdigest/shared` (the barrel) does not export the eval-pipeline types; import them from `@devdigest/shared/contracts/eval-pipeline.js`, as helpers.ts does · evidence: server/src/modules/eval/helpers.ts:6
+- 2026-12-10 · POST /{agents|skills}/:id/eval-cases takes `{name, diff, pr_meta:{title,body}, expected:{strict, expectations[]}, notes}` - not the stored `input_diff`/`input_meta`/`expected_output` names - and every expectation needs its own `id` (uuid); copying a case means renaming fields and minting new ids · evidence: server/src/vendor/shared/contracts/eval-pipeline.ts:87 (EvalCaseSaveInput)
 
 ## Tool & Library Notes
 - 2026-12-08 · `ValidationError` is always HTTP 422 here, never 400 - write acceptance checks and tests for 422 · evidence: server/src/platform/errors.ts:27 (ValidationError)
@@ -25,6 +28,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · fflate `unzipSync` inflates into a buffer of the entry's declared `originalSize` (no resize), so the zip-bomb guard on `originalSize` holds only because of that library detail; with `filter` only the chosen entry is decompressed · evidence: server/src/modules/skills/helpers.ts:195 (decodeUpload)
 - 2026-12-09 · `drizzle-kit generate --custom` creates an EMPTY migration file meant for hand-written SQL (e.g. copying a table before a generated DROP); the implementer guard blocks writes to `migrations/`, so the main session fills it. It is a new file, not an edit of an existing migration · evidence: server/src/db/migrations/0013_eval_runs_legacy.sql:1
 - 2026-12-09 · Fastify passes `null` (not `undefined`) as the body of a POST with no body/content-type, so a Zod body schema must be `.nullish()`, not `.optional()`, or the client's bodyless start call gets 422 · evidence: server/src/modules/eval/routes.ts (EvalRunCreateInput.nullish)
+- 2026-12-10 · The implementer guard blocks Bash commands that mention the vendor/shared path (even read-only `cp`) and shell heredoc writes under server/src; implementers must use the Write/Edit tools there · evidence: .claude/hooks/implementer-guard.mjs
 
 ## Decisions
 - 2026-12-02 · Skill import from a local file is stored with `source: 'imported_url'` (UI label "Imported"): the `skill_source` enum has no file value and a new one needs a migration; crit 16 only needs "imported" provenance · evidence: server/src/db/schema/skills.ts (skillSource), docs/lab2/skills-spec.md R7
@@ -51,6 +55,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · Fix evidence-gate min-length regex (`/s+/` → `/\s+/`) + regression test · nothing new (plain typo); unit 225 (+8 legacy)
 - 2026-12-02 · L03 Intent Layer (module, web fetch, run injection) + Smart Diff (classifier, route) via subagents · appended 2 entries (dist/build depth, latest-review-per-agent duplication); unit 398 (+8 legacy), integration 48/48
 - 2026-12-09 · L06 homework Eval Pipeline (22-task plan, multi): custom migration, nullish body, eval timeouts, AC-10 on real data.
+- 2026-12-10 · L06 eval parity (callout, estimate, Run all batches, skill with/without lift; plan rev 2 after GPT review) · appended 4 entries (tsx restart kills live runs, eval types import path, case save shape, guard vs vendor path)
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)

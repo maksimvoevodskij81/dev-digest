@@ -22,6 +22,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · `@devdigest/ui` `Toggle` has no aria-label prop and the kit `Modal`/`Drawer` × is hard-coded "Close" and ignores Esc; wrap Toggle in a `<label>` with visually hidden i18n text · evidence: client/src/app/skills/_components/SkillsListView/_components/SkillCard/SkillCard.tsx (label + srOnly)
 - 2026-12-02 · The UI kit has no `--success` CSS variable (it silently resolves to nothing); the green token is `var(--ok)` · evidence: client/src/vendor/ui/styles.css:34
 - 2026-11-22 · `@testing-library/user-event` is not installed in client; component tests use `fireEvent` from `@testing-library/react` (adding user-event means a lockfile change via pnpm) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx:2
+- 2026-12-10 · The kit `Drawer` has zIndex 50, below a kit `Modal` overlay (60): a drawer opened from inside a modal renders under it; wrap it in its own portal layer with `position: relative; zIndex: 70` · evidence: client/src/app/evals/_components/EvalDashboardView/_components/RunAllModal/RunAllModal.tsx
 
 ## Decisions
 - 2026-12-02 · Agent Skills tab uses `Toggle` (not the design's checkbox): the link saves immediately (switch semantics) and checklist crit 37 says "тоггл"; when the design and the mentor checklist disagree, the checklist wins · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx, docs/lab2/skills-spec.md §10 D3
@@ -44,5 +45,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · HW2 Conventions page, cards, create-skill modal · appended 1 entry (Next dev worker crash = restart); client tests 171/171
 - 2026-12-02 · L03 Intent card + Smart Diff DiffTab (groups, findings in diff, toggles) via subagents · appended 3 entries (stale data hides errors, reviews-prefix key, --ok token); client tests 217/217
 - 2026-12-09 · L06 Eval Pipeline UI (cases panel, editor, compare, dashboards); ProjectContextView flake noted.
+- 2026-12-10 · L06 fixes (Case Editor portal, sub-cent cost, ProjectContextView mock) + eval parity UI (callout, run dialog, Run all, batch panel, lift panel) · appended 3 entries (portal from muted card, ProjectContextView correction, Drawer under Modal)
 
 ## Open Questions
