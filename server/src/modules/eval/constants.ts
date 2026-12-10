@@ -1,4 +1,4 @@
-import { EVAL_DIFF_MAX_CHARS, EVAL_PR_BODY_MAX_CHARS } from '@devdigest/shared/contracts/eval-pipeline.js';
+import { EVAL_DIFF_MAX_CHARS, EVAL_PR_BODY_MAX_CHARS, EVAL_MAX_BATCH_EXECUTIONS } from '@devdigest/shared/contracts/eval-pipeline.js';
 
 // ---- Limits (spec NF-3, NF-4, NF-5) ----------------------------------------
 export const MAX_CASE_DIFF_CHARS = EVAL_DIFF_MAX_CHARS; // 200 000
@@ -24,7 +24,7 @@ export const ESTIMATE_OWNER_RUNS = 10;
 /** History window per model across the workspace (P-13). */
 export const ESTIMATE_WORKSPACE_RUNS = 20;
 /** Total executions allowed in one Run all batch (P-26). */
-export const MAX_BATCH_EXECUTIONS = 500;
+export const MAX_BATCH_EXECUTIONS = EVAL_MAX_BATCH_EXECUTIONS; // 500, single source in the contract
 /** Runner deadline = executions x (timeout + grace) + base (SA-4). */
 export const RUNNER_GRACE_MS = 5_000;
 export const RUNNER_BASE_MS = 30_000;
