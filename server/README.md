@@ -142,6 +142,11 @@ scored, compared, and promoted. Module: `modules/eval` (routes -> case/run/query
 | `POST /eval-runs/:id/promote` | restore the run's frozen config as a new version; 422 "Already current" if equal |
 | `GET /agents/:id/eval-overview?days=7\|30\|90\|all`, `/skills/:id/eval-overview` | trend, latest run, deltas (default 30) |
 | `GET /eval-dashboard` | every agent with its latest full run, plus recent agent runs |
+| `GET /agents/:id/eval-estimate`, `/skills/:id/eval-estimate` | read-only quote for a start: `?trials=1-5`, `?case_ids=a,b` (comma separated uuids), `?host_agent_id=` (skills). Executions, cost, duration, basis, `blocking` reason. Never writes, never calls the model; 422 for `trials` > 5 |
+| `GET /eval-run-all/plan` | one row per agent / skill with its estimate or skip reason, plus totals and the 500-execution cap |
+| `POST /eval-run-all` | body `{ "confirm": true }` is required (no body or `false` -> 422). 202 with one row per owner (queued / skipped / error); 409 `batch_active` `{ batch_id }` if a batch is running; 422 `too_many_executions` if the frozen inputs exceed 500 (nothing is written) |
+| `GET /eval-batches/current` | array with 0 or 1 batch: the active one, else the latest done / interrupted one, with all items |
+| `GET /eval-batches/:id` | one batch report (404 if unknown or from another workspace) |
 
 An id from another workspace is 404. Run `pnpm verify:l06` for the no-Docker, no-key proof (scoring, snapshot, contract sync).
 
@@ -162,6 +167,7 @@ Operational limits:
 - L9 Promote restores prompt/model/provider/strategy (agents) or the skill version; it never changes links.
 - L10 Template-era `eval_runs` rows are kept in `eval_runs_legacy` and are not read.
 - L11 Single workspace today; ids are still scoped by workspace.
+- L-P1 Run all runs its batch in-process, one run after another, each with a deadline. A timed-out provider call cannot be cancelled, so it may still run (and bill) while the next run starts. One active batch per workspace (DB partial unique index); a restart marks an active batch `interrupted` (its queued runs fail) and the report stays readable. Skill runs are paired (with / without the skill), so a skill run costs twice the executions.
 
 Scoring limitations (the rule is "same file + overlapping line range", pure code, no model; spec 2026-12-09-eval-pipeline):
 - S1 Location, not meaning: a finding about a different problem on the same lines counts as "found". Recall measures "the agent pointed at the right place", not "the agent explained the right bug".
