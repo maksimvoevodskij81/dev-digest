@@ -37,3 +37,12 @@ export const s = {
   } satisfies CSSProperties,
   skipList: { margin: "6px 0 0", paddingLeft: 18 } satisfies CSSProperties,
 } as const;
+
+export const srOnly = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} satisfies CSSProperties;

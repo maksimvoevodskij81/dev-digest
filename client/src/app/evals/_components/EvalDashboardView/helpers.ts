@@ -37,3 +37,32 @@ export function formatDate(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "-" : d.toISOString().slice(0, 16).replace("T", " ");
 }
+
+// ---- Run all (T21) ----------------------------------------------------------
+
+/** Confirm is allowed only with at least one owner to start and executions within the limit. */
+export function canConfirmRunAll(plan: { totals: { owners_to_start: number; executions: number }; max_executions: number }): boolean {
+  return plan.totals.owners_to_start > 0 && plan.totals.executions <= plan.max_executions;
+}
+
+export interface StatusChange {
+  owner: string;
+  status: string;
+}
+
+/** Run statuses of a batch by run id; the baseline for `statusChanges`. */
+export function runStatuses(batch: { runs: readonly { id: string; status: string }[] }): Record<string, string> {
+  return Object.fromEntries(batch.runs.map((r) => [r.id, r.status]));
+}
+
+/** Runs whose status differs from `prev` (same batch only). No baseline -> nothing, so a first load
+ *  or a poll without a change announces nothing. */
+export function statusChanges(
+  prev: Record<string, string> | null,
+  batch: { runs: readonly { id: string; status: string; owner_name: string }[] },
+): StatusChange[] {
+  if (!prev) return [];
+  return batch.runs
+    .filter((r) => prev[r.id] !== undefined && prev[r.id] !== r.status)
+    .map((r) => ({ owner: r.owner_name, status: r.status }));
+}
