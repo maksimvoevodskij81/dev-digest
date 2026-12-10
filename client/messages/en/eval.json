@@ -44,7 +44,18 @@
       "missing_api_key": "Skipped: API key is missing",
       "run_active": "Skipped: a run is already active"
     },
-    "emptyState": "No agents with eval cases yet."
+    "emptyState": "No agents with eval cases yet.",
+    "runAllEvals": "Run all evals",
+    "skills": {
+      "title": "Skills",
+      "skill": "Skill",
+      "host": "Host agent",
+      "recallLift": "Recall lift",
+      "helpedHurt": "{helped} helped · {hurt} hurt",
+      "ranAt": "Ran at",
+      "neverRun": "never run",
+      "noPairedRun": "No paired run yet"
+    }
   },
   "caseEditor": {
     "newCase": "New eval case",
@@ -184,6 +195,33 @@
       "duration": "Duration",
       "expectedVsGot": "Expected vs got",
       "matched": "Matched"
+    },
+    "estimatedCost": "Estimated {est} · actual {act}",
+    "estimatedDuration": "Estimated {est} · actual {act}",
+    "singleArm": "Single arm",
+    "singleArmNote": "This run has only one arm, so there is no with/without comparison",
+    "host": "Host agent",
+    "hostDeleted": "Host agent was deleted",
+    "skillDisabled": "Skill disabled",
+    "arm": {
+      "with": "With skill",
+      "without": "Without skill"
+    },
+    "effect": {
+      "helped": "Helped",
+      "hurt": "Hurt",
+      "no_effect_pass": "No effect (pass)",
+      "no_effect_fail": "No effect (fail)",
+      "error": "Error"
+    },
+    "caseEffects": {
+      "title": "Case effects",
+      "case": "Case",
+      "with": "With",
+      "without": "Without",
+      "effect": "Effect",
+      "trial": "Trial",
+      "sideBySide": "Side by side"
     }
   },
   "compare": {
@@ -198,7 +236,18 @@
     "alreadyCurrent": "Already current",
     "promoteConfirm": "Promote this configuration as the current one?",
     "diffTooLarge": "Prompt diff is too large to show",
-    "absent": "absent"
+    "absent": "absent",
+    "skill": {
+      "title": "Skill lift",
+      "baseLift": "Base lift",
+      "headLift": "Head lift",
+      "delta": "Change",
+      "effectChanges": "Effect changes",
+      "absent": "Not in this run",
+      "single_arm": "Single arm",
+      "hostDiffers": "The host agent is different",
+      "olderSingleArm": "The older run has only one arm"
+    }
   },
   "trend": {
     "range": {
@@ -221,5 +270,126 @@
   },
   "alert": {
     "regression": "{metric} dropped {points} pts on prompt v{version} vs the previous comparable run"
+  },
+  "callout": {
+    "label": "Since the previous run",
+    "moved": "{metric} went {direction, select, up {up} other {down}} by {points} points ({base} to {head}) · {baseLabel} → {headLabel}",
+    "flat": "No change since the previous comparable run",
+    "datasetChanged": "The dataset changed ({base} cases to {head} cases), so there is no direct comparison",
+    "configChange": "{field}: {base} → {head}",
+    "regressed": "Regressed",
+    "fixed": "Fixed",
+    "errored": "Errored",
+    "more": "+{count} more",
+    "openCompare": "Open compare",
+    "metric": {
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding_pass_rate": "Grounding"
+    },
+    "direction": {
+      "up": "up",
+      "down": "down"
+    }
+  },
+  "runDialog": {
+    "title": "Run eval",
+    "trials": "Trials per case",
+    "executionsSkill": "{cases, plural, one {# case} other {# cases}} × {trials, plural, one {# trial} other {# trials}} × {arms} arms = {total} executions",
+    "executionsAgent": "{cases, plural, one {# case} other {# cases}} × {trials, plural, one {# trial} other {# trials}} = {total} executions",
+    "cost": "Estimated cost",
+    "duration": "Estimated duration",
+    "durationValue": "{min} min {sec} s",
+    "basisOwner": "Based on the last {count, plural, one {# run} other {# runs}} of this item with {model}",
+    "basisModel": "Based on the last {count, plural, one {# run} other {# runs}} with {model}",
+    "noHistory": "No history for {model} yet, so there is no estimate",
+    "start": "Start run",
+    "cancel": "Cancel",
+    "loading": "Calculating the estimate…",
+    "estimateFailed": "Could not calculate the estimate",
+    "retry": "Retry",
+    "skillDisabled": "This skill is disabled. The run will not use it.",
+    "blocking": {
+      "no_active_cases": "There are no active eval cases",
+      "missing_api_key": "The API key is missing",
+      "run_active": "A run is already active",
+      "too_many_executions": "Too many executions for one run",
+      "no_host_agent": "No agent is linked to this skill"
+    }
+  },
+  "runAll": {
+    "title": "Run all evals",
+    "open": "Run all evals",
+    "kind": {
+      "agent": "Agent",
+      "skill": "Skill"
+    },
+    "columns": {
+      "kind": "Kind",
+      "name": "Name",
+      "host": "Host agent",
+      "executions": "Executions",
+      "cost": "Cost",
+      "action": "Action"
+    },
+    "start": "Start all",
+    "skip": "Skipped",
+    "noHistory": "No history",
+    "openActiveRun": "Open active run",
+    "totals": {
+      "owners": "{count, plural, one {# item} other {# items}}",
+      "executions": "{count, plural, one {# execution} other {# executions}}",
+      "cost": "About {amount}",
+      "costAtLeast": "At least {amount} ({count, plural, one {# item has} other {# items have}} no history)",
+      "duration": "About {value}"
+    },
+    "limit": "The limit is {max} executions per batch",
+    "overLimit": "{total} executions is over the limit of {max}",
+    "nothing": "Nothing to run",
+    "confirm": "Confirm and start",
+    "cancel": "Cancel",
+    "conflict": "A batch is already running",
+    "result": {
+      "queued": "Queued",
+      "skipped": "Skipped",
+      "error": "Error"
+    }
+  },
+  "batch": {
+    "title": "Run all batch",
+    "latestTitle": "Latest batch",
+    "owner": "Owner",
+    "outcome": "Outcome",
+    "status": "Status",
+    "metrics": "Metrics",
+    "cost": "Cost",
+    "announce": "{owner}: {status}",
+    "state": {
+      "active": "Running",
+      "done": "Done",
+      "interrupted": "Interrupted"
+    },
+    "interrupted": "The batch was interrupted before it finished",
+    "deadline": "The batch took too long and was stopped"
+  },
+  "lift": {
+    "title": "Skill lift",
+    "with": "With skill",
+    "without": "Without skill",
+    "lift": "Lift",
+    "recall": "Recall",
+    "precision": "Precision",
+    "grounding": "Grounding",
+    "counts": {
+      "helped": "Helped",
+      "hurt": "Hurt",
+      "no_effect_pass": "No effect (pass)",
+      "no_effect_fail": "No effect (fail)",
+      "error": "Error"
+    },
+    "extraCost": "Extra cost per case: {amount}",
+    "basis": "{paired, plural, one {# paired case} other {# paired cases}}, {excluded, plural, one {# excluded} other {# excluded}}",
+    "noChange": "No change",
+    "none": "No lift data"
   }
 }
