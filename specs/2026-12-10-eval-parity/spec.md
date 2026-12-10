@@ -271,3 +271,11 @@ Verify set (`[V]`): P-2, P-3, P-4, P-5, P-6, P-7, P-8, P-10, P-11, P-12, P-13, P
 - P-40..P-46: skill Evals tab tiles, zero-lift message, per-case table both arms, legacy run "single arm", compare lift deltas + host warning, dashboard Skills section.
 - P-47: after a paired run, `reviews`, `findings`, `agent_runs`, `run_skills`, `agent_skills`, `skills` row counts unchanged (integration).
 - P-49, P-50: vendor sync test; `cd server && pnpm verify:l06` green with Docker stopped and no keys.
+
+## Amendments (2026-12-10, after cross-model plan review; plan rev 2)
+
+These override the ACs and contract shapes above where they differ. Source: `plan.md` rev 2 "Spec amendments", accepted by the main session (review items #1-#8 in `cross-model-review.md`).
+
+Branch: `hw/l06-eval-pipeline` · Execution mode: **multi-agent** (parallel implementers per group, max 6 at once); single-agent = same order. Every task carries its own tests inside its Owned paths. Requirements are the spec's P-ids; they are not copied here so they cannot drift.
+Base: the shipped Eval Pipeline (`specs/2026-12-09-eval-pipeline/plan.md`, T1-T22).
+**Revision 2 (2026-12-10):** cross-model review `specs/2026-12-10-eval-parity/cross-model-review.md` (GPT-6.2 Sol, "Rework", 8 blocking) + main-session decisions applied.
