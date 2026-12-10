@@ -8,6 +8,7 @@ import type {
   Skill,
 } from '@devdigest/shared';
 import type {
+  EvalCallout,
   EvalCompareView,
   EvalFrozenConfig,
   EvalOwnerOverview,
@@ -31,6 +32,7 @@ import {
   toRunSummary,
   type CurrentConfig,
 } from './helpers.js';
+import { buildCallout, pickCalloutRuns } from './callout.js';
 import { EvalRepository, type OwnerRef } from './repository.js';
 
 export const ALREADY_CURRENT = 'Already current';
@@ -61,6 +63,8 @@ export type EvalQueryRepo = Pick<
   | 'listTrend'
   | 'latestFull'
   | 'previousComparable'
+  | 'previousFull'
+  | 'dashboardSkillRows'
   | 'listActive'
   | 'activeRunFor'
   | 'recentAgentRuns'
@@ -145,29 +149,66 @@ export class EvalQueryService {
       this.repo.listHistory(ws, owner, 50),
       this.repo.activeRunFor(ws, owner),
     ]);
-    const previousRow = latestRow
-      ? await this.repo.previousComparable(ws, owner, latestRow.datasetVersion, latestRow.startedAt)
-      : undefined;
+    const [previousRow, previousFullRow] = latestRow
+      ? await Promise.all([
+          this.repo.previousComparable(ws, owner, latestRow.datasetVersion, latestRow.startedAt),
+          owner.kind === 'agent' ? this.repo.previousFull(ws, owner, latestRow.startedAt) : undefined,
+        ])
+      : [undefined, undefined];
+    const latestSummary = latestRow ? toRunSummary(latestRow) : null;
+    const previousSummary = previousRow ? toRunSummary(previousRow) : null;
+    const callout =
+      owner.kind === 'agent'
+        ? await this.loadCallout(ws, {
+            latestFull: latestSummary,
+            previousComparable: previousSummary,
+            previousFull: previousFullRow ? toRunSummary(previousFullRow) : null,
+            active: activeRow ? toRunSummary(activeRow) : null,
+          })
+        : null;
 
-    return buildOverview({
+    const overview = buildOverview({
       owner: { kind: owner.kind, id: owner.id, name },
       casesTotal: cases.length,
       casesActive: cases.filter((c) => c.status === 'active').length,
       datasetVersion,
-      latestFull: latestRow ? toRunSummary(latestRow) : null,
-      previousComparable: previousRow ? toRunSummary(previousRow) : null,
+      latestFull: latestSummary,
+      previousComparable: previousSummary,
       trend: buildTrend(trendRows),
       history: historyRows.map(toRunSummary),
       active: activeRow ? toRunSummary(activeRow) : null,
+    });
+    return { ...overview, callout };
+  }
+
+  /** Agent callout (P-2..P-10): the two runs are picked purely, then their configs and results are loaded. */
+  private async loadCallout(ws: string, input: Parameters<typeof pickCalloutRuns>[0]): Promise<EvalCallout | null> {
+    const { head, base, previousFull } = pickCalloutRuns(input);
+    if (!head || (!base && !previousFull)) return null;
+    const [headRow, baseRow, headRes, baseRes] = await Promise.all([
+      this.repo.getRun(ws, head.id),
+      base ? this.repo.getRun(ws, base.id) : undefined,
+      base ? this.repo.listByRun(ws, head.id) : [],
+      base ? this.repo.listByRun(ws, base.id) : [],
+    ]);
+    return buildCallout({
+      head,
+      base,
+      previousFull,
+      headConfig: (headRow?.config as EvalFrozenConfig | undefined) ?? null,
+      baseConfig: (baseRow?.config as EvalFrozenConfig | undefined) ?? null,
+      headResults: toExecutionResults(headRes),
+      baseResults: toExecutionResults(baseRes),
     });
   }
 
   /** Workspace dashboard (AC-55, AC-56): every agent, plus the 20 newest AGENT runs. */
   async dashboard(ws: string): Promise<EvalWorkspaceDashboard> {
-    const [rows, recent, casesTotal] = await Promise.all([
+    const [rows, recent, casesTotal, skillRows] = await Promise.all([
       this.repo.dashboardAgentRows(ws),
       this.repo.recentAgentRuns(ws, 20),
       this.repo.countActiveCases(ws),
+      this.repo.dashboardSkillRows(ws),
     ]);
     return {
       cases_total: casesTotal,
@@ -184,6 +225,18 @@ export class EvalQueryService {
         };
       }),
       recent_runs: recent.map(toRunSummary),
+      skills: skillRows.map(({ skill, casesActive, lastRun, lastFull }) => {
+        const last = lastRun ? toRunSummary(lastRun) : null;
+        const full = lastFull ? toRunSummary(lastFull) : null;
+        return {
+          skill_id: skill.id,
+          name: skill.name,
+          cases_active: casesActive,
+          host_agent_name: last?.host_agent?.name ?? full?.host_agent?.name ?? null,
+          last_run: last,
+          last_full: full,
+        };
+      }),
     };
   }
 

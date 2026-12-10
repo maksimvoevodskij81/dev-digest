@@ -51,6 +51,8 @@ function setup(opts: { runs?: EvalRunDetailRow[]; agent?: Agent | undefined; ski
     listTrend: vi.fn(async (): Promise<TrendRow[]> => []),
     latestFull: vi.fn(async () => undefined),
     previousComparable: vi.fn(async () => undefined),
+    previousFull: vi.fn(async () => undefined),
+    dashboardSkillRows: vi.fn(async () => []),
     listActive: vi.fn(async () => [] as EvalRunSummaryRow[]),
     activeRunFor: vi.fn(async () => undefined),
     recentAgentRuns: vi.fn(async () => [] as EvalRunSummaryRow[]),
@@ -228,5 +230,64 @@ describe('EvalQueryService read paths', () => {
     const res = await svc.listActive(WS);
     expect(res.map((r) => r.status)).toEqual(['running']);
     expect(repo.listActive).toHaveBeenCalledWith(WS);
+  });
+});
+
+
+describe('EvalQueryService callout and dashboard skills', () => {
+  const owner = { kind: 'agent', id: 'a1' } as const;
+  const head = runRow({ id: 'h', startedAt: new Date('2026-12-02T10:00:00.000Z'), metrics: metrics({ recall: 0.9 }) });
+  const base = runRow({ id: 'b', startedAt: new Date('2026-12-01T10:00:00.000Z'), metrics: metrics({ recall: 0.5 }) });
+
+  it('one full run -> callout null', async () => {
+    const { svc, repo } = setup({ runs: [head] });
+    repo.latestFull.mockResolvedValue(head as never);
+    const res = await svc.overview(WS, owner);
+    // an agent with a single full run has nothing to compare: no callout
+    expect(res.callout).toBeNull();
+  });
+
+  it('two full runs -> moved, ids = overview pair', async () => {
+    const { svc, repo } = setup({ runs: [head, base] });
+    repo.latestFull.mockResolvedValue(head as never);
+    repo.previousComparable.mockResolvedValue(base as never);
+    repo.previousFull.mockResolvedValue(base as never);
+    const res = await svc.overview(WS, owner);
+    // the callout uses the same two runs as the overview deltas and reports the recall move
+    expect(res.callout).toMatchObject({ kind: 'moved', head_run_id: 'h', base_run_id: 'b', metric: 'recall', direction: 'up' });
+    expect(res.previous_comparable?.id).toBe('b');
+  });
+
+  it('skill -> callout null', async () => {
+    const { svc, repo } = setup({ runs: [head, base] });
+    repo.latestFull.mockResolvedValue(head as never);
+    repo.previousComparable.mockResolvedValue(base as never);
+    const res = await svc.overview(WS, { kind: 'skill', id: 's1' });
+    // skill owners never get a callout and never query previousFull
+    expect(res.callout).toBeNull();
+    expect(repo.previousFull).not.toHaveBeenCalled();
+  });
+
+  it('dashboard skill with subset-only history -> last_run set, last_full null (not "never run")', async () => {
+    const { svc, repo } = setup();
+    const sub = runRow({ id: 'sub', ownerKind: 'skill', ownerId: 's1', scope: 'subset', hostAgent: { id: 'a1', name: 'Host' } });
+    repo.dashboardSkillRows.mockResolvedValue([
+      { skill: { id: 's1', name: 'Skill', enabled: true }, casesActive: 2, lastRun: sub, lastFull: undefined },
+    ]);
+    const res = await svc.dashboard(WS);
+    // the row shows a last run but no full paired run yet
+    expect(res.skills?.[0]).toMatchObject({ skill_id: 's1', cases_active: 2, host_agent_name: 'Host', last_full: null });
+    expect(res.skills?.[0]?.last_run?.id).toBe('sub');
+  });
+
+  it('agent table unchanged', async () => {
+    const { svc, repo } = setup();
+    repo.dashboardAgentRows.mockResolvedValue([
+      { agent: { id: 'a1', name: 'Agent', model: 'm1', enabled: true }, casesActive: 2, runs: [] },
+    ]);
+    const res = await svc.dashboard(WS);
+    // agent rows keep their shape; skills is an empty list when none have cases
+    expect(res.agents[0]).toMatchObject({ agent_id: 'a1', last_full: null, recall_trend: [], cases_active: 2 });
+    expect(res.skills).toEqual([]);
   });
 });
