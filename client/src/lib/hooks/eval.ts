@@ -12,11 +12,15 @@ import type {
   EvalCaseDetail,
   EvalCaseDraftResponse,
   EvalCaseSaveInput,
+  EvalBatch,
   EvalCompareView,
   EvalOwnerOverview,
   EvalPromoteResult,
+  EvalRunAllPlan,
+  EvalRunAllResult,
   EvalRunCreateInput,
   EvalRunDetail,
+  EvalRunEstimate,
   EvalRunSummary,
   EvalWorkspaceDashboard,
 } from "@devdigest/shared/contracts/eval-pipeline";
@@ -26,6 +30,8 @@ export const WORKSPACE_KEY = "local";
 
 export type EvalOverviewDays = 7 | 30 | 90 | "all";
 export const EVAL_POLL_MS = 2_000;
+/** Poll interval of the current batch while no batch is active (discovers a batch started elsewhere). */
+export const EVAL_BATCH_IDLE_POLL_MS = 5_000;
 
 /** Shared query keys. */
 export const evalKeys = {
@@ -45,7 +51,70 @@ export const evalKeys = {
   compare: (base: string | null | undefined, head: string | null | undefined) =>
     ["eval", WORKSPACE_KEY, "compare", base, head] as const,
   dashboard: ["eval", WORKSPACE_KEY, "dashboard"] as const,
+  estimate: (kind: EvalOwnerKind, id: string | null | undefined, params: EvalEstimateParams) =>
+    ["eval", WORKSPACE_KEY, "estimate", kind, id, normalizeEstimateParams(params)] as const,
+  runAllPlan: ["eval", WORKSPACE_KEY, "run-all-plan"] as const,
+  currentBatch: ["eval", WORKSPACE_KEY, "batch", "current"] as const,
+  batch: (id: string | null | undefined) => ["eval", WORKSPACE_KEY, "batch", id] as const,
 };
+
+export interface EvalEstimateParams {
+  trials: number;
+  case_ids?: string[];
+  host_agent_id?: string;
+}
+
+function normalizeEstimateParams(p: EvalEstimateParams) {
+  return {
+    trials: p.trials,
+    case_ids: p.case_ids && p.case_ids.length > 0 ? [...p.case_ids].sort() : null,
+    host_agent_id: p.host_agent_id ?? null,
+  };
+}
+
+/** `?trials=2&case_ids=a,b&host_agent_id=h` (only the params that are set). */
+export function estimateQueryString(p: EvalEstimateParams): string {
+  const q = new URLSearchParams();
+  q.set("trials", String(p.trials));
+  if (p.case_ids && p.case_ids.length > 0) q.set("case_ids", p.case_ids.join(","));
+  if (p.host_agent_id) q.set("host_agent_id", p.host_agent_id);
+  return `?${q.toString()}`;
+}
+
+export interface TerminalTransition {
+  owner_kind: EvalOwnerKind;
+  owner_id: string;
+  run_id: string;
+}
+
+const TERMINAL = new Set(["done", "partial", "failed"]);
+
+/** Pure: runs of `next` that are terminal now and were known and non-terminal in `prev`.
+ *  No `prev` (first load / discovery) or a different batch -> nothing. */
+export function terminalTransitions(
+  prev: EvalBatch | null | undefined,
+  next: EvalBatch | null | undefined,
+): TerminalTransition[] {
+  if (!prev || !next || prev.batch_id !== next.batch_id) return [];
+  const before = new Map(prev.runs.map((r) => [r.id, r.status]));
+  const out: TerminalTransition[] = [];
+  for (const r of next.runs) {
+    const was = before.get(r.id);
+    if (was === undefined || TERMINAL.has(was) || !TERMINAL.has(r.status)) continue;
+    out.push({ owner_kind: r.owner_kind, owner_id: r.owner_id, run_id: r.id });
+  }
+  return out;
+}
+
+/** Poll interval for the current batch: fast while active, slow otherwise. */
+export function currentBatchPollMs(batch: EvalBatch | null | undefined): number {
+  return batch?.active ? EVAL_POLL_MS : EVAL_BATCH_IDLE_POLL_MS;
+}
+
+function invalidateTerminalOwner(qc: QueryClient, t: TerminalTransition) {
+  invalidateOwner(qc, t.owner_kind, t.owner_id); // overview (incl. history), cases, case details, dashboard
+  qc.invalidateQueries({ queryKey: evalKeys.run(t.run_id) });
+}
 
 const ownerPath = (kind: EvalOwnerKind) => (kind === "agent" ? "agents" : "skills");
 
@@ -218,5 +287,90 @@ export function useEvalDashboard() {
   return useQuery({
     queryKey: evalKeys.dashboard,
     queryFn: () => api.get<EvalWorkspaceDashboard>("/eval-dashboard"),
+  });
+}
+
+// ---- Estimate, Run all, batches (eval parity) ---------------------------------
+/** Read-only quote for a run. Always refetched; blocking reasons come in the body. */
+export function useEvalEstimate(
+  kind: EvalOwnerKind,
+  id: string | null | undefined,
+  params: EvalEstimateParams,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: evalKeys.estimate(kind, id, params),
+    queryFn: () =>
+      api.get<EvalRunEstimate>(`/${ownerPath(kind)}/${id}/eval-estimate${estimateQueryString(params)}`),
+    enabled: enabled && !!id,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useRunAllPlan(enabled: boolean) {
+  return useQuery({
+    queryKey: evalKeys.runAllPlan,
+    queryFn: () => api.get<EvalRunAllPlan>("/eval-run-all/plan"),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** Confirm Run all. A 409 exposes `code` and `details.batch_id` on the ApiError. */
+export function useConfirmRunAll() {
+  const qc = useQueryClient();
+  return useMutation<EvalRunAllResult, ApiError, void>({
+    mutationFn: () => api.post<EvalRunAllResult>("/eval-run-all", { confirm: true }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: evalKeys.active });
+      qc.invalidateQueries({ queryKey: evalKeys.currentBatch });
+      qc.invalidateQueries({ queryKey: evalKeys.dashboard });
+      for (const row of res.rows) {
+        if (row.outcome !== "queued") continue;
+        qc.invalidateQueries({ queryKey: evalKeys.overview(row.owner_kind, row.owner_id) });
+        qc.invalidateQueries({ queryKey: evalKeys.cases(row.owner_kind, row.owner_id) });
+      }
+    },
+  });
+}
+
+/** `details.batch_id` of a 409 from Run all, or undefined. */
+export function evalBatchIdFromError(err: unknown): string | undefined {
+  if (!(err instanceof ApiError)) return undefined;
+  const d = err.details as { batch_id?: unknown } | undefined;
+  return typeof d?.batch_id === "string" ? d.batch_id : undefined;
+}
+
+/** The active batch, else the latest finished/interrupted one, else null. Polls while mounted so a
+ *  batch started in another tab is discovered; a run reaching a terminal state refreshes its owner. */
+export function useCurrentEvalBatch() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: evalKeys.currentBatch,
+    queryFn: async () => (await api.get<EvalBatch[]>("/eval-batches/current"))[0] ?? null,
+    refetchInterval: (query) => currentBatchPollMs(query.state.data),
+  });
+
+  const prev = useRef<EvalBatch | null | undefined>(undefined);
+  useEffect(() => {
+    if (q.data === undefined) return;
+    const before = prev.current;
+    prev.current = q.data;
+    for (const t of terminalTransitions(before, q.data)) invalidateTerminalOwner(qc, t);
+  }, [q.data, qc]);
+
+  return q;
+}
+
+export function useEvalBatch(id: string | null | undefined) {
+  return useQuery({
+    queryKey: evalKeys.batch(id),
+    queryFn: () => api.get<EvalBatch>(`/eval-batches/${id}`),
+    enabled: !!id,
+    refetchInterval: (query) => (query.state.data?.active ? EVAL_POLL_MS : false),
   });
 }

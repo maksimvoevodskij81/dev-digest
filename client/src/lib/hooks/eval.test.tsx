@@ -15,8 +15,14 @@ import {
   WORKSPACE_KEY,
   evalErrorCode,
   evalKeys,
+  currentBatchPollMs,
+  evalBatchIdFromError,
+  terminalTransitions,
   useActiveEvalRuns,
+  useConfirmRunAll,
+  useCurrentEvalBatch,
   useEvalCases,
+  useEvalEstimate,
   usePromoteEvalRun,
   useStartEvalRun,
 } from "./eval";
@@ -101,5 +107,122 @@ describe("eval hooks", () => {
     expect(post).toHaveBeenCalledWith("/eval-runs/run-1/promote");
     expect(keys()).toContain(JSON.stringify(["agent", "a9"]));
     expect(keys()).toContain(JSON.stringify(["agents"]));
+  });
+
+  it("estimate query string", async () => {
+    get.mockResolvedValue({ executions: 4 });
+    const { wrapper } = setup();
+    renderHook(
+      () => useEvalEstimate("skill", "s1", { trials: 2, case_ids: ["c1", "c2"], host_agent_id: "h1" }, true),
+      { wrapper },
+    );
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith("/skills/s1/eval-estimate?trials=2&case_ids=c1%2Cc2&host_agent_id=h1"),
+    );
+    // disabled: no request
+    get.mockClear();
+    renderHook(() => useEvalEstimate("agent", "a1", { trials: 1 }, false), { wrapper });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("confirm invalidates dashboard, batch and queued owners' overview", async () => {
+    post.mockResolvedValue({
+      batch_id: "b1",
+      rows: [
+        { owner_kind: "agent", owner_id: "a1", owner_name: "A", outcome: "queued", run_id: "r1", reason: null, message: null },
+        { owner_kind: "skill", owner_id: "s1", owner_name: "S", outcome: "skipped", run_id: null, reason: "run_active", message: null },
+      ],
+    });
+    const { wrapper, keys } = setup();
+    const { result } = renderHook(() => useConfirmRunAll(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+    expect(post).toHaveBeenCalledWith("/eval-run-all", { confirm: true });
+    const k = keys();
+    expect(k).toContain(JSON.stringify(["eval", "local", "dashboard"]));
+    expect(k).toContain(JSON.stringify(["eval", "local", "active"]));
+    expect(k).toContain(JSON.stringify(["eval", "local", "batch", "current"]));
+    expect(k).toContain(JSON.stringify(["eval", "local", "overview", "agent", "a1"]));
+    expect(k).toContain(JSON.stringify(["eval", "local", "cases", "agent", "a1"]));
+    // skipped owner is not refreshed
+    expect(k).not.toContain(JSON.stringify(["eval", "local", "overview", "skill", "s1"]));
+  });
+
+  it("409 exposes batch_id", async () => {
+    post.mockRejectedValue(new ApiError("A batch is running", 409, "batch_active", { batch_id: "b7" }));
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useConfirmRunAll(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync().catch(() => {});
+    });
+    await waitFor(() => expect(result.current.error?.code).toBe("batch_active"));
+    expect(evalBatchIdFromError(result.current.error)).toBe("b7");
+  });
+
+  const batch = (active: boolean, status: string, id = "b1") => ({
+    batch_id: id,
+    status: active ? "active" : "done",
+    active,
+    started_at: "t",
+    finished_at: null,
+    max_executions: 500,
+    total_executions: 2,
+    items: [],
+    runs: [{ id: "r1", owner_kind: "skill", owner_id: "s1", status }],
+  });
+
+  it("empty -> active discovery without remount", async () => {
+    get.mockResolvedValueOnce([]).mockResolvedValue([batch(true, "running")]);
+    const { qc, wrapper } = setup();
+    const { result } = renderHook(() => useCurrentEvalBatch(), { wrapper });
+    await waitFor(() => expect(result.current.data).toBeNull());
+    expect(get).toHaveBeenCalledWith("/eval-batches/current");
+    expect(currentBatchPollMs(result.current.data as never)).toBe(5_000);
+    // another tab started a batch: the next poll finds it, same mounted hook
+    await act(async () => {
+      await qc.refetchQueries({ queryKey: evalKeys.currentBatch });
+    });
+    await waitFor(() => expect(result.current.data?.active).toBe(true));
+    expect(currentBatchPollMs(result.current.data)).toBe(2_000);
+  });
+
+  it("run turning done invalidates its owner overview + history", async () => {
+    get.mockResolvedValueOnce([batch(true, "running")]).mockResolvedValue([batch(false, "done")]);
+    const { qc, wrapper, keys } = setup();
+    const { result } = renderHook(() => useCurrentEvalBatch(), { wrapper });
+    await waitFor(() => expect(result.current.data?.active).toBe(true));
+    expect(keys()).toHaveLength(0);
+    await act(async () => {
+      await qc.refetchQueries({ queryKey: evalKeys.currentBatch });
+    });
+    await waitFor(() => {
+      const k = keys();
+      expect(k).toContain(JSON.stringify(["eval", "local", "overview", "skill", "s1"]));
+      expect(k).toContain(JSON.stringify(["eval", "local", "case"]));
+      expect(k).toContain(JSON.stringify(["eval", "local", "run", "r1"]));
+      expect(k).toContain(JSON.stringify(["eval", "local", "dashboard"]));
+    });
+  });
+
+  it("terminalTransitions ignores first load, other batch and already-terminal runs", () => {
+    const a = batch(true, "running") as never;
+    const b = batch(false, "done") as never;
+    expect(terminalTransitions(undefined, b)).toEqual([]);
+    expect(terminalTransitions(a, batch(false, "done", "other") as never)).toEqual([]);
+    expect(terminalTransitions(b, b)).toEqual([]);
+    expect(terminalTransitions(a, b)).toEqual([{ owner_kind: "skill", owner_id: "s1", run_id: "r1" }]);
+  });
+
+  it("start sends estimate with executions", async () => {
+    post.mockResolvedValue({ id: "r1" });
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useStartEvalRun("skill", "s1"), { wrapper });
+    const input = { trials: 2, estimate: { cost_usd: 0.01, duration_ms: 5000, executions: 16 } };
+    await act(async () => {
+      await result.current.mutateAsync(input);
+    });
+    expect(post).toHaveBeenCalledWith("/skills/s1/eval-runs", input);
   });
 });
