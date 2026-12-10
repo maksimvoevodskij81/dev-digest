@@ -11,6 +11,7 @@ import {
   buildOverview,
   buildTrend,
   caseLastResult,
+  toBatch,
   configEqualsCurrent,
   freezeCases,
   freezeConfig,
@@ -450,5 +451,143 @@ describe('caseLastResult', () => {
     expect(caseLastResult([t(1, 'pass'), t(2, 'pass')], expected)).toMatchObject({ pass: true, error: null });
     // Expected: a fail trial -> not passed, no error.
     expect(caseLastResult([t(1, 'pass'), t(2, 'fail')], expected)).toMatchObject({ pass: false, error: null });
+  });
+});
+
+describe('parity mappers', () => {
+  const base = {
+    id: 'r1',
+    ownerKind: 'agent' as const,
+    ownerId: 'a1',
+    ownerName: null,
+    status: 'done' as const,
+    scope: 'full',
+    trials: 1,
+    datasetVersion: 1,
+    caseIds: ['c1'],
+    model: null,
+    provider: null,
+    promptVersionLabel: null,
+    metrics: null,
+    costUsd: null,
+    durationMs: null,
+    startedAt: new Date('2026-12-01T10:00:00.000Z'),
+    finishedAt: null,
+    error: null,
+  };
+  const resRow = (caseId: string, arm: 'with' | 'without' | null, pass: boolean) => ({
+    caseId,
+    caseName: caseId,
+    trial: 1,
+    findings: [],
+    expectations: [],
+    dropped: 0,
+    recall: null,
+    precision: null,
+    groundingPassRate: null,
+    pass,
+    costUsd: null,
+    durationMs: 1,
+    error: null,
+    arm,
+  });
+
+  it('legacy row -> arms 1, pairing null, case_effects []', () => {
+    const d = toRunDetail({ ...base, config: config() }, [resRow('c1', null, true)]);
+    // Expected: no new columns -> single arm, no pairing, no estimate, no host, no effects.
+    expect(d).toMatchObject({
+      arms: 1,
+      batch_id: null,
+      estimate: null,
+      host_agent: null,
+      skill_disabled_at_start: false,
+      pairing: null,
+      case_effects: [],
+    });
+    expect(d.results[0]!.arm).toBeNull();
+  });
+
+  it('paired -> case_effects', () => {
+    const d = toRunDetail(
+      { ...base, ownerKind: 'skill', arms: 2, estimatedCostUsd: 0.5, estimatedDurationMs: null, config: config() },
+      [resRow('c1', 'with', true), resRow('c1', 'without', false)],
+    );
+    // Expected: arms 2, quote kept, the case counted as helped.
+    expect(d.arms).toBe(2);
+    expect(d.estimate).toEqual({ cost_usd: 0.5, duration_ms: null });
+    expect(d.case_effects).toEqual([
+      { case_id: 'c1', case_name: 'c1', with: 'pass', without: 'fail', effect: 'helped' },
+    ]);
+  });
+
+  it('deleted host -> name null', () => {
+    const s = toRunSummary({ ...base, ownerKind: 'skill', hostAgent: { id: 'h1', name: null } });
+    // Expected: id kept, name null; an agent run (id null) has no host.
+    expect(s.host_agent).toEqual({ id: 'h1', name: null });
+    expect(toRunSummary({ ...base, hostAgent: { id: null, name: null } }).host_agent).toBeNull();
+  });
+
+  it('paired compare ignores without in case_changes, fills skill', () => {
+    const skillCfg = { agent_id: 'h1' };
+    const a = run({ id: 'r1', owner_kind: 'skill', arms: 2 }, skillCfg, [
+      result('c1', 'c1', { arm: 'with', pass: true }),
+      result('c1', 'c1', { arm: 'without', pass: false }),
+    ]);
+    const b = run({ id: 'r2', owner_kind: 'skill', arms: 2, started_at: '2026-12-02T10:00:00.000Z' }, skillCfg, [
+      result('c1', 'c1', { arm: 'with', pass: true }),
+      result('c1', 'c1', { arm: 'without', pass: true }),
+    ]);
+    const c = buildCompare(a, b);
+    // Expected: with arm passes in both -> no case change; skill section shows the effect move.
+    expect(c.case_changes).toEqual([]);
+    expect(c.skill).not.toBeNull();
+    expect(c.skill!.host_differs).toBe(false);
+  });
+
+  it('agent compare -> skill null', () => {
+    const c = buildCompare(run({ id: 'r1' }, {}, []), run({ id: 'r2', started_at: '2026-12-02T10:00:00.000Z' }, {}, []));
+    // Expected: agent owners never get a skill section.
+    expect(c.skill).toBeNull();
+  });
+
+  it('toBatch keeps skipped/error items and orders by position', () => {
+    const item = (position: number, outcome: 'queued' | 'skipped' | 'error', o: object = {}) => ({
+      position,
+      ownerKind: 'agent' as const,
+      ownerId: `o${position}`,
+      ownerName: `n${position}`,
+      hostAgentId: null,
+      hostAgentName: null,
+      outcome,
+      reason: null,
+      message: null,
+      runId: null,
+      executions: 0,
+      estimatedCostUsd: null,
+      estimatedDurationMs: null,
+      ...o,
+    });
+    const b = toBatch(
+      {
+        id: 'b1',
+        status: 'active',
+        maxExecutions: 500,
+        totalExecutions: 3,
+        createdAt: new Date('2026-12-01T10:00:00.000Z'),
+        finishedAt: null,
+      },
+      [
+        item(2, 'error', { reason: 'no_host_agent', message: 'm' }),
+        item(0, 'queued', { runId: 'r1', estimatedCostUsd: 0.1 }),
+        item(1, 'skipped', { reason: 'no_cases' }),
+      ],
+      [{ ...base, id: 'r1' }],
+    );
+    // Expected: all 3 items in position order, active flag, run summary mapped, empty quote -> null.
+    expect(b.items.map((i) => i.outcome)).toEqual(['queued', 'skipped', 'error']);
+    expect(b.items[0]!.estimate).toEqual({ cost_usd: 0.1, duration_ms: null });
+    expect(b.items[1]!.estimate).toBeNull();
+    expect(b.active).toBe(true);
+    expect(b.runs[0]!.id).toBe('r1');
   });
 });

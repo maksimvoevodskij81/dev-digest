@@ -5,6 +5,10 @@
  */
 import type {
   EvalAlert,
+  EvalArm,
+  EvalBatch,
+  EvalBatchItem,
+  EvalBlockReason,
   EvalCaseDetail,
   EvalCaseLastResult,
   EvalCaseOutcome,
@@ -14,10 +18,12 @@ import type {
   EvalFrozenConfig,
   EvalMetrics,
   EvalOwnerOverview,
+  EvalPairing,
   EvalRunDetail,
   EvalRunSummary,
   EvalRunTrendPoint,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
+import { buildSkillCompare, caseEffectsFromResults } from './pairing.js';
 import { caseOutcome } from './scoring.js';
 
 type OwnerKind = 'agent' | 'skill';
@@ -78,6 +84,15 @@ export interface RunSummaryRowLike {
   startedAt: Date;
   finishedAt: Date | null;
   error: string | null;
+  // Eval parity columns: optional so legacy rows and old fixtures stay valid.
+  arms?: number | null;
+  batchId?: string | null;
+  estimatedCostUsd?: number | null;
+  estimatedDurationMs?: number | null;
+  skillDisabledAtStart?: boolean | null;
+  pairing?: unknown;
+  /** Frozen host agent (SA-5): `id` null for agent runs. */
+  hostAgent?: { id: string | null; name: string | null } | null;
 }
 
 export interface RunDetailRowLike extends RunSummaryRowLike {
@@ -99,6 +114,8 @@ export interface ResultRowLike {
   costUsd: number | null;
   durationMs: number | null;
   error: string | null;
+  /** null / absent = agent run or legacy single-arm skill run. */
+  arm?: EvalArm | null;
 }
 
 /** One result row of the latest run that contains a case (structurally a repository `LastResultRow`). */
@@ -230,6 +247,15 @@ export function toRunSummary(row: RunSummaryRowLike): EvalRunSummary {
     started_at: iso(row.startedAt),
     finished_at: row.finishedAt ? iso(row.finishedAt) : null,
     error: row.error,
+    arms: row.arms === 2 ? 2 : 1,
+    batch_id: row.batchId ?? null,
+    estimate:
+      row.estimatedCostUsd == null && row.estimatedDurationMs == null
+        ? null
+        : { cost_usd: row.estimatedCostUsd ?? null, duration_ms: row.estimatedDurationMs ?? null },
+    host_agent: row.hostAgent?.id ? { id: row.hostAgent.id, name: row.hostAgent.name } : null,
+    skill_disabled_at_start: row.skillDisabledAtStart === true,
+    pairing: isRecord(row.pairing) ? (row.pairing as unknown as EvalPairing) : null,
   };
 }
 
@@ -251,6 +277,7 @@ function toExecutionResult(r: ResultRowLike): EvalExecutionResult {
     cost_usd: r.costUsd,
     duration_ms: r.durationMs ?? 0,
     error: r.error,
+    arm: r.arm ?? null,
   };
 }
 
@@ -262,7 +289,13 @@ export function toExecutionResults(rows: readonly ResultRowLike[]): EvalExecutio
 }
 
 export function toRunDetail(row: RunDetailRowLike, results: readonly ResultRowLike[]): EvalRunDetail {
-  return { ...toRunSummary(row), config: row.config as EvalFrozenConfig, results: toExecutionResults(results) };
+  const mapped = toExecutionResults(results);
+  return {
+    ...toRunSummary(row),
+    config: row.config as EvalFrozenConfig,
+    results: mapped,
+    case_effects: caseEffectsFromResults(mapped),
+  };
 }
 
 // ---- Freeze (AC-25) --------------------------------------------------------
@@ -348,6 +381,8 @@ const delta = (a: number | null, b: number | null): number | null => (a === null
 function outcomesByCase(results: readonly EvalExecutionResult[]): Map<string, { name: string; outcome: EvalCaseOutcome }> {
   const grouped = new Map<string, { name: string; trials: { pass: boolean; error: string | null }[] }>();
   for (const r of results) {
+    // The without arm is the baseline, not the run's own outcome (P-37).
+    if (r.arm === 'without') continue;
     const g = grouped.get(r.case_id);
     if (g) g.trials.push({ pass: r.pass, error: r.error });
     else grouped.set(r.case_id, { name: r.case_name, trials: [{ pass: r.pass, error: r.error }] });
@@ -440,6 +475,74 @@ export function buildCompare(a: CompareRun, b: CompareRun): EvalCompare {
     config_changes: configChanges(base, head),
     prompt_base: promptOf(base),
     prompt_head: promptOf(head),
+    skill:
+      base.summary.owner_kind === 'skill' && head.summary.owner_kind === 'skill'
+        ? buildSkillCompare(
+            { pairing: base.summary.pairing ?? null, case_effects: caseEffectsFromResults(base.results), config: base.config },
+            { pairing: head.summary.pairing ?? null, case_effects: caseEffectsFromResults(head.results), config: head.config },
+          )
+        : null,
+  };
+}
+
+// ---- Batch (SA-3) -------------------------------------------------------------
+export interface BatchRowLike {
+  id: string;
+  status: EvalBatch['status'];
+  maxExecutions: number;
+  totalExecutions: number;
+  createdAt: Date;
+  finishedAt: Date | null;
+}
+
+export interface BatchItemRowLike {
+  position: number;
+  ownerKind: OwnerKind;
+  ownerId: string;
+  ownerName: string;
+  hostAgentId: string | null;
+  hostAgentName: string | null;
+  outcome: EvalBatchItem['outcome'];
+  reason: string | null;
+  message: string | null;
+  runId: string | null;
+  executions: number;
+  estimatedCostUsd: number | null;
+  estimatedDurationMs: number | null;
+}
+
+/** Batch DTO: items keep every outcome (queued, skipped, error) ordered by position. */
+export function toBatch(
+  batch: BatchRowLike,
+  items: readonly BatchItemRowLike[],
+  runs: readonly RunSummaryRowLike[],
+): EvalBatch {
+  return {
+    batch_id: batch.id,
+    status: batch.status,
+    active: batch.status === 'active',
+    started_at: iso(batch.createdAt),
+    finished_at: batch.finishedAt ? iso(batch.finishedAt) : null,
+    max_executions: batch.maxExecutions,
+    total_executions: batch.totalExecutions,
+    items: [...items]
+      .sort((a, b) => a.position - b.position)
+      .map((i) => ({
+        owner_kind: i.ownerKind,
+        owner_id: i.ownerId,
+        owner_name: i.ownerName,
+        host_agent: i.hostAgentId ? { id: i.hostAgentId, name: i.hostAgentName } : null,
+        outcome: i.outcome,
+        reason: (i.reason as EvalBlockReason | null) ?? null,
+        message: i.message,
+        run_id: i.runId,
+        executions: i.executions,
+        estimate:
+          i.estimatedCostUsd === null && i.estimatedDurationMs === null
+            ? null
+            : { cost_usd: i.estimatedCostUsd, duration_ms: i.estimatedDurationMs },
+      })),
+    runs: runs.map(toRunSummary),
   };
 }
 
