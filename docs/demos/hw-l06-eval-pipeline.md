@@ -55,4 +55,7 @@ Security Reviewer and has 4 active cases (copied from General Reviewer); no acti
    Caption: Callout: what changed since the previous run - built from data, not by a model
 
 **Note:** the recording uses two files, `05a-runall` (plan dialog) and `05b-results` (after the batch), because the
-runner's wait step caps at 25 s. The combined video is `l06-lab-and-hw-v2.mp4` (lab, Video 1 re-shot parts, Video 3).
+runner's wait step caps at 25 s. The combined video is `l06-lab-and-hw-v3.mp4` (lab, Video 1 re-shot parts, Video 3).
+Video 1's compare part was re-shot after the partial-cost change as `03a-compare-promote` (read-only: compare v2 → v5,
+cost "≥ $0.0058 → ≥ $0.0022") + the original promote recording from 0:37.8 (`03b-tail`, the second run), because
+Promote v2 can not be clicked again (v2 is the current prompt now).
