@@ -1,5 +1,7 @@
 import type { LLMProvider, Provider } from '@devdigest/shared';
 import type {
+  EvalArm,
+  EvalEstimateQuery,
   EvalFrozenConfig,
   EvalRunCreateInput,
   EvalRunSummary,
@@ -15,8 +17,16 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../platform/errors.js';
-import { EvalRepository, type OwnerRef, type EvalRunResultInsert } from './repository.js';
-import { MAX_EXECUTIONS_PER_RUN, EXECUTION_TIMEOUT_MS } from './constants.js';
+import {
+  EvalRepository,
+  type OwnerRef,
+  type EvalRunInsert,
+  type EvalRunRow,
+  type EvalRunResultInsert,
+} from './repository.js';
+import { EXECUTION_TIMEOUT_MS, MAX_EXECUTIONS_PER_RUN, BATCH_WAITING_MESSAGE, TOO_MANY_EXECUTIONS } from './constants.js';
+import { armsFor, executionsFor, shouldStoreQuote } from './estimate.js';
+import { armConfig, buildPairing, type PairedExecution } from './pairing.js';
 import { freezeCases, freezeConfig, promptVersionLabel, toRunSummary, type FrozenCase } from './helpers.js';
 import { aggregateRun, type AggregateExecution } from './scoring.js';
 import { runExecution } from './executor.js';
@@ -38,7 +48,42 @@ type RunRepo = Pick<
   | 'finish'
   | 'insertResults'
   | 'failInterrupted'
+  | 'getRunStatus'
+  | 'interruptActiveBatches'
 >;
+
+/** Quote stored on a run: what the user saw (SA-2) or a fresh estimate. */
+export interface RunEstimate {
+  cost_usd: number | null;
+  duration_ms: number | null;
+}
+
+/** Injected at the composition point (routes.ts, T14); the run service never builds it itself. */
+export type EvalEstimator = (
+  ws: string,
+  owner: OwnerRef,
+  scope: EvalEstimateQuery,
+) => Promise<RunEstimate>;
+
+/**
+ * Frozen, validated inputs of one run, ready to insert. Built by `prepareRun` for BOTH the single
+ * start and the batch admission, so both freeze, count and validate identically.
+ */
+export interface PreparedRun {
+  /** Insert values without `status`, `batchId` and the estimate columns (set by `createQueued`). */
+  values: Omit<EvalRunInsert, 'status' | 'batchId' | 'estimatedCostUsd' | 'estimatedDurationMs'>;
+  arms: 1 | 2;
+  /** cases x trials x arms of the frozen inputs. */
+  executions: number;
+  /** Scope the estimator is asked about: the frozen subset (or none for a full run), trials, host. */
+  estimateScope: EvalEstimateQuery;
+}
+
+export interface CreateQueuedOptions {
+  batchId?: string | null;
+  /** Already resolved quote; `null` / absent stores nothing. */
+  estimate?: RunEstimate | null;
+}
 
 /** Minimal pino-compatible logger. Logs carry ids, sizes, counts, metrics, model, cost - never text. */
 export interface EvalLogger {
@@ -57,6 +102,8 @@ export interface EvalRunServiceDeps {
   agents?: Pick<Container['agentsRepo'], 'getById'>;
   logger?: EvalLogger;
   timeoutMs?: number;
+  /** Optional quote source (SA-2). Absent -> no estimate is stored unless the caller sends a quote. */
+  estimator?: EvalEstimator;
 }
 
 interface PgErrorInfo {
@@ -101,6 +148,7 @@ export class EvalRunService {
   private agents: NonNullable<EvalRunServiceDeps['agents']>;
   private logger: EvalLogger | undefined;
   private timeoutMs: number;
+  private estimator: EvalEstimator | undefined;
 
   constructor(
     private container: Container,
@@ -122,6 +170,7 @@ export class EvalRunService {
     this.agents = deps.agents ?? container.agentsRepo;
     this.logger = deps.logger;
     this.timeoutMs = deps.timeoutMs ?? EXECUTION_TIMEOUT_MS;
+    this.estimator = deps.estimator;
   }
 
   // ---- start ---------------------------------------------------------------
@@ -145,7 +194,7 @@ export class EvalRunService {
     let noWinnerRetried = false;
     for (;;) {
       try {
-        const run = await this.runInTx((tx) => this.startInTx(tx, workspaceId, owner, ownerName, input, hostAgentId));
+        const run = await this.runInTx((tx) => this.startInTx(tx, workspaceId, owner, ownerName, input));
         // Commit is done: only now schedule the background execution.
         this.schedule(() => this.execute(workspaceId, run.id));
         return run.summary;
@@ -157,7 +206,10 @@ export class EvalRunService {
         if (isActiveRunViolation(err)) {
           const winner = await this.repo.activeRunFor(workspaceId, owner);
           if (winner) {
-            throw new ConflictError('A run for this owner is already active', { run_id: winner.id });
+            // A run queued by a Run all batch gets its own message (P-25).
+            throw winner.batchId
+              ? new ConflictError(BATCH_WAITING_MESSAGE, { run_id: winner.id, batch_id: winner.batchId })
+              : new ConflictError('A run for this owner is already active', { run_id: winner.id });
           }
           // The winner finished between the failed insert and the lookup: try once more.
           if (!noWinnerRetried) {
@@ -182,15 +234,36 @@ export class EvalRunService {
     }
   }
 
-  /** Everything inside ONE transaction: lock + snapshot + validation + insert `queued`. */
+  /** Everything inside ONE transaction: snapshot + validation + estimate + insert `queued`. */
   private async startInTx(
     tx: DbExecutor,
     ws: string,
     owner: OwnerRef,
     ownerName: string,
     input: EvalRunCreateInput,
-    hostAgentId: string | undefined,
   ): Promise<{ id: string; summary: EvalRunSummary }> {
+    const prepared = await this.prepareRun(tx, ws, owner, input);
+    const estimate = await this.resolveEstimate(ws, owner, input, prepared);
+    const row = await this.createQueued(tx, prepared, { estimate });
+    return { id: row.id, summary: toRunSummary({ ...row, ownerName }) };
+  }
+
+  /**
+   * Snapshot + validation + frozen insert values (no write). Shared by `start` and the batch
+   * admission (T13). Throws `NotFoundError`, `ValidationError` or `AppError` (`no_active_cases`,
+   * `too_many_executions`); the caller owns the transaction (REPEATABLE READ).
+   */
+  async prepareRun(
+    tx: DbExecutor,
+    ws: string,
+    owner: OwnerRef,
+    input: EvalRunCreateInput = {},
+  ): Promise<PreparedRun> {
+    let hostAgentId: string | undefined;
+    if (owner.kind === 'skill') {
+      if (!input.host_agent_id) throw new ValidationError('Link this skill to an agent first');
+      hostAgentId = input.host_agent_id;
+    }
     const caseIds = input.case_ids && input.case_ids.length > 0 ? [...new Set(input.case_ids)] : undefined;
     const snap = await this.repo.snapshotForRun(tx, ws, owner, caseIds, hostAgentId);
 
@@ -201,17 +274,18 @@ export class EvalRunService {
       throw new AppError('no_active_cases', 'No active cases to run. Add a case or confirm a draft.', 422);
     }
     const trials = input.trials ?? 1;
-    if (snap.cases.length * trials > MAX_EXECUTIONS_PER_RUN) {
-      throw new ValidationError(`Too many executions (max ${MAX_EXECUTIONS_PER_RUN} per run)`);
+    const arms = armsFor(owner.kind);
+    const executions = executionsFor(snap.cases.length, trials, arms);
+    if (executions > MAX_EXECUTIONS_PER_RUN) {
+      throw new AppError('too_many_executions', TOO_MANY_EXECUTIONS(MAX_EXECUTIONS_PER_RUN, arms), 422);
     }
 
     const agent: AgentRow | undefined = snap.agent;
     if (!agent) throw new NotFoundError('Agent not found');
     if (owner.kind === 'skill') {
       if (!snap.skill) throw new NotFoundError('Skill not found');
-      if (!snap.linkedSkills.some((l) => l.skill.id === snap.skill!.id)) {
-        throw new ValidationError('Link this skill to an agent first');
-      }
+      // A disabled skill can still be evaluated (P-44): the link check ignores `skills.enabled`.
+      if (!snap.hostLinksSkill) throw new ValidationError('Link this skill to an agent first');
     }
 
     // agentVersion may be missing for agents inserted directly: the agent row is the source.
@@ -231,28 +305,80 @@ export class EvalRunService {
     });
     const frozen = freezeCases(snap.cases);
     const version = owner.kind === 'skill' ? snap.skill!.version : agentVersion;
+    const frozenIds = frozen.map((c) => c.id);
 
-    const row = await this.repo.insertRun(
-      {
+    return {
+      arms,
+      executions,
+      estimateScope: {
+        trials,
+        ...(caseIds ? { case_ids: frozenIds } : {}),
+        ...(hostAgentId ? { host_agent_id: hostAgentId } : {}),
+      },
+      values: {
         workspaceId: ws,
         ownerKind: owner.kind,
         ownerId: owner.id,
         agentId: owner.kind === 'agent' ? owner.id : null,
         skillId: owner.kind === 'skill' ? owner.id : null,
-        status: 'queued',
         scope: caseIds ? 'subset' : 'full',
         trials,
         datasetVersion: snap.datasetVersion,
-        caseIds: frozen.map((c) => c.id),
+        caseIds: frozenIds,
         model: config.model,
         provider: config.provider,
         promptVersionLabel: promptVersionLabel(owner.kind, version),
         frozenCases: frozen,
         config,
+        arms,
+        hostAgentId: owner.kind === 'skill' ? agent.id : null,
+        hostAgentName: owner.kind === 'skill' ? (snap.hostAgentName ?? agent.name) : null,
+        skillDisabledAtStart: owner.kind === 'skill' ? !snap.skill!.enabled : false,
+      },
+    };
+  }
+
+  /**
+   * SA-2: the quote the user saw is stored only when its executions equal the frozen run's;
+   * otherwise it is recomputed by the injected estimator. Best effort: no estimator or a failing
+   * one -> null (a run is never blocked by its estimate).
+   */
+  async resolveEstimate(
+    ws: string,
+    owner: OwnerRef,
+    input: EvalRunCreateInput,
+    prepared: PreparedRun,
+  ): Promise<RunEstimate | null> {
+    const quote = input.estimate;
+    if (quote && shouldStoreQuote(quote, prepared.executions)) {
+      return { cost_usd: quote.cost_usd, duration_ms: quote.duration_ms };
+    }
+    if (!this.estimator) return null;
+    try {
+      const e = await this.estimator(ws, owner, prepared.estimateScope);
+      return { cost_usd: e.cost_usd, duration_ms: e.duration_ms };
+    } catch (err) {
+      this.logger?.warn({ owner, error: safeErrorMessage(err) }, 'eval: estimate unavailable');
+      return null;
+    }
+  }
+
+  /** Inserts the prepared run as `queued` (optionally in a batch, with its quote). */
+  async createQueued(
+    tx: DbExecutor,
+    prepared: PreparedRun,
+    opts: CreateQueuedOptions = {},
+  ): Promise<EvalRunRow> {
+    return this.repo.insertRun(
+      {
+        ...prepared.values,
+        status: 'queued',
+        batchId: opts.batchId ?? null,
+        estimatedCostUsd: opts.estimate?.cost_usd ?? null,
+        estimatedDurationMs: opts.estimate?.duration_ms ?? null,
       },
       tx,
     );
-    return { id: row.id, summary: toRunSummary({ ...row, ownerName }) };
   }
 
   // ---- execute -------------------------------------------------------------
@@ -281,51 +407,71 @@ export class EvalRunService {
         return;
       }
 
+      const paired = run.arms === 2 && !!config.skill_under_test;
+      const arms: (EvalArm | null)[] = paired ? ['with', 'without'] : [null];
       const executions: AggregateExecution[] = [];
+      const pairedExecutions: PairedExecution[] = [];
       let errors = 0;
       let firstError: string | null = null;
       for (const c of cases) {
         for (let trial = 1; trial <= run.trials; trial += 1) {
-          const rec = await runExecution({ llm, config, case: c, timeoutMs: this.timeoutMs });
-          if (rec.error) {
-            errors += 1;
-            firstError ??= rec.error;
-            this.logger?.warn({ runId, caseId: c.id, trial, error: rec.error }, 'eval: execution failed');
+          for (const arm of arms) {
+            // A run that was failed from outside (deadline, reaper) stops here without writing.
+            const current = await this.repo.getRunStatus(ws, runId);
+            if (current !== 'running') {
+              this.logger?.warn({ runId, status: current ?? null }, 'eval: run no longer running, stopping');
+              return;
+            }
+            const cfg = arm ? armConfig(config, arm) : config;
+            const rec = await runExecution({ llm, config: cfg, case: c, timeoutMs: this.timeoutMs });
+            if (rec.error) {
+              errors += 1;
+              firstError ??= rec.error;
+              this.logger?.warn({ runId, caseId: c.id, trial, arm, error: rec.error }, 'eval: execution failed');
+            }
+            executions.push({ case_id: c.id, score: rec.score, cost_usd: rec.costUsd });
+            if (arm) {
+              pairedExecutions.push({ case_id: c.id, case_name: c.name, arm, score: rec.score, cost_usd: rec.costUsd });
+            }
+            const row: EvalRunResultInsert = {
+              runId,
+              caseId: c.id,
+              caseName: c.name,
+              trial,
+              arm,
+              findings: rec.score.findings,
+              expectations: rec.score.expectations,
+              // Stored as a NUMBER (count of invalid citations), never an array.
+              dropped: rec.score.dropped,
+              recall: rec.score.recall,
+              precision: rec.score.precision,
+              groundingPassRate: rec.score.grounding_pass_rate,
+              pass: rec.score.pass,
+              outcome: rec.error ? 'error' : rec.score.pass ? 'pass' : 'fail',
+              costUsd: rec.costUsd,
+              durationMs: rec.durationMs,
+              error: rec.error,
+            };
+            await this.repo.insertResults([row]);
           }
-          executions.push({ case_id: c.id, score: rec.score, cost_usd: rec.costUsd });
-          const row: EvalRunResultInsert = {
-            runId,
-            caseId: c.id,
-            caseName: c.name,
-            trial,
-            findings: rec.score.findings,
-            expectations: rec.score.expectations,
-            // Stored as a NUMBER (count of invalid citations), never an array.
-            dropped: rec.score.dropped,
-            recall: rec.score.recall,
-            precision: rec.score.precision,
-            groundingPassRate: rec.score.grounding_pass_rate,
-            pass: rec.score.pass,
-            outcome: rec.error ? 'error' : rec.score.pass ? 'pass' : 'fail',
-            costUsd: rec.costUsd,
-            durationMs: rec.durationMs,
-            error: rec.error,
-          };
-          await this.repo.insertResults([row]);
         }
       }
 
-      const agg = aggregateRun(executions);
+      // Status over ALL executions (both arms); headline = with arm, cost = both arms (P-37, P-38).
       const status = errors === 0 ? 'done' : errors === executions.length ? 'failed' : 'partial';
-      await this.repo.finish(ws, runId, {
+      const pairing = paired ? buildPairing(pairedExecutions) : null;
+      const agg = pairing ? { metrics: pairing.headline, cost_usd: pairing.cost_usd } : aggregateRun(executions);
+      // Terminal-once: false means the run was already failed from outside; nothing is overwritten.
+      const wrote = await this.repo.finish(ws, runId, {
         status,
         metrics: agg.metrics,
         costUsd: agg.cost_usd,
         durationMs: Date.now() - started,
         error: status === 'failed' ? firstError : null,
+        ...(pairing ? { pairing: pairing.pairing } : {}),
       });
       this.logger?.info(
-        { runId, status, metrics: agg.metrics, costUsd: agg.cost_usd, durationMs: Date.now() - started },
+        { runId, status, wrote, executions: executions.length, metrics: agg.metrics, costUsd: agg.cost_usd, durationMs: Date.now() - started },
         'eval: run finished',
       );
     } catch (err) {
@@ -341,6 +487,9 @@ export class EvalRunService {
 
   /** Boot: queued/running runs cannot survive a restart (AC-33a). Returns the number reaped. */
   async reapInterrupted(): Promise<number> {
-    return this.repo.failInterrupted(INTERRUPTED_ERROR);
+    const runs = await this.repo.failInterrupted(INTERRUPTED_ERROR);
+    // An active batch cannot survive a restart either: its report shows `interrupted`.
+    await this.repo.interruptActiveBatches();
+    return runs;
   }
 }

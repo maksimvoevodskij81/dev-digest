@@ -120,6 +120,9 @@ function setup(world: Partial<World> = {}, deps: EvalRunServiceDeps = {}) {
         agentVersion: w.agentVersion,
         linkedSkills: w.linked.map((skill, order) => ({ skill, order })),
         skill: w.skill,
+        // the real repository ignores `skills.enabled` for this link check (P-44)
+        hostLinksSkill: !!agent && !!w.skill && w.linked.some((l) => l.id === w.skill!.id),
+        hostAgentName: agent?.name,
       };
     },
     insertRun: async (input: Record<string, unknown>) => {
@@ -129,18 +132,23 @@ function setup(world: Partial<World> = {}, deps: EvalRunServiceDeps = {}) {
       return run as never;
     },
     activeRunFor: async () => undefined as never,
+    getRunStatus: async () => run?.status as never,
     getRun: async () => (run ? ({ ...run, ownerName: 'Owner' } as never) : undefined),
     setStatus: async (_ws: string, _id: string, status: string) => {
       if (run) run.status = status;
     },
     finish: async (_ws: string, _id: string, patch: Record<string, unknown>) => {
+      // terminal-once, like the real repository
+      if (run && run.status !== 'queued' && run.status !== 'running') return false;
       finished.push(patch);
       if (run) run.status = patch.status;
+      return true;
     },
     insertResults: async (rows: Record<string, unknown>[]) => {
       results.push(...rows);
     },
     failInterrupted: vi.fn(async () => 2),
+    interruptActiveBatches: vi.fn(async () => 1),
   };
 
   const svc = new EvalRunService({} as Container, {
@@ -197,7 +205,7 @@ describe('EvalRunService.start - guards', () => {
     const cases = Array.from({ length: 21 }, (_, i) => caseRow(`c${i}`));
     const t = setup({ cases });
     // 21 cases x 5 trials = 105 executions is over the cap
-    await expect(t.svc.start(WS, AGENT, { trials: 5 })).rejects.toBeInstanceOf(ValidationError);
+    await expect(t.svc.start(WS, AGENT, { trials: 5 })).rejects.toMatchObject({ code: 'too_many_executions', statusCode: 422 });
     // exactly 100 is allowed (20 x 5)
     const ok = setup({ cases: cases.slice(0, 20) });
     await expect(ok.svc.start(WS, AGENT, { trials: 5 })).resolves.toMatchObject({ status: 'queued' });
@@ -406,5 +414,192 @@ describe('EvalRunService.reapInterrupted', () => {
     await expect(t.svc.reapInterrupted()).resolves.toBe(2);
     // the stored error text is the documented one
     expect(t.repo.failInterrupted).toHaveBeenCalledWith(INTERRUPTED_ERROR);
+  });
+
+  it('reaper interrupts active batches', async () => {
+    const t = setup();
+    await t.svc.reapInterrupted();
+    // the batch report of a restarted server shows `interrupted`
+    expect(t.repo.interruptActiveBatches).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---- Eval parity: paired skill runs, quote, batch 409 ------------------------------------------
+
+const SKILL_BLOCK = 'SKILL-UNDER-TEST-BODY';
+
+/** Scripted LLM: reports the bug only when the prompt carries the skill block. */
+function skillWorld(over: Partial<World> = {}) {
+  const skill = skillRow('skill-1', { body: SKILL_BLOCK });
+  return { skill, linked: [skill], ...over };
+}
+function scriptSkillLlm(t: ReturnType<typeof setup>): void {
+  t.llm.handler = async (n) => {
+    const text = t.llm.messages[n - 1]!.map((m) => m.content).join('\n');
+    return reviewWith(text.includes(SKILL_BLOCK) ? [finding()] : []);
+  };
+}
+const HOST = { host_agent_id: 'agent-1' };
+
+describe('EvalRunService - paired skill runs', () => {
+  it('skill run -> 2 results per case x trial, with then without', async () => {
+    const t = setup(skillWorld({ cases: [caseRow('c1')] }));
+    scriptSkillLlm(t);
+    await startAndExecute(t, SKILL, { ...HOST, trials: 2 });
+    // per trial: arm with first, then arm without
+    expect(t.results.map((r) => [r.trial, r.arm])).toEqual([[1, 'with'], [1, 'without'], [2, 'with'], [2, 'without']]);
+    // the run is frozen as a 2-arm run with the frozen host
+    expect(t.inserted[0]).toMatchObject({ arms: 2, hostAgentId: 'agent-1', hostAgentName: 'Agent' });
+  });
+
+  it('LLM calls == cases x trials x 2', async () => {
+    const t = setup(skillWorld({ cases: [caseRow('c1'), caseRow('c2')] }));
+    await startAndExecute(t, SKILL, { ...HOST, trials: 3 });
+    // 2 cases x 3 trials x 2 arms
+    expect(t.llm.calls).toBe(12);
+    // the without arm never sees the skill block, the with arm always does
+    const withSkill = t.llm.messages.map((m) => m.map((x) => x.content).join('\n').includes(SKILL_BLOCK));
+    expect(withSkill).toEqual([true, false, true, false, true, false, true, false, true, false, true, false]);
+    // the two prompts of one execution differ only by the skill block
+    const strip = (i: number) => t.llm.messages[i]!.map((m) => m.content).join('\n');
+    expect(strip(0).replace(SKILL_BLOCK, '').length).toBeLessThan(strip(0).length);
+  });
+
+  it('helped, recall lift +1.0 stored; headline = with arm', async () => {
+    const t = setup(skillWorld());
+    scriptSkillLlm(t);
+    await startAndExecute(t, SKILL, HOST);
+    const f = t.finished[0]!;
+    // the without arm misses the bug (recall 0), the with arm finds it (recall 1): lift +1
+    expect((f.pairing as { lift: { recall: number } }).lift.recall).toBe(1);
+    expect((f.pairing as { effects: { helped: number } }).effects.helped).toBe(1);
+    // the headline metrics are the with arm's, not a blend
+    expect((f.metrics as { recall: number }).recall).toBe(1);
+    expect(f).toMatchObject({ status: 'done' });
+    // cost is both arms (0.01 each)
+    expect(f.costUsd).toBeCloseTo(0.02, 6);
+  });
+
+  it('one arm throws -> partial, excluded 1', async () => {
+    const t = setup(skillWorld({ cases: [caseRow('c1'), caseRow('c2')] }));
+    scriptSkillLlm(t);
+    const base = t.llm.handler;
+    // the first call (c1, arm with) throws
+    t.llm.handler = async (n) => {
+      if (n === 1) throw new Error('provider exploded');
+      return base(n);
+    };
+    await startAndExecute(t, SKILL, HOST);
+    // 1 error of 4 executions
+    expect(t.finished[0]).toMatchObject({ status: 'partial' });
+    // the case with an errored arm is excluded from the lift, the other one is paired
+    expect(t.finished[0]!.pairing).toMatchObject({ excluded_cases: 1, paired_cases: 1 });
+  });
+
+  it('agent run unchanged: one result per trial, arm null, no pairing', async () => {
+    const t = setup({ cases: [caseRow('c1')] });
+    await startAndExecute(t, AGENT);
+    // a single arm-less result
+    expect(t.results).toHaveLength(1);
+    expect(t.results[0]!.arm).toBeNull();
+    // no pairing is written and the insert is a 1-arm run
+    expect(t.finished[0]).not.toHaveProperty('pairing');
+    expect(t.inserted[0]).toMatchObject({ arms: 1, hostAgentId: null, skillDisabledAtStart: false });
+  });
+
+  it('30 x 2 skill -> 422 too_many_executions mentioning twice', async () => {
+    const cases = Array.from({ length: 30 }, (_, i) => caseRow(`c${i}`));
+    const t = setup(skillWorld({ cases }));
+    // 30 cases x 1 trial x 2 arms = 60 is fine, 30 x 2 trials x 2 = 120 is over the cap
+    const err = await t.svc.start(WS, SKILL, { ...HOST, trials: 2 }).catch((e) => e);
+    expect(err).toMatchObject({ code: 'too_many_executions', statusCode: 422 });
+    expect(String(err.message)).toMatch(/twice/);
+    expect(t.inserted).toHaveLength(0);
+  });
+
+  it('disabled skill -> run created, flag true', async () => {
+    const skill = skillRow('skill-1', { enabled: false });
+    const t = setup({ skill, linked: [skill] });
+    // a disabled skill linked to the host can still be evaluated
+    await expect(t.svc.start(WS, SKILL, HOST)).resolves.toMatchObject({ status: 'queued' });
+    expect(t.inserted[0]).toMatchObject({ skillDisabledAtStart: true });
+  });
+
+  it('run failed externally mid-run -> execute stops, no later result, status stays failed', async () => {
+    const t = setup(skillWorld({ cases: [caseRow('c1'), caseRow('c2')] }));
+    await t.svc.start(WS, SKILL, HOST);
+    // the first (with) call is in flight when the runner deadline fails the run
+    t.llm.handler = async () => {
+      t.getRun()!.status = 'failed';
+      return reviewWith([finding()]);
+    };
+    await t.scheduled[0]!();
+    // the in-flight execution finished, but no further execution started
+    expect(t.llm.calls).toBe(1);
+    // the status was not overwritten by the late finish
+    expect(t.getRun()!.status).toBe('failed');
+    expect(t.finished).toHaveLength(0);
+  });
+});
+
+describe('EvalRunService - estimate quote (SA-2)', () => {
+  const estimator = vi.fn(async () => ({ cost_usd: 0.5, duration_ms: 9000 }));
+  beforeEach(() => estimator.mockClear());
+
+  it('quote stored when executions equal', async () => {
+    const t = setup({}, { estimator });
+    await t.svc.start(WS, AGENT, { estimate: { cost_usd: 0.1, duration_ms: 1000, executions: 1 } });
+    // the user saw 1 execution and the run has 1: the quote is stored as seen
+    expect(t.inserted[0]).toMatchObject({ estimatedCostUsd: 0.1, estimatedDurationMs: 1000 });
+    expect(estimator).not.toHaveBeenCalled();
+  });
+
+  it('recomputed when a case was added after the quote', async () => {
+    const t = setup({ cases: [caseRow('c1'), caseRow('c2')] }, { estimator });
+    await t.svc.start(WS, AGENT, { estimate: { cost_usd: 0.1, duration_ms: 1000, executions: 1 } });
+    // the quote covered 1 execution, the frozen run has 2: the estimator is asked instead
+    expect(estimator).toHaveBeenCalledTimes(1);
+    expect(t.inserted[0]).toMatchObject({ estimatedCostUsd: 0.5, estimatedDurationMs: 9000 });
+  });
+
+  it('no estimator -> estimate null', async () => {
+    const t = setup();
+    const summary = await t.svc.start(WS, AGENT);
+    // nothing to store without a quote and without an estimator
+    expect(t.inserted[0]).toMatchObject({ estimatedCostUsd: null, estimatedDurationMs: null });
+    expect(summary.estimate).toBeNull();
+  });
+
+  it('a failing estimator does not block the run', async () => {
+    const t = setup({}, { estimator: async () => { throw new Error('boom'); } });
+    // the estimate is best effort
+    await expect(t.svc.start(WS, AGENT)).resolves.toMatchObject({ status: 'queued' });
+    expect(t.inserted[0]).toMatchObject({ estimatedCostUsd: null });
+  });
+});
+
+describe('EvalRunService - manual start vs batch', () => {
+  it('manual start while a batch run is queued -> 409 batch message', async () => {
+    const dup = Object.assign(new Error('Failed query'), { cause: { code: '23505', constraint_name: 'eval_runs_one_active_per_owner' } });
+    const t = setup({}, { runInTx: async () => { throw dup; } });
+    t.repo.activeRunFor = async () => ({ id: 'winner-run', batchId: 'batch-1' }) as never;
+    const err = await t.svc.start(WS, AGENT).catch((e) => e);
+    // a distinct message tells the user the eval waits in a Run all batch
+    expect(err).toBeInstanceOf(ConflictError);
+    expect((err as ConflictError).message).toBe('This eval is waiting in a Run all batch');
+    expect((err as ConflictError).details).toEqual({ run_id: 'winner-run', batch_id: 'batch-1' });
+  });
+});
+
+describe('EvalRunService.prepareRun / createQueued', () => {
+  it('createQueued writes batch id and quote, prepareRun writes nothing', async () => {
+    const t = setup();
+    const prepared = await t.svc.prepareRun({} as never, WS, AGENT, {});
+    // preparing is a pure read
+    expect(t.inserted).toHaveLength(0);
+    expect(prepared).toMatchObject({ arms: 1, executions: 1 });
+    await t.svc.createQueued({} as never, prepared, { batchId: 'b1', estimate: { cost_usd: 1, duration_ms: 2 } });
+    // the batch id and the quote are part of the inserted row
+    expect(t.inserted[0]).toMatchObject({ status: 'queued', batchId: 'b1', estimatedCostUsd: 1, estimatedDurationMs: 2 });
   });
 });

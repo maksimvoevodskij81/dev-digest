@@ -59,7 +59,7 @@ function build() {
   let executing = false;
   const guard = (name: string) => {
     calls.push(name);
-    if (executing && !['getRun', 'setStatus', 'insertResults', 'finish'].includes(name)) {
+    if (executing && !['getRun', 'setStatus', 'getRunStatus', 'insertResults', 'finish'].includes(name)) {
       throw new Error(`executor must not call ${name}`);
     }
   };
@@ -74,6 +74,8 @@ function build() {
         agentVersion: undefined,
         linkedSkills: [{ skill: copy(state.skill), order: 0 }],
         skill: undefined,
+        hostLinksSkill: false,
+        hostAgentName: undefined,
       };
     },
     insertRun: async (input: Record<string, unknown>) => {
@@ -84,12 +86,15 @@ function build() {
     activeRunFor: async () => (guard('activeRunFor'), undefined as never),
     getRun: async () => (guard('getRun'), { ...run, ownerName: 'Agent' } as never),
     setStatus: async () => guard('setStatus'),
-    finish: async () => guard('finish'),
+    // the run stays `running` for the whole test (the executor re-reads it before every execution)
+    getRunStatus: async () => (guard('getRunStatus'), 'running' as const),
+    finish: async () => (guard('finish'), true),
     insertResults: async (rows: Record<string, unknown>[]) => {
       guard('insertResults');
       results.push(...rows);
     },
     failInterrupted: async () => 0,
+    interruptActiveBatches: async () => 0,
   };
   const llm = new GatedLlm();
   let job!: () => Promise<void>;
@@ -178,9 +183,9 @@ describe('run snapshot (AC-25, AC-26)', () => {
     await t.llm.started;
     t.llm.release();
     await job;
-    // during execution only getRun / setStatus / insertResults / finish were called
+    // during execution only getRun / setStatus / getRunStatus / insertResults / finish were called
     // (any other repository method would have thrown and failed the run)
-    expect(new Set(t.calls.slice(before))).toEqual(new Set(['getRun', 'setStatus', 'insertResults', 'finish']));
+    expect(new Set(t.calls.slice(before))).toEqual(new Set(['getRun', 'setStatus', 'getRunStatus', 'insertResults', 'finish']));
     // and the run finished normally
     expect(t.results).toHaveLength(2);
   });
