@@ -20,9 +20,15 @@ export function deltaTone(d: number | null | undefined): "up" | "down" | "flat" 
   return d > 0 ? "up" : "down";
 }
 
+/** Absolute USD amount without sign: 4 decimals below one cent (eval runs cost ~$0.004), else 2. */
+export function usdAmount(v: number): string {
+  const abs = Math.abs(v);
+  return abs > 0 && abs < 0.01 ? abs.toFixed(4) : abs.toFixed(2);
+}
+
 export function formatCost(v: number | null | undefined): string {
   if (v == null) return NO_DATA;
-  return `$${v.toFixed(2)}`;
+  return `$${usdAmount(v)}`;
 }
 
 /** Drop of a metric in percentage points, e.g. 0.02 -> "2". */

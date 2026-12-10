@@ -1,4 +1,5 @@
 /* Pure helpers for the Compare modal: bounded line diff and delta formatting. */
+import { formatCost, usdAmount } from "../eval-metrics/helpers";
 
 /** Prompt diff is skipped when either side has more lines than this (AC-45, Rev 2). */
 export const MAX_DIFF_LINES = 2000;
@@ -61,15 +62,15 @@ export function versionOf(label: string): string {
   return m ? m[1]! : label;
 }
 
-/** Signed delta; ratios shown as percent points, cost as a plain number. Null -> "-". */
+/** Signed delta; ratios shown as percent points, cost in USD (4 decimals below one cent). Null -> "-". */
 export function formatDelta(value: number | null, kind: "ratio" | "cost"): string {
   if (value === null) return "-";
   const sign = value > 0 ? "+" : value < 0 ? "-" : "";
   const abs = Math.abs(value);
-  return kind === "ratio" ? `${sign}${Math.round(abs * 100)}%` : `${sign}${abs.toFixed(2)}`;
+  return kind === "ratio" ? `${sign}${Math.round(abs * 100)}%` : `${sign}$${usdAmount(abs)}`;
 }
 
 export function formatValue(value: number | null, kind: "ratio" | "cost"): string {
   if (value === null) return "-";
-  return kind === "ratio" ? `${Math.round(value * 100)}%` : value.toFixed(2);
+  return kind === "ratio" ? `${Math.round(value * 100)}%` : formatCost(value);
 }
