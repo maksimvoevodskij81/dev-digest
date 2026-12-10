@@ -8,7 +8,11 @@ export function RunCostText({ run }: { run: RunCostLike | null | undefined }) {
   const t = useTranslations("eval");
   const partial = run && run.cost_usd == null ? run.cost_partial : null;
   return (
-    <span title={partial ? t("runs.costPartialHint", { count: partial.unknown_executions }) : undefined}>
+    <span
+      // keep "≥ $x" on one line in narrow table cells
+      style={{ whiteSpace: "nowrap" }}
+      title={partial ? t("runs.costPartialHint", { count: partial.unknown_executions }) : undefined}
+    >
       {formatRunCost(run)}
     </span>
   );
