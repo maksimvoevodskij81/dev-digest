@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, lt, lte, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, lte, gte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Db, DbExecutor } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { AgentRow, AgentVersionRow, SkillRow } from '../../db/rows.js';
@@ -31,9 +32,77 @@ export interface OwnerRef {
 }
 
 /** A run row without the heavy jsonb columns, plus the owner's current name. */
-export type EvalRunSummaryRow = Omit<EvalRunRow, 'frozenCases' | 'config'> & { ownerName: string | null };
+export type EvalRunSummaryRow = Omit<EvalRunRow, 'frozenCases' | 'config'> & {
+  ownerName: string | null;
+  hostAgent: HostAgentRef;
+};
 /** A run row with everything (detail view only). */
-export type EvalRunDetailRow = EvalRunRow & { ownerName: string | null };
+export type EvalRunDetailRow = EvalRunRow & { ownerName: string | null; hostAgent: HostAgentRef };
+
+/**
+ * Host agent of a SKILL run (null/null for agent runs). `id` = frozen `host_agent_id`, else the
+ * legacy `config->>'agent_id'`; `name` = frozen `host_agent_name`, else the live agent name
+ * (null when that agent was deleted).
+ */
+export interface HostAgentRef {
+  id: string | null;
+  name: string | null;
+}
+
+export type EvalBatchRow = typeof t.evalBatches.$inferSelect;
+export type EvalBatchInsert = Omit<typeof t.evalBatches.$inferInsert, 'id' | 'createdAt' | 'finishedAt'>;
+export type EvalBatchItemRow = typeof t.evalBatchItems.$inferSelect;
+export type EvalBatchItemInsert = Omit<typeof t.evalBatchItems.$inferInsert, 'id'>;
+
+/** One finished priced run, for estimates. Heavy jsonb columns are never selected. */
+export interface EstimateHistoryRow {
+  runId: string;
+  ownerKind: EvalOwnerKind;
+  ownerId: string;
+  model: string | null;
+  scope: string;
+  trials: number;
+  arms: number;
+  costUsd: number | null;
+  durationMs: number | null;
+  /** Aggregated run metrics (carries the case count); `unknown`, parsed by the pure layer. */
+  metrics: unknown;
+  startedAt: Date;
+  /** 1 = newest run of this owner on this model. */
+  ownerRank: number;
+  /** 1 = newest run on this model in the workspace. */
+  modelRank: number;
+}
+
+export interface RunAllLinkedAgent {
+  id: string;
+  name: string;
+  provider: AgentRow['provider'];
+}
+
+export interface RunAllCandidate {
+  kind: EvalOwnerKind;
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Agent: its own provider/model. Skill: null (the host decides). */
+  provider: AgentRow['provider'] | null;
+  model: string | null;
+  casesActive: number;
+  /** Skill only, ordered by agent name. */
+  linkedAgents: RunAllLinkedAgent[];
+  /** Skill only: host id of the skill's latest run of any status/scope, or null. */
+  latestRunHostId: string | null;
+}
+
+export interface DashboardSkillRows {
+  skill: Pick<SkillRow, 'id' | 'name' | 'enabled'>;
+  casesActive: number;
+  /** Latest finished (done/partial) run of any scope. */
+  lastRun: EvalRunSummaryRow | undefined;
+  /** Latest finished FULL run with `arms = 2`. */
+  lastFull: EvalRunSummaryRow | undefined;
+}
 
 export interface TrendRow {
   id: string;
@@ -63,6 +132,13 @@ export interface RunSnapshot {
   linkedSkills: LinkedSkillSnapshot[];
   /** Skill under test (skill owner only). */
   skill: SkillRow | undefined;
+  /**
+   * Skill owner: the host agent links the skill, with NO `skills.enabled` filter (a disabled skill
+   * can still be evaluated, P-44). False for agent owners or when there is no host.
+   */
+  hostLinksSkill: boolean;
+  /** Live name of the host agent (the service freezes it into the run). */
+  hostAgentName: string | undefined;
 }
 
 export interface LastResultRow {
@@ -90,6 +166,12 @@ const FULL_FINISHED = ['done', 'partial'] as const;
 const ACTIVE_STATUSES = ['queued', 'running'] as const;
 
 const ownerNameExpr = sql<string | null>`coalesce(${t.agents.name}, ${t.skills.name})`;
+
+// Live host agent (skill runs only): joined by the frozen id, else the legacy config agent id.
+const hostAgents = alias(t.agents, 'host_agents');
+const hostIdExpr = sql<string | null>`case when ${t.evalRuns.ownerKind} = 'skill' then coalesce(${t.evalRuns.hostAgentId}, (${t.evalRuns.config}->>'agent_id')::uuid) end`;
+const hostNameExpr = sql<string | null>`case when ${t.evalRuns.ownerKind} = 'skill' then coalesce(${t.evalRuns.hostAgentName}, ${hostAgents.name}) end`;
+const hostAgentCols = { id: hostIdExpr, name: hostNameExpr };
 
 const summaryCols = {
   id: t.evalRuns.id,
@@ -145,13 +227,17 @@ export class EvalRepository {
     );
   }
 
-  /** Run summary select: owner name via left joins, heavy columns excluded. */
+  /** Run summary select: owner name + host agent via left joins, heavy columns excluded. */
   private summarySelect(exec: DbExecutor) {
     return exec
-      .select({ ...summaryCols, ownerName: ownerNameExpr })
+      .select({ ...summaryCols, ownerName: ownerNameExpr, hostAgent: hostAgentCols })
       .from(t.evalRuns)
       .leftJoin(t.agents, eq(t.evalRuns.agentId, t.agents.id))
-      .leftJoin(t.skills, eq(t.evalRuns.skillId, t.skills.id));
+      .leftJoin(t.skills, eq(t.evalRuns.skillId, t.skills.id))
+      .leftJoin(
+        hostAgents,
+        and(eq(hostAgents.workspaceId, t.evalRuns.workspaceId), sql`${hostAgents.id} = ${hostIdExpr}`),
+      );
   }
 
   // ---- owner / lock --------------------------------------------------------
@@ -336,7 +422,14 @@ export class EvalRepository {
       })
       .from(t.evalRunResults)
       .innerJoin(t.evalRuns, eq(t.evalRunResults.runId, t.evalRuns.id))
-      .where(and(this.ownerRunWhere(ws, owner), inArray(t.evalRuns.status, [...FULL_FINISHED])))
+      .where(
+        and(
+          this.ownerRunWhere(ws, owner),
+          inArray(t.evalRuns.status, [...FULL_FINISHED]),
+          // Paired skill runs: only the `with` arm describes the owner's last result.
+          or(isNull(t.evalRunResults.arm), eq(t.evalRunResults.arm, 'with')),
+        ),
+      )
       .as('ranked');
     const rows = await this.db
       .select({
@@ -387,6 +480,7 @@ export class EvalRepository {
     let agent: AgentRow | undefined;
     let agentVersion: AgentVersionRow | undefined;
     let linkedSkills: LinkedSkillSnapshot[] = [];
+    let hostLinksSkill = false;
     if (agentId) {
       [agent] = await tx
         .select()
@@ -415,7 +509,15 @@ export class EvalRepository {
         .where(and(eq(t.skills.workspaceId, ws), eq(t.skills.id, owner.id)));
     }
 
-    return { datasetVersion, cases, agent, agentVersion, linkedSkills, skill };
+    if (agent && skill) {
+      const [link] = await tx
+        .select({ skillId: t.agentSkills.skillId })
+        .from(t.agentSkills)
+        .where(and(eq(t.agentSkills.agentId, agent.id), eq(t.agentSkills.skillId, skill.id)));
+      hostLinksSkill = link !== undefined;
+    }
+
+    return { datasetVersion, cases, agent, agentVersion, linkedSkills, skill, hostLinksSkill, hostAgentName: agent?.name };
   }
 
   // ---- runs ----------------------------------------------------------------
@@ -437,7 +539,10 @@ export class EvalRepository {
       .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.id, runId)));
   }
 
-  /** Write the final state of a run. */
+  /**
+   * Write the final state of a run. Terminal-once: only a `queued`/`running` run is updated, so a
+   * late call (zombie execute, deadline) cannot overwrite `failed`/`done`. Returns whether it wrote.
+   */
   async finish(
     ws: string,
     runId: string,
@@ -447,11 +552,12 @@ export class EvalRepository {
       costUsd?: number | null;
       durationMs?: number | null;
       error?: string | null;
+      pairing?: unknown;
       finishedAt?: Date;
     },
     exec: DbExecutor = this.db,
-  ): Promise<void> {
-    await exec
+  ): Promise<boolean> {
+    const rows = await exec
       .update(t.evalRuns)
       .set({
         status: patch.status,
@@ -459,9 +565,27 @@ export class EvalRepository {
         ...(patch.costUsd !== undefined ? { costUsd: patch.costUsd } : {}),
         ...(patch.durationMs !== undefined ? { durationMs: patch.durationMs } : {}),
         ...(patch.error !== undefined ? { error: patch.error } : {}),
+        ...(patch.pairing !== undefined ? { pairing: patch.pairing } : {}),
         finishedAt: patch.finishedAt ?? new Date(),
       })
+      .where(
+        and(
+          eq(t.evalRuns.workspaceId, ws),
+          eq(t.evalRuns.id, runId),
+          inArray(t.evalRuns.status, [...ACTIVE_STATUSES]),
+        ),
+      )
+      .returning({ id: t.evalRuns.id });
+    return rows.length > 0;
+  }
+
+  /** Current status of a run (workspace-scoped), or undefined when it does not exist. */
+  async getRunStatus(ws: string, runId: string, exec: DbExecutor = this.db): Promise<EvalRunRow['status'] | undefined> {
+    const [row] = await exec
+      .select({ status: t.evalRuns.status })
+      .from(t.evalRuns)
       .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.id, runId)));
+    return row?.status;
   }
 
   /** Startup reaper (all workspaces): one bulk update of queued/running runs to `failed`. */
@@ -477,12 +601,16 @@ export class EvalRepository {
   /** Full run (frozen cases + config) for the detail view. Workspace-scoped. */
   async getRun(ws: string, runId: string): Promise<EvalRunDetailRow | undefined> {
     const [row] = await this.db
-      .select({ run: t.evalRuns, ownerName: ownerNameExpr })
+      .select({ run: t.evalRuns, ownerName: ownerNameExpr, hostAgent: hostAgentCols })
       .from(t.evalRuns)
       .leftJoin(t.agents, eq(t.evalRuns.agentId, t.agents.id))
       .leftJoin(t.skills, eq(t.evalRuns.skillId, t.skills.id))
+      .leftJoin(
+        hostAgents,
+        and(eq(hostAgents.workspaceId, t.evalRuns.workspaceId), sql`${hostAgents.id} = ${hostIdExpr}`),
+      )
       .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.id, runId)));
-    return row ? { ...row.run, ownerName: row.ownerName } : undefined;
+    return row ? { ...row.run, ownerName: row.ownerName, hostAgent: row.hostAgent } : undefined;
   }
 
   /** Newest first, bounded. No heavy columns. */
@@ -555,6 +683,22 @@ export class EvalRepository {
     return row;
   }
 
+  /** Newest full done/partial run (any dataset version) that started before `before`. */
+  async previousFull(ws: string, owner: OwnerRef, before: Date): Promise<EvalRunSummaryRow | undefined> {
+    const [row] = await this.summarySelect(this.db)
+      .where(
+        and(
+          this.ownerRunWhere(ws, owner),
+          eq(t.evalRuns.scope, 'full'),
+          inArray(t.evalRuns.status, [...FULL_FINISHED]),
+          lt(t.evalRuns.startedAt, before),
+        ),
+      )
+      .orderBy(desc(t.evalRuns.startedAt))
+      .limit(1);
+    return row;
+  }
+
   /** Queued/running runs of the workspace (polling). */
   async listActive(ws: string): Promise<EvalRunSummaryRow[]> {
     return this.summarySelect(this.db)
@@ -617,7 +761,8 @@ export class EvalRepository {
     const runs = await this.db.select().from(ranked).where(lte(ranked.rk, 10)).orderBy(desc(ranked.startedAt));
 
     const runsBy = new Map<string, EvalRunSummaryRow[]>();
-    for (const { rk: _rk, ...run } of runs) {
+    for (const { rk: _rk, ...rest } of runs) {
+      const run: EvalRunSummaryRow = { ...rest, hostAgent: { id: null, name: null } };
       const list = runsBy.get(run.ownerId) ?? [];
       list.push(run);
       runsBy.set(run.ownerId, list);
@@ -645,5 +790,305 @@ export class EvalRepository {
       .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.id, runId)))
       .orderBy(asc(t.evalRunResults.caseName), asc(t.evalRunResults.trial));
     return rows.map((r) => r.result);
+  }
+
+  // ---- estimate history ------------------------------------------------------
+
+  /**
+   * ONE query for the estimate math: finished (done/partial, any scope) runs of `models` with a
+   * non-null cost. A row is kept when it is among the newest 10 of its (owner, model) for the
+   * given `owners`, or among the newest 20 of its model in the workspace. Ranks are returned so
+   * the pure layer picks the tier. No heavy jsonb columns.
+   */
+  async estimateHistoryBulk(
+    ws: string,
+    models: string[],
+    owners: OwnerRef[],
+    ownerLimit = 10,
+    modelLimit = 20,
+  ): Promise<EstimateHistoryRow[]> {
+    if (models.length === 0) return [];
+    const ownerIds = owners.map((o) => o.id);
+    const ranked = this.db
+      .select({
+        runId: t.evalRuns.id,
+        ownerKind: t.evalRuns.ownerKind,
+        ownerId: t.evalRuns.ownerId,
+        model: t.evalRuns.model,
+        scope: t.evalRuns.scope,
+        trials: t.evalRuns.trials,
+        arms: t.evalRuns.arms,
+        costUsd: t.evalRuns.costUsd,
+        durationMs: t.evalRuns.durationMs,
+        metrics: t.evalRuns.metrics,
+        startedAt: t.evalRuns.startedAt,
+        ownerRank: sql<number>`row_number() over (partition by ${t.evalRuns.ownerKind}, ${t.evalRuns.ownerId}, ${t.evalRuns.model} order by ${t.evalRuns.startedAt} desc, ${t.evalRuns.id})`
+          .mapWith(Number)
+          .as('owner_rank'),
+        modelRank: sql<number>`row_number() over (partition by ${t.evalRuns.model} order by ${t.evalRuns.startedAt} desc, ${t.evalRuns.id})`
+          .mapWith(Number)
+          .as('model_rank'),
+      })
+      .from(t.evalRuns)
+      .where(
+        and(
+          eq(t.evalRuns.workspaceId, ws),
+          inArray(t.evalRuns.model, models),
+          inArray(t.evalRuns.status, [...FULL_FINISHED]),
+          sql`${t.evalRuns.costUsd} is not null`,
+        ),
+      )
+      .as('ranked');
+    const ownerPart =
+      ownerIds.length > 0
+        ? and(lte(ranked.ownerRank, ownerLimit), inArray(ranked.ownerId, ownerIds))
+        : undefined;
+    return this.db
+      .select()
+      .from(ranked)
+      .where(or(lte(ranked.modelRank, modelLimit), ownerPart))
+      .orderBy(desc(ranked.startedAt));
+  }
+
+  // ---- run all ---------------------------------------------------------------
+
+  /**
+   * Raw candidates for "Run all evals": every agent (with provider/model + active case count)
+   * and every skill (+ enabled flag, active case count, linked agents by name, host id of its
+   * latest run). Filtering (enabled, key, active run) is the service's job. Ordered by name.
+   */
+  async runAllCandidates(ws: string): Promise<RunAllCandidate[]> {
+    const agents = await this.db
+      .select({
+        id: t.agents.id,
+        name: t.agents.name,
+        enabled: t.agents.enabled,
+        provider: t.agents.provider,
+        model: t.agents.model,
+      })
+      .from(t.agents)
+      .where(eq(t.agents.workspaceId, ws))
+      .orderBy(asc(t.agents.name), asc(t.agents.id));
+    const skills = await this.db
+      .select({ id: t.skills.id, name: t.skills.name, enabled: t.skills.enabled })
+      .from(t.skills)
+      .where(eq(t.skills.workspaceId, ws))
+      .orderBy(asc(t.skills.name), asc(t.skills.id));
+
+    const counts = await this.db
+      .select({
+        ownerKind: t.evalCases.ownerKind,
+        ownerId: t.evalCases.ownerId,
+        n: sql<number>`count(*)::int`,
+      })
+      .from(t.evalCases)
+      .where(and(eq(t.evalCases.workspaceId, ws), eq(t.evalCases.status, 'active')))
+      .groupBy(t.evalCases.ownerKind, t.evalCases.ownerId);
+    const countBy = new Map(counts.map((c) => [`${c.ownerKind}:${c.ownerId}`, c.n]));
+
+    const links = await this.db
+      .select({
+        skillId: t.agentSkills.skillId,
+        id: t.agents.id,
+        name: t.agents.name,
+        provider: t.agents.provider,
+      })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agentSkills.agentId, t.agents.id))
+      .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
+      .where(and(eq(t.agents.workspaceId, ws), eq(t.skills.workspaceId, ws)))
+      .orderBy(asc(t.agents.name), asc(t.agents.id));
+    const linksBy = new Map<string, RunAllLinkedAgent[]>();
+    for (const l of links) {
+      const list = linksBy.get(l.skillId) ?? [];
+      list.push({ id: l.id, name: l.name, provider: l.provider });
+      linksBy.set(l.skillId, list);
+    }
+
+    const latestHosts = await this.db
+      .selectDistinctOn([t.evalRuns.ownerId], {
+        ownerId: t.evalRuns.ownerId,
+        hostId: sql<string | null>`coalesce(${t.evalRuns.hostAgentId}, (${t.evalRuns.config}->>'agent_id')::uuid)`,
+      })
+      .from(t.evalRuns)
+      .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.ownerKind, 'skill')))
+      .orderBy(asc(t.evalRuns.ownerId), desc(t.evalRuns.startedAt), asc(t.evalRuns.id));
+    const hostBy = new Map(latestHosts.map((h) => [h.ownerId, h.hostId]));
+
+    return [
+      ...agents.map(
+        (a): RunAllCandidate => ({
+          kind: 'agent',
+          id: a.id,
+          name: a.name,
+          enabled: a.enabled,
+          provider: a.provider,
+          model: a.model,
+          casesActive: countBy.get(`agent:${a.id}`) ?? 0,
+          linkedAgents: [],
+          latestRunHostId: null,
+        }),
+      ),
+      ...skills.map(
+        (k): RunAllCandidate => ({
+          kind: 'skill',
+          id: k.id,
+          name: k.name,
+          enabled: k.enabled,
+          provider: null,
+          model: null,
+          casesActive: countBy.get(`skill:${k.id}`) ?? 0,
+          linkedAgents: linksBy.get(k.id) ?? [],
+          latestRunHostId: hostBy.get(k.id) ?? null,
+        }),
+      ),
+    ];
+  }
+
+  // ---- batches ---------------------------------------------------------------
+
+  /** Insert a batch row. A unique violation means another batch is active (service maps it to 409). */
+  async insertBatch(tx: DbExecutor, input: EvalBatchInsert): Promise<EvalBatchRow> {
+    const [row] = await tx.insert(t.evalBatches).values(input).returning();
+    return row!;
+  }
+
+  async activeBatch(ws: string, exec: DbExecutor = this.db): Promise<EvalBatchRow | undefined> {
+    const [row] = await exec
+      .select()
+      .from(t.evalBatches)
+      .where(and(eq(t.evalBatches.workspaceId, ws), eq(t.evalBatches.status, 'active')))
+      .limit(1);
+    return row;
+  }
+
+  /** Newest batch of the workspace (any status). */
+  async latestBatch(ws: string, exec: DbExecutor = this.db): Promise<EvalBatchRow | undefined> {
+    const [row] = await exec
+      .select()
+      .from(t.evalBatches)
+      .where(eq(t.evalBatches.workspaceId, ws))
+      .orderBy(desc(t.evalBatches.createdAt), desc(t.evalBatches.id))
+      .limit(1);
+    return row;
+  }
+
+  async getBatch(ws: string, id: string, exec: DbExecutor = this.db): Promise<EvalBatchRow | undefined> {
+    const [row] = await exec
+      .select()
+      .from(t.evalBatches)
+      .where(and(eq(t.evalBatches.workspaceId, ws), eq(t.evalBatches.id, id)));
+    return row;
+  }
+
+  async insertBatchItems(tx: DbExecutor, rows: EvalBatchItemInsert[]): Promise<void> {
+    if (rows.length === 0) return;
+    await tx.insert(t.evalBatchItems).values(rows);
+  }
+
+  /** Items of a batch ordered by position; scoped through the workspace-scoped batch. */
+  async batchItems(ws: string, batchId: string, exec: DbExecutor = this.db): Promise<EvalBatchItemRow[]> {
+    const rows = await exec
+      .select({ item: t.evalBatchItems })
+      .from(t.evalBatchItems)
+      .innerJoin(t.evalBatches, eq(t.evalBatchItems.batchId, t.evalBatches.id))
+      .where(and(eq(t.evalBatches.workspaceId, ws), eq(t.evalBatches.id, batchId)))
+      .orderBy(asc(t.evalBatchItems.position));
+    return rows.map((r) => r.item);
+  }
+
+  /** Run summaries that belong to a batch, oldest first. */
+  async batchRuns(ws: string, batchId: string, exec: DbExecutor = this.db): Promise<EvalRunSummaryRow[]> {
+    return this.summarySelect(exec)
+      .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.batchId, batchId)))
+      .orderBy(asc(t.evalRuns.startedAt), asc(t.evalRuns.id));
+  }
+
+  /**
+   * Set a batch status (stamps `finished_at` unless the new status is `active`). With
+   * `onlyIfActive` the update is a no-op on a batch that already ended. Returns whether it wrote.
+   */
+  async setBatchStatus(
+    ws: string,
+    id: string,
+    status: EvalBatchRow['status'],
+    onlyIfActive = false,
+    exec: DbExecutor = this.db,
+  ): Promise<boolean> {
+    const rows = await exec
+      .update(t.evalBatches)
+      .set({ status, finishedAt: status === 'active' ? null : new Date() })
+      .where(
+        and(
+          eq(t.evalBatches.workspaceId, ws),
+          eq(t.evalBatches.id, id),
+          ...(onlyIfActive ? [eq(t.evalBatches.status, 'active')] : []),
+        ),
+      )
+      .returning({ id: t.evalBatches.id });
+    return rows.length > 0;
+  }
+
+  /** Startup reaper (all workspaces): every active batch becomes `interrupted`. */
+  async interruptActiveBatches(exec: DbExecutor = this.db): Promise<number> {
+    const rows = await exec
+      .update(t.evalBatches)
+      .set({ status: 'interrupted', finishedAt: new Date() })
+      .where(eq(t.evalBatches.status, 'active'))
+      .returning({ id: t.evalBatches.id });
+    return rows.length;
+  }
+
+  // ---- dashboard: skills -------------------------------------------------------
+
+  /** Skills with at least one active case, with their latest finished run and latest full paired run. */
+  async dashboardSkillRows(ws: string): Promise<DashboardSkillRows[]> {
+    const skills = await this.db
+      .select({ id: t.skills.id, name: t.skills.name, enabled: t.skills.enabled })
+      .from(t.skills)
+      .where(eq(t.skills.workspaceId, ws))
+      .orderBy(asc(t.skills.name), asc(t.skills.id));
+
+    const counts = await this.db
+      .select({ ownerId: t.evalCases.ownerId, n: sql<number>`count(*)::int` })
+      .from(t.evalCases)
+      .where(
+        and(eq(t.evalCases.workspaceId, ws), eq(t.evalCases.ownerKind, 'skill'), eq(t.evalCases.status, 'active')),
+      )
+      .groupBy(t.evalCases.ownerId);
+    const countBy = new Map(counts.map((c) => [c.ownerId, c.n]));
+
+    const latestPerSkill = async (extra: ReturnType<typeof eq>[]) => {
+      const rows = await this.db
+        .selectDistinctOn([t.evalRuns.ownerId], { ...summaryCols, ownerName: ownerNameExpr, hostAgent: hostAgentCols })
+        .from(t.evalRuns)
+        .leftJoin(t.agents, eq(t.evalRuns.agentId, t.agents.id))
+        .leftJoin(t.skills, eq(t.evalRuns.skillId, t.skills.id))
+        .leftJoin(
+          hostAgents,
+          and(eq(hostAgents.workspaceId, t.evalRuns.workspaceId), sql`${hostAgents.id} = ${hostIdExpr}`),
+        )
+        .where(
+          and(
+            eq(t.evalRuns.workspaceId, ws),
+            eq(t.evalRuns.ownerKind, 'skill'),
+            inArray(t.evalRuns.status, [...FULL_FINISHED]),
+            ...extra,
+          ),
+        )
+        .orderBy(asc(t.evalRuns.ownerId), desc(t.evalRuns.startedAt), asc(t.evalRuns.id));
+      return new Map<string, EvalRunSummaryRow>(rows.map((r) => [r.ownerId, r]));
+    };
+    const lastRuns = await latestPerSkill([]);
+    const lastFulls = await latestPerSkill([eq(t.evalRuns.scope, 'full'), eq(t.evalRuns.arms, 2)]);
+
+    return skills
+      .filter((k) => (countBy.get(k.id) ?? 0) >= 1)
+      .map((skill) => ({
+        skill,
+        casesActive: countBy.get(skill.id) ?? 0,
+        lastRun: lastRuns.get(skill.id),
+        lastFull: lastFulls.get(skill.id),
+      }));
   }
 }
