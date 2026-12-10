@@ -65,6 +65,29 @@ describe("EvalCompareModal", () => {
     expect(screen.queryByText(messages.compare.differentCaseSets)).toBeNull();
   });
 
+  it("agent compare no skill section", () => {
+    compare = view();
+    setup();
+    expect(screen.queryByText(messages.compare.skill.title)).toBeNull();
+    compare = view({ skill: null });
+    setup();
+    expect(screen.queryByText(messages.compare.skill.title)).toBeNull();
+  });
+
+  it("skill compare renders the lift section", () => {
+    compare = view({
+      skill: {
+        base_lift: null,
+        head_lift: { recall: 0.1, precision: 0, grounding_pass_rate: 0, cases_passed: 1 },
+        lift_deltas: { recall: null, precision: null, grounding_pass_rate: null },
+        effect_changes: [],
+        host_differs: false,
+      },
+    });
+    setup();
+    expect(screen.getByText(messages.compare.skill.title)).toBeInTheDocument();
+  });
+
   it("warning when same_case_set false", () => {
     compare = view({ same_case_set: false });
     setup();

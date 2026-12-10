@@ -9,6 +9,7 @@ import type { EvalCompareView } from "@devdigest/shared/contracts/eval-pipeline.
 import { ConfirmDeleteModal } from "@/components/confirm-modal";
 import { useEvalCompare, usePromoteEvalRun } from "@/lib/hooks";
 import { formatDelta, formatValue, lineDiff, versionOf } from "./helpers";
+import { SkillLiftSection } from "./_components/SkillLiftSection";
 import { s } from "./styles";
 
 export interface EvalCompareModalProps {
@@ -170,6 +171,7 @@ function CompareBody({ data }: { data: EvalCompareView }) {
           {t("compare.differentCaseSets")}
         </div>
       )}
+      {data.skill && <SkillLiftSection skill={data.skill} />}
       <section aria-label={t("compare.deltas")}>
         <h3 style={s.heading}>{t("compare.deltas")}</h3>
         <div style={s.cards}>
