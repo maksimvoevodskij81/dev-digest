@@ -57,4 +57,15 @@ describe("EvalRunHistory", () => {
     fireEvent.click(boxes[0]!);
     expect(compare).toBeDisabled();
   });
+
+  it("legacy single arm", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={{ eval: messages }}>
+        <EvalRunHistory
+          runs={[mk("s", 20, { owner_kind: "skill" }), mk("p", 19, { owner_kind: "skill", arms: 2 }), mk("g", 18, { owner_kind: "agent" })]}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getAllByText("Single arm")).toHaveLength(1);
+  });
 });

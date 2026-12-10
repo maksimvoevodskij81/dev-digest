@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { EvalRunSummary } from "@devdigest/shared/contracts/eval-pipeline";
+import { isSingleArmSkillRun } from "@/lib/eval-selectors";
 import { formatCasesPassed, formatCost, formatPct } from "../eval-metrics";
 import { MAX_SELECTED, formatRanAt, orderForCompare, toggleSelection } from "./helpers";
 import { s } from "./styles";
@@ -75,7 +76,9 @@ export function EvalRunHistory({
                   <td style={s.td}>{r.prompt_version_label}</td>
                   <td style={s.td}>{r.model}</td>
                   <td style={s.td}>v{r.dataset_version}</td>
-                  <td style={s.td}>{t(`runs.scope.${r.scope}`)}</td>
+                  <td style={s.td}>{t(`runs.scope.${r.scope}`)}
+                    {isSingleArmSkillRun(r) && <div style={s.note}>{t("runs.singleArm")}</div>}
+                  </td>
                   <td style={s.td}>{t(`runs.status.${r.status}`)}</td>
                   <td style={s.td}>{formatPct(r.metrics.recall)}</td>
                   <td style={s.td}>{formatPct(r.metrics.precision)}</td>
