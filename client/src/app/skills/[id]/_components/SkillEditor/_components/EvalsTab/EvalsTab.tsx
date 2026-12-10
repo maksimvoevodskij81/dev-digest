@@ -8,6 +8,7 @@ import type { Skill } from "@devdigest/shared";
 import { useSkillLinkedAgents } from "@/lib/hooks";
 import { EvalCasesPanel } from "@/components/eval-cases-panel";
 import { resolveHost } from "./helpers";
+import { SkillLiftPanel } from "./_components/SkillLiftPanel";
 
 export function EvalsTab({ skill }: { skill: Skill }) {
   const t = useTranslations("skills.evalsTab");
@@ -36,6 +37,7 @@ export function EvalsTab({ skill }: { skill: Skill }) {
           </>
         )}
       </div>
+      <SkillLiftPanel skillId={skill.id} />
       <EvalCasesPanel
         owner={{ kind: "skill", id: skill.id, name: skill.name }}
         hostAgentId={hostAgentId}

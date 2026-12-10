@@ -389,7 +389,7 @@
     },
     "extraCost": "Extra cost per case: {amount}",
     "basis": "{paired, plural, one {# paired case} other {# paired cases}}, {excluded, plural, one {# excluded} other {# excluded}}",
-    "noChange": "No change",
+    "noChange": "The skill changed no case outcome on this case set",
     "none": "No lift data"
   }
 }
