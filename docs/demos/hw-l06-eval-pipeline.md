@@ -18,3 +18,17 @@ Scenario for the `demo-video` skill. Recorded in 3 parts (eval runs take minutes
    config changes, prompt diff → choose v2 → **Promote v2** → confirm → **Run eval**. (`03-b-promote.steps.json`)
 4. Run B done → select A and B → **Compare v5 → v6**: recall 71% → 100%, precision 80% → 100%, 4 cases Fail/Error → Pass.
    (`04-c-compare.steps.json`)
+
+## Video 2 — L06 lab: evals for the harness (put first in the combined video)
+
+**Status:** ✅ recorded 2026-12-10 · [01-lab.mp4](../../demo/hw-l06-eval-pipeline/01-lab.mp4) · 51 s
+
+**Preconditions:** the fork is public; CI runs of the lab PR (#15 run 2, green) and demo PR #16 (red) exist.
+**Changes data:** none (GitHub pages only, read-only).
+
+1. `evals/skills/unit-testing/` on GitHub → `unit-testing.cases.ts`: 4 cases in git, practices checked by code.
+2. `docs/lab6/l06-results.md`: test-writer series v1 → v2 → v3 (`// Covers:` 0% → 100%), skill benchmark 90% vs 20%.
+3. Actions run of the lab PR: all 5 eval jobs green, only changed skills/agents evaluated.
+4. Actions run of demo PR #16 (2 rules removed from the skill): skills job red → PR blocked; agents/workflow skipped.
+
+Combined file for the PR: `demo/hw-l06-eval-pipeline/l06-lab-and-hw.mp4` = Video 2 (51 s) + Video 1 (123 s) = 174 s.
