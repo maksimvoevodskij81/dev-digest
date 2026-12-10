@@ -2,10 +2,14 @@
    Disabled with a hint until the finding is accepted or dismissed. On click it loads the
    server preview: an existing case opens in edit mode, otherwise the Case Editor opens
    from the draft. The draft hook runs only after the click, so a closed button costs no
-   request. The owner agent comes from the server response (FindingRecord has no agent id). */
+   request. The owner agent comes from the server response (FindingRecord has no agent id).
+   The editor is portalled to <body>: a decided FindingCard is muted with opacity 0.6, and an
+   opacity < 1 ancestor makes a stacking context, so an inline fixed modal rendered translucent
+   and under the sticky PR header. */
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
@@ -24,24 +28,26 @@ function EvalFlow({ findingId, onClose }: { findingId: string; onClose: () => vo
   const draft = q.data?.draft ?? null;
 
   if (existing) {
-    return (
+    return createPortal(
       <EvalCaseEditor
         owner={{ kind: existing.owner_kind, id: existing.owner_id }}
         caseId={existing.id}
         sourceHref={sourceHrefFor(repoId, existing.source.pr_number)}
         onClose={onClose}
-      />
+      />,
+      document.body,
     );
   }
   if (draft) {
-    return (
+    return createPortal(
       <EvalCaseEditor
         owner={{ kind: draft.owner_kind, id: draft.owner_id }}
         draft={draft}
         sourceHref={sourceHrefFor(repoId, draft.source.pr_number)}
         onRegenerate={() => q.refetch()}
         onClose={onClose}
-      />
+      />,
+      document.body,
     );
   }
   if (q.isError) {
