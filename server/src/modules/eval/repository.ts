@@ -37,7 +37,13 @@ export type EvalRunSummaryRow = Omit<EvalRunRow, 'frozenCases' | 'config'> & {
   hostAgent: HostAgentRef;
 };
 /** A run row with everything (detail view only). */
-export type EvalRunDetailRow = EvalRunRow & { ownerName: string | null; hostAgent: HostAgentRef };
+export type EvalRunDetailRow = EvalRunRow & {
+  ownerName: string | null;
+  hostAgent: HostAgentRef;
+  /** Only when cost_usd is null: the reported part of the cost and how many executions had none. */
+  costKnownUsd?: number | null;
+  costUnknownExecutions?: number | null;
+};
 
 /**
  * Host agent of a SKILL run (null/null for agent runs). `id` = frozen `host_agent_id`, else the
@@ -173,6 +179,13 @@ const hostIdExpr = sql<string | null>`case when ${t.evalRuns.ownerKind} = 'skill
 const hostNameExpr = sql<string | null>`case when ${t.evalRuns.ownerKind} = 'skill' then coalesce(${t.evalRuns.hostAgentName}, ${hostAgents.name}) end`;
 const hostAgentCols = { id: hostIdExpr, name: hostNameExpr };
 
+// Run cost lower bound (only when cost_usd is null): factories, because an aliased sql chunk can
+// not be reused unaliased in getRun.
+const costKnownExpr = () =>
+  sql<number | null>`case when ${t.evalRuns.costUsd} is null then (select sum(${t.evalRunResults.costUsd}) from ${t.evalRunResults} where ${t.evalRunResults.runId} = ${t.evalRuns.id}) end`;
+const costUnknownExpr = () =>
+  sql<number | null>`case when ${t.evalRuns.costUsd} is null then (select count(*)::int from ${t.evalRunResults} where ${t.evalRunResults.runId} = ${t.evalRuns.id} and ${t.evalRunResults.costUsd} is null) end`;
+
 const summaryCols = {
   id: t.evalRuns.id,
   workspaceId: t.evalRuns.workspaceId,
@@ -193,8 +206,8 @@ const summaryCols = {
   // Only when the run cost is unknown: the reported part (lower bound) and how many executions had
   // no cost. Correlated subqueries on the (run_id, ...) unique index; aliased so the columns also
   // work inside the ranked subquery below.
-  costKnownUsd: sql<number | null>`case when ${t.evalRuns.costUsd} is null then (select sum(${t.evalRunResults.costUsd}) from ${t.evalRunResults} where ${t.evalRunResults.runId} = ${t.evalRuns.id}) end`.as('cost_known_usd'),
-  costUnknownExecutions: sql<number | null>`case when ${t.evalRuns.costUsd} is null then (select count(*)::int from ${t.evalRunResults} where ${t.evalRunResults.runId} = ${t.evalRuns.id} and ${t.evalRunResults.costUsd} is null) end`.as('cost_unknown_executions'),
+  costKnownUsd: costKnownExpr().as('cost_known_usd'),
+  costUnknownExecutions: costUnknownExpr().as('cost_unknown_executions'),
   durationMs: t.evalRuns.durationMs,
   startedAt: t.evalRuns.startedAt,
   finishedAt: t.evalRuns.finishedAt,
@@ -606,7 +619,13 @@ export class EvalRepository {
   /** Full run (frozen cases + config) for the detail view. Workspace-scoped. */
   async getRun(ws: string, runId: string): Promise<EvalRunDetailRow | undefined> {
     const [row] = await this.db
-      .select({ run: t.evalRuns, ownerName: ownerNameExpr, hostAgent: hostAgentCols })
+      .select({
+        run: t.evalRuns,
+        ownerName: ownerNameExpr,
+        hostAgent: hostAgentCols,
+        costKnownUsd: costKnownExpr(),
+        costUnknownExecutions: costUnknownExpr(),
+      })
       .from(t.evalRuns)
       .leftJoin(t.agents, eq(t.evalRuns.agentId, t.agents.id))
       .leftJoin(t.skills, eq(t.evalRuns.skillId, t.skills.id))
@@ -615,7 +634,15 @@ export class EvalRepository {
         and(eq(hostAgents.workspaceId, t.evalRuns.workspaceId), sql`${hostAgents.id} = ${hostIdExpr}`),
       )
       .where(and(eq(t.evalRuns.workspaceId, ws), eq(t.evalRuns.id, runId)));
-    return row ? { ...row.run, ownerName: row.ownerName, hostAgent: row.hostAgent } : undefined;
+    return row
+      ? {
+          ...row.run,
+          ownerName: row.ownerName,
+          hostAgent: row.hostAgent,
+          costKnownUsd: row.costKnownUsd,
+          costUnknownExecutions: row.costUnknownExecutions,
+        }
+      : undefined;
   }
 
   /** Newest first, bounded. No heavy columns. */

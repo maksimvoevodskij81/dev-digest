@@ -239,6 +239,37 @@ d('eval parity (Postgres)', () => {
     expect(detail.pairing ?? null).toBeNull();
   });
 
+  it('a partial run with one cost-less execution exposes the reported part as cost_partial (detail, compare, history)', async () => {
+    const hostId = await newAgent('Cost Host');
+    const skillId = await newSkill();
+    await link(hostId, skillId);
+    await addCase('skills', skillId);
+    const first = await startSkillRun(skillId, hostId, { trials: 1 });
+    const second = await startSkillRun(skillId, hostId, { trials: 1 });
+    // second run: every execution costs 0.001 except one that timed out (no cost) -> run cost unknown
+    await db().update(t.evalRunResults).set({ costUsd: 0.001 }).where(eq(t.evalRunResults.runId, second.id));
+    const [one] = await db().select().from(t.evalRunResults).where(eq(t.evalRunResults.runId, second.id)).limit(1);
+    await db().update(t.evalRunResults).set({ costUsd: null }).where(eq(t.evalRunResults.id, one!.id));
+    await db().update(t.evalRuns).set({ costUsd: null, status: 'partial' }).where(eq(t.evalRuns.id, second.id));
+    await db().update(t.evalRuns).set({ costUsd: 0.002 }).where(eq(t.evalRuns.id, first.id));
+
+    const detail = (await app.inject({ method: 'GET', url: `/eval-runs/${second.id}` })).json();
+    // 2 arms x 1 case = 2 executions: 1 reported 0.001, 1 reported nothing
+    expect(detail.cost_usd).toBeNull();
+    expect(detail.cost_partial).toEqual({ known_usd: 0.001, unknown_executions: 1 });
+
+    const cmp = (await app.inject({ method: 'GET', url: `/eval-runs/compare?base=${first.id}&head=${second.id}` })).json();
+    // compare uses the same run read: the full-cost run has no cost_partial, the partial one has it
+    expect(cmp.base.cost_partial ?? null).toBeNull();
+    expect(cmp.head.cost_partial).toEqual({ known_usd: 0.001, unknown_executions: 1 });
+
+    const overview = (await app.inject({ method: 'GET', url: `/skills/${skillId}/eval-overview?days=all` })).json();
+    const history = (Array.isArray(overview.history) ? overview.history : overview.history.items) as Array<Record<string, unknown>>;
+    // the history list (summary projection, correlated subqueries) carries the same lower bound
+    expect(history.find((r) => r.id === second.id)?.cost_partial).toEqual({ known_usd: 0.001, unknown_executions: 1 });
+    expect(history.find((r) => r.id === first.id)?.cost_partial ?? null).toBeNull();
+  });
+
   it('P-47: a paired skill run changes no review, finding, agent_run, skill or link row; disabled skill is allowed', async () => {
     const hostId = await newAgent();
     const skillId = await newSkill();
