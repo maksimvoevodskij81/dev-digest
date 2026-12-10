@@ -13,20 +13,22 @@ vi.mock("@/components/eval-compare", () => ({
     <div data-testid="compare">{baseRunId}-{headRunId}</div>
   ),
 }));
+vi.mock("@/components/eval-run-dialog", () => ({
+  EvalRunDialog: ({ owner }: { owner: { kind: string; id: string } }) => <div data-testid="run-dialog">{owner.kind}-{owner.id}</div>,
+}));
 vi.mock("@/lib/hooks", () => {
   const run = (id: string, at: string) => ({
     id, started_at: at, prompt_version_label: "v1", model: "m", dataset_version: 1, scope: "full", status: "done",
     metrics: { recall: 0.8, precision: 0.9, grounding_pass_rate: 0.9, cases_passed: 1, cases_total: 2 }, cost_usd: 0.1,
   });
   return {
-    evalErrorCode: () => undefined,
     useAgents: () => ({ data: [{ id: "a1", name: "Security Reviewer" }] }),
-    useStartEvalRun: () => ({ mutate: vi.fn(), isPending: false, error: null }),
     useEvalOverview: (...args: unknown[]) => {
       overviewCalls.push(args);
       return {
         isLoading: false,
         data: {
+          callout: { base_run_id: "r1", head_run_id: "r2", kind: "moved", metric: "recall", direction: "down", delta: -0.1, base_value: 0.9, head_value: 0.8, base_label: "v1", head_label: "v2", config_changes: [], dataset: { base: 2, head: 2 }, regressed: [], fixed: [], errored: [], more: { regressed: 0, fixed: 0, errored: 0 } },
           owner_name: "Security Reviewer", cases_active: 3, active_run: null, alerts: [], latest_full: run("r2", "2026-05-02T00:00:00Z"),
           deltas: { recall: 0, precision: 0, grounding_pass_rate: 0 }, trend: [],
           history: [run("r2", "2026-05-02T00:00:00Z"), run("r1", "2026-05-01T00:00:00Z")],
@@ -66,5 +68,26 @@ describe("AgentEvalDashboardView", () => {
     fireEvent.click(boxes[1]!);
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(screen.getByTestId("compare")).toHaveTextContent("r1-r2");
+  });
+
+  it("callout between alert and cards", () => {
+    setup();
+    const callout = screen.getByText(messages.callout.label);
+    const cards = screen.getByText(messages.dashboard.metrics.recall);
+    // callout must come before the metric cards in document order
+    expect(callout.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("callout Open compare opens the compare modal", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: messages.callout.openCompare }));
+    expect(screen.getByTestId("compare")).toHaveTextContent("r1-r2");
+  });
+
+  it("Run eval opens dialog", () => {
+    setup();
+    expect(screen.queryByTestId("run-dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Run eval (3)" }));
+    expect(screen.getByTestId("run-dialog")).toHaveTextContent("agent-a1");
   });
 });

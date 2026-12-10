@@ -12,7 +12,9 @@ import { EvalMetricCards, RegressionAlert } from "@/components/eval-metrics";
 import { EvalRunHistory } from "@/components/eval-run-history";
 import { EvalRunDetail } from "@/components/eval-run-detail";
 import { EvalCompareModal } from "@/components/eval-compare";
-import { evalErrorCode, useAgents, useEvalOverview, useStartEvalRun, type EvalOverviewDays } from "@/lib/hooks";
+import { EvalCallout } from "@/components/eval-callout";
+import { EvalRunDialog } from "@/components/eval-run-dialog";
+import { useAgents, useEvalOverview, type EvalOverviewDays } from "@/lib/hooks";
 import { MetricTrendChart } from "../MetricTrendChart";
 import { s } from "./styles";
 
@@ -30,19 +32,13 @@ export function AgentEvalDashboardView({ agentId }: { agentId: string }) {
   const [days, setDays] = useState<EvalOverviewDays>(DEFAULT_DAYS);
   const [openRun, setOpenRun] = useState<string | null>(null);
   const [compare, setCompare] = useState<[string, string] | null>(null);
+  const [runDialog, setRunDialog] = useState(false);
   const agents = useAgents();
   const overview = useEvalOverview("agent", agentId, days);
-  const start = useStartEvalRun("agent", agentId);
   const o = overview.data;
   const agent = agents.data?.find((a) => a.id === agentId);
   const name = o?.owner_name ?? agent?.name ?? t("dashboard.defaultTitle");
-  const running = !!o?.active_run || start.isPending;
-  const code = start.error ? evalErrorCode(start.error) : undefined;
-  const startErr = start.error
-    ? code === "no_active_cases" || code === "missing_api_key" || code === "run_active"
-      ? t(`dashboard.skipped.${code}`)
-      : start.error.message
-    : null;
+  const running = !!o?.active_run;
 
   return (
     <AppShell
@@ -86,16 +82,16 @@ export function AgentEvalDashboardView({ agentId }: { agentId: string }) {
                 </option>
               ))}
             </select>
-            <Button kind="primary" disabled={running || !o || o.cases_active === 0} onClick={() => start.mutate({})}>
+            <Button kind="primary" disabled={running || !o || o.cases_active === 0} onClick={() => setRunDialog(true)}>
               {running ? t("dashboard.running") : t("dashboard.runEval", { count: o?.cases_active ?? 0 })}
             </Button>
           </div>
         </div>
-        {startErr && <div role="alert" style={s.err}>{startErr}</div>}
         {overview.isLoading && <div aria-live="polite">{t("dashboard.loading")}</div>}
         {o && (
           <>
             <RegressionAlert alerts={o.alerts} />
+            <EvalCallout callout={o.callout} onOpenCompare={(b, h) => setCompare([b, h])} />
             <EvalMetricCards run={o.latest_full} deltas={o.deltas} />
             <MetricTrendChart points={o.trend} />
             <div>
@@ -105,6 +101,13 @@ export function AgentEvalDashboardView({ agentId }: { agentId: string }) {
           </>
         )}
       </div>
+      {runDialog && (
+        <EvalRunDialog
+          owner={{ kind: "agent", id: agentId }}
+          onStarted={() => setRunDialog(false)}
+          onClose={() => setRunDialog(false)}
+        />
+      )}
       {openRun && <EvalRunDetail runId={openRun} onClose={() => setOpenRun(null)} />}
       {compare && <EvalCompareModal baseRunId={compare[0]} headRunId={compare[1]} onClose={() => setCompare(null)} />}
     </AppShell>
