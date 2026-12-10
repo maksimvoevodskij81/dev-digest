@@ -8,6 +8,9 @@ import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { EvalRunCreateInput } from "@devdigest/shared/contracts/eval-pipeline";
 import { ConfirmDeleteModal } from "@/components/confirm-modal";
+import { EvalCallout } from "@/components/eval-callout";
+import { EvalRunDialog } from "@/components/eval-run-dialog";
+import { latestFinishedPaired } from "@/lib/eval-selectors";
 import {
   evalErrorCode,
   useActiveEvalRuns,
@@ -15,6 +18,7 @@ import {
   useDeleteEvalCase,
   useEvalCases,
   useEvalOverview,
+  useEvalRun,
   useStartEvalRun,
 } from "@/lib/hooks";
 import { EvalCaseEditor } from "../eval-case-editor";
@@ -51,12 +55,17 @@ export function EvalCasesPanel({ owner, hostAgentId, startDisabled = false }: Ev
   const [openRun, setOpenRun] = useState<string | null>(null);
   const [pair, setPair] = useState<{ base: string; head: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [runDialog, setRunDialog] = useState(false);
 
   const list = cases.data ?? [];
   const activeRun = (active.data ?? []).find((r) => r.owner_kind === owner.kind && r.owner_id === owner.id);
   const blocked = startDisabled || !!activeRun || start.isPending;
   const { passed, total } = summarize(list);
   const ov = overview.data;
+  // P-42: skill rows show the effect from the newest finished paired run of ANY scope.
+  const pairedId = owner.kind === "skill" && ov ? latestFinishedPaired(ov.history)?.id : undefined;
+  const pairedRun = useEvalRun(pairedId);
+  const effectByCase = new Map((pairedRun.data?.case_effects ?? []).map((e) => [e.case_id, e.effect]));
 
   const begin = async (input: EvalRunCreateInput) => {
     setError(null);
@@ -79,6 +88,9 @@ export function EvalCasesPanel({ owner, hostAgentId, startDisabled = false }: Ev
       {ov && (
         <section style={s.section}>
           <RegressionAlert alerts={ov.alerts} />
+          {owner.kind === "agent" && (
+            <EvalCallout callout={ov.callout} onOpenCompare={(base, head) => setPair({ base, head })} />
+          )}
           <EvalMetricCards run={ov.latest_full} deltas={ov.deltas} />
         </section>
       )}
@@ -94,7 +106,7 @@ export function EvalCasesPanel({ owner, hostAgentId, startDisabled = false }: Ev
               kind="secondary"
               icon="Play"
               disabled={blocked || list.length === 0}
-              onClick={() => begin({})}
+              onClick={() => setRunDialog(true)}
             >
               {activeRun ? t("evalsTab.running") : t("evalsTab.runAll")}
             </Button>
@@ -121,6 +133,7 @@ export function EvalCasesPanel({ owner, hostAgentId, startDisabled = false }: Ev
                 key={c.id}
                 item={c}
                 runDisabled={blocked}
+                effect={effectByCase.get(c.id) ?? null}
                 running={!!activeRun && (start.variables?.case_ids ?? []).includes(c.id)}
                 confirming={confirm.isPending}
                 onRun={() => begin({ case_ids: [c.id] })}
@@ -160,6 +173,14 @@ export function EvalCasesPanel({ owner, hostAgentId, startDisabled = false }: Ev
           pending={del.isPending}
           onConfirm={doDelete}
           onCancel={() => setToDelete(null)}
+        />
+      )}
+      {runDialog && (
+        <EvalRunDialog
+          owner={owner}
+          hostAgentId={hostAgentId}
+          onStarted={() => setRunDialog(false)}
+          onClose={() => setRunDialog(false)}
         />
       )}
       {openRun && <EvalRunDetail runId={openRun} onClose={() => setOpenRun(null)} />}

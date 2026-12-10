@@ -3,7 +3,7 @@
 
 import { useTranslations } from "next-intl";
 import { Button, Icon } from "@devdigest/ui";
-import type { EvalCaseDetail } from "@devdigest/shared/contracts/eval-pipeline";
+import type { EvalCaseDetail, EvalSkillEffect } from "@devdigest/shared/contracts/eval-pipeline";
 import { caseLabel, caseRowState } from "../../helpers";
 import { s } from "./styles";
 
@@ -12,6 +12,8 @@ export interface CaseRowProps {
   /** Starting a run is not possible now (active run, no host agent, ...). */
   runDisabled: boolean;
   running: boolean;
+  /** Skill rows: with vs without effect from the latest paired run. */
+  effect?: EvalSkillEffect | null;
   confirming: boolean;
   onRun: () => void;
   onEdit: () => void;
@@ -19,7 +21,7 @@ export interface CaseRowProps {
   onConfirm: () => void;
 }
 
-export function CaseRow({ item, runDisabled, running, confirming, onRun, onEdit, onDelete, onConfirm }: CaseRowProps) {
+export function CaseRow({ item, runDisabled, running, effect, confirming, onRun, onEdit, onDelete, onConfirm }: CaseRowProps) {
   const t = useTranslations("eval");
   const state = caseRowState(item);
   const label = caseLabel(item);
@@ -43,6 +45,11 @@ export function CaseRow({ item, runDisabled, running, confirming, onRun, onEdit,
           {r?.error && <span style={s.err}> · {r.error}</span>}
         </div>
       </div>
+      {effect && (
+        <span style={s.label} data-testid="case-effect">
+          {t(`runs.effect.${effect}`)}
+        </span>
+      )}
       {label && (
         <span style={s.label} className="mono">
           {label}
