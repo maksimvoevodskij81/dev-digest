@@ -34,6 +34,13 @@ describe("eval-metrics", () => {
 
   it("alert text", () => {
     wrap(<RegressionAlert alerts={[{ metric: "precision", drop: 0.02, prompt_version_label: "v7" }]} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Precision dropped 2 pts on prompt v7 vs the previous comparable run");
+    // an agent run label is shown as stored
+    expect(screen.getByRole("alert")).toHaveTextContent("Precision dropped 2 pts on v7 vs the previous comparable run");
+  });
+
+  it("alert text for a skill run label has no doubled prefix", () => {
+    wrap(<RegressionAlert alerts={[{ metric: "recall", drop: 0.333, prompt_version_label: "skill v1" }]} />);
+    // skill runs store "skill v1"; the old template rendered "prompt vskill v1"
+    expect(screen.getByRole("alert")).toHaveTextContent("Recall dropped 33.3 pts on skill v1 vs the previous comparable run");
   });
 });

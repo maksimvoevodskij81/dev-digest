@@ -1,4 +1,4 @@
-/* Regression banner: one line per alert (metric, drop, prompt version). */
+/* Regression banner: one line per alert (metric, drop, version label of the agent prompt or the skill). */
 "use client";
 
 import { useTranslations } from "next-intl";
@@ -22,7 +22,8 @@ export function RegressionAlert({ alerts }: { alerts: EvalAlert[] }) {
           {t("alert.regression", {
             metric: t(`runs.columns.${METRIC_KEY[a.metric]}`),
             points: formatPoints(a.drop),
-            version: a.prompt_version_label.replace(/^v/i, ""),
+            // agent runs carry "v7", skill runs "skill v1": show the label as stored, prefixed only when bare
+            label: /^\d/.test(a.prompt_version_label) ? `v${a.prompt_version_label}` : a.prompt_version_label,
           })}
         </div>
       ))}

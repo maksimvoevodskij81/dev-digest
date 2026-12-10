@@ -269,7 +269,7 @@
     "tableCaption": "Metric trend data"
   },
   "alert": {
-    "regression": "{metric} dropped {points} pts on prompt v{version} vs the previous comparable run"
+    "regression": "{metric} dropped {points} pts on {label} vs the previous comparable run"
   },
   "callout": {
     "label": "Since the previous run",
