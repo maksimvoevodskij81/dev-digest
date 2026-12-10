@@ -78,6 +78,28 @@ export const evalDatasets = pgTable(
   ],
 );
 
+// One "Run all evals" batch per workspace at a time (partial unique index below).
+export const evalBatches = pgTable(
+  'eval_batches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    status: text('status', { enum: ['active', 'done', 'interrupted'] }).notNull(),
+    maxExecutions: integer('max_executions').notNull(),
+    totalExecutions: integer('total_executions').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('eval_batches_one_active_per_ws')
+      .on(t.workspaceId)
+      .where(sql`${t.status} = 'active'`),
+    index('eval_batches_ws_created_idx').on(t.workspaceId, t.createdAt.desc()),
+  ],
+);
+
 export const evalRuns = pgTable(
   'eval_runs',
   {
@@ -106,14 +128,50 @@ export const evalRuns = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     error: text('error'),
+    // Skill paired runs: 2 arms (with/without); agent and legacy runs: 1.
+    arms: integer('arms').notNull().default(1),
+    batchId: uuid('batch_id').references(() => evalBatches.id, { onDelete: 'set null' }),
+    // Frozen host agent of a skill run. No FK on purpose (EC-20): the run outlives the agent.
+    hostAgentId: uuid('host_agent_id'),
+    hostAgentName: text('host_agent_name'),
+    estimatedCostUsd: doublePrecision('estimated_cost_usd'),
+    estimatedDurationMs: integer('estimated_duration_ms'),
+    skillDisabledAtStart: boolean('skill_disabled_at_start').notNull().default(false),
+    pairing: jsonb('pairing'),
   },
   (t) => [
     uniqueIndex('eval_runs_one_active_per_owner')
       .on(t.ownerKind, t.ownerId)
       .where(sql`${t.status} IN ('queued','running')`),
     index('eval_runs_owner_started_idx').on(t.workspaceId, t.ownerKind, t.ownerId, t.startedAt.desc()),
+    index('eval_runs_ws_model_started_idx').on(t.workspaceId, t.model, t.startedAt.desc()),
     check('eval_runs_owner_check', ownerCheckSql),
   ],
+);
+
+// Per-owner outcome of a batch. No owner FK: the report outlives a deleted owner (frozen names).
+export const evalBatchItems = pgTable(
+  'eval_batch_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => evalBatches.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    ownerKind: text('owner_kind', { enum: ['skill', 'agent'] }).notNull(),
+    ownerId: uuid('owner_id').notNull(),
+    ownerName: text('owner_name').notNull(),
+    hostAgentId: uuid('host_agent_id'),
+    hostAgentName: text('host_agent_name'),
+    outcome: text('outcome', { enum: ['queued', 'skipped', 'error'] }).notNull(),
+    reason: text('reason'),
+    message: text('message'),
+    runId: uuid('run_id').references(() => evalRuns.id, { onDelete: 'set null' }),
+    executions: integer('executions').notNull(),
+    estimatedCostUsd: doublePrecision('estimated_cost_usd'),
+    estimatedDurationMs: integer('estimated_duration_ms'),
+  },
+  (t) => [unique('eval_batch_items_batch_position_unique').on(t.batchId, t.position)],
 );
 
 export const evalRunResults = pgTable(
@@ -138,8 +196,14 @@ export const evalRunResults = pgTable(
     costUsd: doublePrecision('cost_usd'),
     durationMs: integer('duration_ms'),
     error: text('error'),
+    // null = single-arm (agent run or legacy row).
+    arm: text('arm', { enum: ['with', 'without'] }),
   },
-  (t) => [unique('eval_run_results_run_case_trial_unique').on(t.runId, t.caseId, t.trial)],
+  (t) => [
+    unique('eval_run_results_run_case_trial_arm_unique')
+      .on(t.runId, t.caseId, t.trial, t.arm)
+      .nullsNotDistinct(),
+  ],
 );
 
 export const conformanceChecks = pgTable('conformance_checks', {

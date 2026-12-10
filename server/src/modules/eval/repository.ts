@@ -112,6 +112,14 @@ const summaryCols = {
   startedAt: t.evalRuns.startedAt,
   finishedAt: t.evalRuns.finishedAt,
   error: t.evalRuns.error,
+  arms: t.evalRuns.arms,
+  batchId: t.evalRuns.batchId,
+  hostAgentId: t.evalRuns.hostAgentId,
+  hostAgentName: t.evalRuns.hostAgentName,
+  estimatedCostUsd: t.evalRuns.estimatedCostUsd,
+  estimatedDurationMs: t.evalRuns.estimatedDurationMs,
+  skillDisabledAtStart: t.evalRuns.skillDisabledAtStart,
+  pairing: t.evalRuns.pairing,
 };
 
 function ownerFks(owner: OwnerRef): { agentId: string | null; skillId: string | null } {
