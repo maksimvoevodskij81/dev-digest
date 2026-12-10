@@ -32,3 +32,27 @@ Scenario for the `demo-video` skill. Recorded in 3 parts (eval runs take minutes
 4. Actions run of demo PR #16 (2 rules removed from the skill): skills job red → PR blocked; agents/workflow skipped.
 
 Combined file for the PR: `demo/hw-l06-eval-pipeline/l06-lab-and-hw.mp4` = Video 2 (51 s) + Video 1 (123 s) = 174 s.
+
+## Video 3 — eval parity: estimate, Run all, skill with vs without, change callout
+
+**Status:** ✅ recorded 2026-12-10 · [05b-results.mp4](../../demo/hw-l06-eval-pipeline/05b-results.mp4) · 30 s
+
+**Preconditions:** General Reviewer has 10+ active cases and past runs; skill `server-layering` is linked to
+Security Reviewer and has 4 active cases (copied from General Reviewer); no active eval run or batch.
+
+**Changes data:** one Run all batch (General Reviewer 10 executions + server-layering 4 cases x 2 arms; ~$0.006).
+
+1. Eval Dashboard: the Skills table shows each skill's recall lift.
+   Caption: Skills table: each skill's recall lift, measured with and without the skill
+2. Click **Run all evals**: the plan lists every owner, executions, cost from past runs, skip reasons, the 500 cap.
+   Caption: Before any spend: owners, executions and cost from past runs; skips explained; 500 cap
+3. **Confirm and start** *(changes data, off camera ~5 min)*; the batch panel shows Running, then **Latest batch · Done**.
+   Caption: (cut: ~5 min later) Batch done: every owner's outcome, metrics and real cost
+4. Skill `server-layering` → **Evals** tab: the Skill lift panel (with / without per metric, helped / hurt counts,
+   extra cost per case).
+   Caption: Skill lift: same cases with and without the skill - helped / hurt per case
+5. General Reviewer dashboard: the callout above the metrics.
+   Caption: Callout: what changed since the previous run - built from data, not by a model
+
+**Note:** the recording uses two files, `05a-runall` (plan dialog) and `05b-results` (after the batch), because the
+runner's wait step caps at 25 s. The combined video is `l06-lab-and-hw-v2.mp4` (lab, Video 1 re-shot parts, Video 3).
