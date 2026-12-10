@@ -228,6 +228,15 @@ export const EvalRunSummary = z.object({
   host_agent: EvalHostAgent.nullable().optional(),
   skill_disabled_at_start: z.boolean().optional(),
   pairing: EvalPairing.nullable().optional(),
+  /**
+   * Set only on a finished run whose cost_usd is null because some executions reported no cost
+   * (timeout or provider error): known_usd is the sum of the reported part, a lower bound of the
+   * real cost. cost_usd keeps its meaning (null = the full cost is unknown).
+   */
+  cost_partial: z
+    .object({ known_usd: z.number().nonnegative(), unknown_executions: z.number().int().min(1) })
+    .nullable()
+    .optional(),
 });
 export type EvalRunSummary = z.infer<typeof EvalRunSummary>;
 

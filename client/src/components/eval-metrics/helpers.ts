@@ -31,6 +31,23 @@ export function formatCost(v: number | null | undefined): string {
   return `$${usdAmount(v)}`;
 }
 
+/** Run cost fields as the API sends them (EvalRunSummary). */
+export interface RunCostLike {
+  cost_usd: number | null;
+  cost_partial?: { known_usd: number; unknown_executions: number } | null;
+}
+
+/**
+ * Run cost text: the full cost; else "≥ $x" when only part of the executions reported a cost
+ * (timeouts, provider errors); else "-".
+ */
+export function formatRunCost(run: RunCostLike | null | undefined): string {
+  if (!run) return NO_DATA;
+  if (run.cost_usd != null) return formatCost(run.cost_usd);
+  if (run.cost_partial) return `≥ ${formatCost(run.cost_partial.known_usd)}`;
+  return NO_DATA;
+}
+
 /** Drop of a metric in percentage points, e.g. 0.02 -> "2". */
 export function formatPoints(drop: number): string {
   return String(Math.round(Math.abs(drop) * 1000) / 10);

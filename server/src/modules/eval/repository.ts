@@ -190,6 +190,11 @@ const summaryCols = {
   promptVersionLabel: t.evalRuns.promptVersionLabel,
   metrics: t.evalRuns.metrics,
   costUsd: t.evalRuns.costUsd,
+  // Only when the run cost is unknown: the reported part (lower bound) and how many executions had
+  // no cost. Correlated subqueries on the (run_id, ...) unique index; aliased so the columns also
+  // work inside the ranked subquery below.
+  costKnownUsd: sql<number | null>`case when ${t.evalRuns.costUsd} is null then (select sum(${t.evalRunResults.costUsd}) from ${t.evalRunResults} where ${t.evalRunResults.runId} = ${t.evalRuns.id}) end`.as('cost_known_usd'),
+  costUnknownExecutions: sql<number | null>`case when ${t.evalRuns.costUsd} is null then (select count(*)::int from ${t.evalRunResults} where ${t.evalRunResults.runId} = ${t.evalRuns.id} and ${t.evalRunResults.costUsd} is null) end`.as('cost_unknown_executions'),
   durationMs: t.evalRuns.durationMs,
   startedAt: t.evalRuns.startedAt,
   finishedAt: t.evalRuns.finishedAt,

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useCurrentEvalBatch } from "../../../../../../lib/hooks/eval";
-import { formatCasesPassed, formatCost, formatPct } from "../../../../../../components/eval-metrics";
+import { formatCasesPassed, formatPct, RunCostText } from "../../../../../../components/eval-metrics";
 import { runStatuses, statusChanges } from "../../helpers";
 import { s as ds, srOnly } from "../../styles";
 
@@ -61,7 +61,7 @@ export function BatchPanel() {
                     ? `${formatPct(run.metrics.recall)} · ${formatCasesPassed(run.metrics.cases_passed, run.metrics.cases_total)}`
                     : "-"}
                 </td>
-                <td style={ds.td}>{formatCost(run?.cost_usd)}</td>
+                <td style={ds.td}><RunCostText run={run} /></td>
               </tr>
             );
           })}

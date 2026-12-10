@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { EvalRunDetail } from "@devdigest/shared/contracts/eval-pipeline";
 import { isSingleArmSkillRun } from "@/lib/eval-selectors";
-import { EvalMetricCards, formatCost, formatPct } from "../eval-metrics";
+import { EvalMetricCards, formatCost, formatPct, formatRunCost } from "../eval-metrics";
 import { formatApproxDuration, formatDuration, toCaseRows, trialsByArm } from "./helpers";
 import { s } from "./styles";
 
@@ -22,13 +22,13 @@ export function EvalRunDetailView({ run }: { run: EvalRunDetail }) {
     [t("runs.columns.promptVersion"), run.prompt_version_label],
     [t("runs.columns.dataset"), `v${run.dataset_version}`],
     [t("runs.detail.trials"), String(run.trials)],
-    [t("runs.columns.cost"), formatCost(run.cost_usd)],
+    [t("runs.columns.cost"), formatRunCost(run)],
     [t("runs.detail.duration"), formatDuration(run.duration_ms)],
     [t("runs.detail.invalidCitations"), String(run.metrics.invalid_citations)],
   ];
   const estimateLines: string[] = est
     ? [
-        t("runs.estimatedCost", { est: formatCost(est.cost_usd), act: formatCost(run.cost_usd) }),
+        t("runs.estimatedCost", { est: formatCost(est.cost_usd), act: formatRunCost(run) }),
         t("runs.estimatedDuration", { est: formatApproxDuration(est.duration_ms), act: formatApproxDuration(run.duration_ms) }),
       ]
     : [];
@@ -55,6 +55,9 @@ export function EvalRunDetailView({ run }: { run: EvalRunDetail }) {
           {l}
         </div>
       ))}
+      {run.cost_usd == null && run.cost_partial && (
+        <div style={s.note}>{t("runs.costPartialHint", { count: run.cost_partial.unknown_executions })}</div>
+      )}
       {run.owner_kind === "skill" && (
         <div style={s.note}>
           {t("runs.host")}: {host ? (host.name ?? t("runs.hostDeleted")) : "-"}

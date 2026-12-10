@@ -20,6 +20,7 @@ import {
   toRunDetail,
   toRunSummary,
   type CompareRun,
+  costPartial,
 } from '../src/modules/eval/helpers.js';
 
 const metrics = (o: Partial<EvalMetrics> = {}): EvalMetrics => ({
@@ -589,5 +590,28 @@ describe('parity mappers', () => {
     expect(b.items[1]!.estimate).toBeNull();
     expect(b.active).toBe(true);
     expect(b.runs[0]!.id).toBe('r1');
+  });
+});
+
+describe('costPartial (lower bound when some executions reported no cost)', () => {
+  const base = { status: 'partial' as const, costUsd: null };
+
+  it('a finished run with unknown cost returns the reported part and the unknown count', () => {
+    // postgres returns the count as a string in some drivers: it is normalised to a number
+    expect(costPartial({ ...base, costKnownUsd: 0.0022, costUnknownExecutions: '2' })).toEqual({
+      known_usd: 0.0022,
+      unknown_executions: 2,
+    });
+  });
+
+  it('a known full cost, a running run, or no reported cost at all gives null', () => {
+    // full cost known: cost_usd already says everything
+    expect(costPartial({ ...base, costUsd: 0.003, costKnownUsd: 0.003, costUnknownExecutions: 0 })).toBeNull();
+    // still running: the sum is not final yet
+    expect(costPartial({ ...base, status: 'running', costKnownUsd: 0.001, costUnknownExecutions: 1 })).toBeNull();
+    // every execution lacks a cost: there is no lower bound to show
+    expect(costPartial({ ...base, costKnownUsd: null, costUnknownExecutions: 3 })).toBeNull();
+    // nothing unknown (e.g. a failed run with no executions): null
+    expect(costPartial({ ...base, status: 'failed', costKnownUsd: null, costUnknownExecutions: 0 })).toBeNull();
   });
 });

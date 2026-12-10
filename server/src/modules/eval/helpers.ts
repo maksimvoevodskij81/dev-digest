@@ -93,6 +93,9 @@ export interface RunSummaryRowLike {
   pairing?: unknown;
   /** Frozen host agent (SA-5): `id` null for agent runs. */
   hostAgent?: { id: string | null; name: string | null } | null;
+  /** Only when cost_usd is null: sum of the reported execution costs and how many had none. */
+  costKnownUsd?: number | string | null;
+  costUnknownExecutions?: number | string | null;
 }
 
 export interface RunDetailRowLike extends RunSummaryRowLike {
@@ -256,7 +259,23 @@ export function toRunSummary(row: RunSummaryRowLike): EvalRunSummary {
     host_agent: row.hostAgent?.id ? { id: row.hostAgent.id, name: row.hostAgent.name } : null,
     skill_disabled_at_start: row.skillDisabledAtStart === true,
     pairing: isRecord(row.pairing) ? (row.pairing as unknown as EvalPairing) : null,
+    cost_partial: costPartial(row),
   };
+}
+
+const FINISHED_RUN = new Set<EvalRunSummary['status']>(['done', 'partial', 'failed']);
+
+/**
+ * Lower bound of a run's cost when cost_usd is null because some executions reported no cost
+ * (timeout or provider error). Null when the full cost is known, the run is still going, or no
+ * execution reported a cost at all.
+ */
+export function costPartial(row: Pick<RunSummaryRowLike, 'status' | 'costUsd' | 'costKnownUsd' | 'costUnknownExecutions'>): EvalRunSummary['cost_partial'] {
+  if (row.costUsd != null || !FINISHED_RUN.has(row.status)) return null;
+  const known = row.costKnownUsd == null ? null : Number(row.costKnownUsd);
+  const unknown = Number(row.costUnknownExecutions ?? 0);
+  if (known == null || !Number.isFinite(known) || unknown < 1) return null;
+  return { known_usd: known, unknown_executions: unknown };
 }
 
 function toExecutionResult(r: ResultRowLike): EvalExecutionResult {

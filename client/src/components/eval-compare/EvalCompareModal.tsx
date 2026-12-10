@@ -11,6 +11,7 @@ import { useEvalCompare, usePromoteEvalRun } from "@/lib/hooks";
 import { formatDelta, formatValue, lineDiff, versionOf } from "./helpers";
 import { SkillLiftSection } from "./_components/SkillLiftSection";
 import { s } from "./styles";
+import { RunCostText } from "../eval-metrics";
 
 export interface EvalCompareModalProps {
   baseRunId: string;
@@ -179,9 +180,10 @@ function CompareBody({ data }: { data: EvalCompareView }) {
             <div key={m.key} style={s.card}>
               <div style={s.cardLabel}>{m.label}</div>
               <div style={s.cardValues}>
-                <span style={s.oldValue}>{formatValue(m.from, m.kind)}</span>
+                {/* cost: "≥ $x" with a hint when a run has only a partial cost */}
+                <span style={s.oldValue}>{m.kind === "cost" ? <RunCostText run={data.base} /> : formatValue(m.from, m.kind)}</span>
                 <span aria-hidden="true">→</span>
-                <span style={s.newValue}>{formatValue(m.to, m.kind)}</span>
+                <span style={s.newValue}>{m.kind === "cost" ? <RunCostText run={data.head} /> : formatValue(m.to, m.kind)}</span>
                 <span style={s.delta}>{formatDelta(m.delta, m.kind)}</span>
               </div>
             </div>

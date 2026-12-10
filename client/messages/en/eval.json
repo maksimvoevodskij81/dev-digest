@@ -196,6 +196,7 @@
       "expectedVsGot": "Expected vs got",
       "matched": "Matched"
     },
+    "costPartialHint": "{count, plural, one {# call} other {# calls}} reported no cost (timeout or error), so the real cost is at least this",
     "estimatedCost": "Estimated {est} · actual {act}",
     "estimatedDuration": "Estimated {est} · actual {act}",
     "singleArm": "Single arm",

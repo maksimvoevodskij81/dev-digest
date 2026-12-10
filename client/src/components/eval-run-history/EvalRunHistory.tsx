@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { EvalRunSummary } from "@devdigest/shared/contracts/eval-pipeline";
 import { isSingleArmSkillRun } from "@/lib/eval-selectors";
-import { formatCasesPassed, formatCost, formatPct } from "../eval-metrics";
+import { formatCasesPassed, formatPct, RunCostText } from "../eval-metrics";
 import { MAX_SELECTED, formatRanAt, orderForCompare, toggleSelection } from "./helpers";
 import { s } from "./styles";
 
@@ -84,7 +84,7 @@ export function EvalRunHistory({
                   <td style={s.td}>{formatPct(r.metrics.precision)}</td>
                   <td style={s.td}>{formatPct(r.metrics.grounding_pass_rate)}</td>
                   <td style={s.td}>{formatCasesPassed(r.metrics.cases_passed, r.metrics.cases_total)}</td>
-                  <td style={s.td}>{formatCost(r.cost_usd)}</td>
+                  <td style={s.td}><RunCostText run={r} /></td>
                 </tr>
               );
             })}
