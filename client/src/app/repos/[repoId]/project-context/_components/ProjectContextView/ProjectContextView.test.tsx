@@ -20,6 +20,7 @@ vi.mock("@/lib/repo-context", () => ({
 }));
 vi.mock("../../../../../../lib/repo-context", () => ({
   useActiveRepo: () => ({ repos: [{ id: "r1", full_name: "acme/web" }], repoId: "r1" }),
+  useRepoNotFound: () => false,
 }));
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
