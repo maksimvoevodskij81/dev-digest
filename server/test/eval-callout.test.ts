@@ -177,6 +177,14 @@ describe('buildCallout config and dataset', () => {
     expect(c.config_changes[1]).toEqual({ field: 'skills', base: 'Sec v1', head: 'Sec v2' });
   });
 
+  it('a stored config without skills reads as no skills instead of throwing', () => {
+    const bare = { ...config({}) } as Record<string, unknown>;
+    delete bare.skills;
+    const c = call(run('h'), run('b'), { baseConfig: bare as never, headConfig: bare as never })!;
+    // no crash, and an unchanged (missing) skills list is not reported as a change
+    expect(c.config_changes).toEqual([]);
+  });
+
   it('dataset_changed: no comparable -> no transitions, base_run_id = previousFull', () => {
     const prev = run('p', { dataset_version: 2, prompt_version_label: 'v2' });
     const c = call(run('h', { dataset_version: 3 }), null, {

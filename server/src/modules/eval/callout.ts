@@ -84,7 +84,8 @@ function limited(list: EvalCalloutCase[]): { shown: EvalCalloutCase[]; more: num
 }
 
 function skillsLabel(config: EvalFrozenConfig): string {
-  const parts = config.skills.map((s) => `${s.name} v${s.version}`).sort();
+  // A stored config without `skills` (hand-made or very old row) reads as no skills, not a crash.
+  const parts = (config.skills ?? []).map((s) => `${s.name} v${s.version}`).sort();
   return parts.length === 0 ? 'none' : parts.join(', ');
 }
 
