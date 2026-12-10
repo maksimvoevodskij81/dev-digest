@@ -11,6 +11,8 @@ import { EvalTrendPoint } from './eval-ci.js';
 /** Limits shared by server validation and the client editor. */
 export const EVAL_DIFF_MAX_CHARS = 200_000;
 export const EVAL_PR_BODY_MAX_CHARS = 10_000;
+/** Max executions (cases x trials x arms) summed over one Run all batch. */
+export const EVAL_MAX_BATCH_EXECUTIONS = 500;
 
 // ---- Expectations ----------------------------------------------------------
 export const EvalExpectationKind = z.enum(['must_find', 'must_not_flag']);
@@ -139,6 +141,64 @@ export const EvalMetrics = z.object({
 });
 export type EvalMetrics = z.infer<typeof EvalMetrics>;
 
+export const EvalCaseOutcome = z.enum(['pass', 'fail', 'error', 'absent']);
+export type EvalCaseOutcome = z.infer<typeof EvalCaseOutcome>;
+
+/** Skill paired runs: the arm a result belongs to. */
+export const EvalArm = z.enum(['with', 'without']);
+export type EvalArm = z.infer<typeof EvalArm>;
+
+export const EvalSkillEffect = z.enum([
+  'helped',
+  'hurt',
+  'no_effect_pass',
+  'no_effect_fail',
+  'error',
+]);
+export type EvalSkillEffect = z.infer<typeof EvalSkillEffect>;
+
+export const EvalPairingLift = z.object({
+  recall: z.number().nullable(),
+  precision: z.number().nullable(),
+  grounding_pass_rate: z.number().nullable(),
+  cases_passed: z.number().int(),
+});
+export type EvalPairingLift = z.infer<typeof EvalPairingLift>;
+
+export const EvalPairing = z.object({
+  paired_cases: z.number().int(),
+  excluded_cases: z.number().int(),
+  with: EvalMetrics,
+  without: EvalMetrics,
+  lift: EvalPairingLift,
+  effects: z.object({
+    helped: z.number().int(),
+    hurt: z.number().int(),
+    no_effect_pass: z.number().int(),
+    no_effect_fail: z.number().int(),
+    error: z.number().int(),
+  }),
+  cost: z.object({
+    with_usd: z.number().nullable(),
+    without_usd: z.number().nullable(),
+    extra_per_case_usd: z.number().nullable(),
+  }),
+});
+export type EvalPairing = z.infer<typeof EvalPairing>;
+
+export const EvalCaseEffect = z.object({
+  case_id: z.string(),
+  case_name: z.string(),
+  with: EvalCaseOutcome,
+  without: EvalCaseOutcome,
+  effect: EvalSkillEffect,
+});
+export type EvalCaseEffect = z.infer<typeof EvalCaseEffect>;
+
+/** Frozen host agent of a skill run (SA-5); name is null when a legacy run's agent is deleted. */
+export const EvalHostAgent = z.object({ id: z.string(), name: z.string().nullable() });
+export type EvalHostAgent = z.infer<typeof EvalHostAgent>;
+
 export const EvalRunSummary = z.object({
   id: z.string(),
   owner_kind: EvalOwnerKind,
@@ -158,6 +218,16 @@ export const EvalRunSummary = z.object({
   started_at: z.string(),
   finished_at: z.string().nullable(),
   error: z.string().nullable(),
+  // Eval parity (additive and optional: old payloads and fixtures stay valid).
+  arms: z.union([z.literal(1), z.literal(2)]).optional(),
+  batch_id: z.string().nullable().optional(),
+  estimate: z
+    .object({ cost_usd: z.number().nullable(), duration_ms: z.number().int().nullable() })
+    .nullable()
+    .optional(),
+  host_agent: EvalHostAgent.nullable().optional(),
+  skill_disabled_at_start: z.boolean().optional(),
+  pairing: EvalPairing.nullable().optional(),
 });
 export type EvalRunSummary = z.infer<typeof EvalRunSummary>;
 
@@ -187,12 +257,16 @@ export const EvalExecutionResult = z.object({
   cost_usd: z.number().nullable(),
   duration_ms: z.number().int(),
   error: z.string().nullable(),
+  /** null / absent = agent run or legacy single-arm skill run. */
+  arm: EvalArm.nullable().optional(),
 });
 export type EvalExecutionResult = z.infer<typeof EvalExecutionResult>;
 
 export const EvalRunDetail = EvalRunSummary.extend({
   config: EvalFrozenConfig,
   results: z.array(EvalExecutionResult),
+  /** Empty / absent for agent and single-arm runs. */
+  case_effects: z.array(EvalCaseEffect).optional(),
 });
 export type EvalRunDetail = z.infer<typeof EvalRunDetail>;
 
@@ -201,12 +275,40 @@ export const EvalRunCreateInput = z.object({
   trials: z.number().int().min(1).max(5).optional(),
   /** Skill runs only: the agent that hosts the skill. */
   host_agent_id: z.string().optional(),
+  /** The quote the user saw (SA-2); stored only when `executions` matches the started run. */
+  estimate: z
+    .object({
+      cost_usd: z.number().nonnegative().nullable(),
+      duration_ms: z.number().int().nonnegative().nullable(),
+      executions: z.number().int().min(1),
+    })
+    .optional(),
 });
 export type EvalRunCreateInput = z.infer<typeof EvalRunCreateInput>;
 
 // ---- Compare ---------------------------------------------------------------
-export const EvalCaseOutcome = z.enum(['pass', 'fail', 'error', 'absent']);
-export type EvalCaseOutcome = z.infer<typeof EvalCaseOutcome>;
+export const EvalCompareEffect = z.union([EvalSkillEffect, z.enum(['absent', 'single_arm'])]);
+export type EvalCompareEffect = z.infer<typeof EvalCompareEffect>;
+
+export const EvalCompareSkill = z.object({
+  base_lift: EvalPairingLift.nullable(),
+  head_lift: EvalPairingLift.nullable(),
+  lift_deltas: z.object({
+    recall: z.number().nullable(),
+    precision: z.number().nullable(),
+    grounding_pass_rate: z.number().nullable(),
+  }),
+  effect_changes: z.array(
+    z.object({
+      case_id: z.string(),
+      case_name: z.string(),
+      base: EvalCompareEffect,
+      head: EvalCompareEffect,
+    }),
+  ),
+  host_differs: z.boolean(),
+});
+export type EvalCompareSkill = z.infer<typeof EvalCompareSkill>;
 
 export const EvalCompare = z.object({
   base: EvalRunSummary,
@@ -229,6 +331,7 @@ export const EvalCompare = z.object({
   config_changes: z.array(z.object({ field: z.string(), base: z.string(), head: z.string() })),
   prompt_base: z.string(),
   prompt_head: z.string(),
+  skill: EvalCompareSkill.nullable().optional(),
 });
 export type EvalCompare = z.infer<typeof EvalCompare>;
 
@@ -259,6 +362,36 @@ export const EvalAlert = z.object({
 });
 export type EvalAlert = z.infer<typeof EvalAlert>;
 
+export const EvalCalloutCase = z.object({ case_id: z.string(), case_name: z.string() });
+export type EvalCalloutCase = z.infer<typeof EvalCalloutCase>;
+
+export const EvalCallout = z.object({
+  base_run_id: z.string().nullable(),
+  head_run_id: z.string(),
+  kind: z.enum(['moved', 'flat', 'dataset_changed', 'transitions_only']),
+  metric: z.enum(['recall', 'precision', 'grounding_pass_rate']).nullable(),
+  direction: z.enum(['up', 'down']).nullable(),
+  /** Signed, 0..1 scale. */
+  delta: z.number().nullable(),
+  base_value: z.number().nullable(),
+  head_value: z.number().nullable(),
+  base_label: z.string().nullable(),
+  head_label: z.string(),
+  config_changes: z.array(
+    z.object({ field: z.enum(['model', 'strategy', 'skills']), base: z.string(), head: z.string() }),
+  ),
+  dataset: z.object({ base: z.number().int().nullable(), head: z.number().int() }),
+  regressed: z.array(EvalCalloutCase),
+  fixed: z.array(EvalCalloutCase),
+  errored: z.array(EvalCalloutCase),
+  more: z.object({
+    regressed: z.number().int(),
+    fixed: z.number().int(),
+    errored: z.number().int(),
+  }),
+});
+export type EvalCallout = z.infer<typeof EvalCallout>;
+
 export const EvalOwnerOverview = z.object({
   owner_kind: EvalOwnerKind,
   owner_id: z.string(),
@@ -278,6 +411,8 @@ export const EvalOwnerOverview = z.object({
   trend: z.array(EvalRunTrendPoint),
   /** Newest 50. */
   history: z.array(EvalRunSummary),
+  /** Agents only; null for skills and when the callout does not apply. */
+  callout: EvalCallout.nullable().optional(),
 });
 export type EvalOwnerOverview = z.infer<typeof EvalOwnerOverview>;
 
@@ -292,11 +427,25 @@ export const EvalDashboardAgentRow = z.object({
 });
 export type EvalDashboardAgentRow = z.infer<typeof EvalDashboardAgentRow>;
 
+/** SA-6: one row per skill; "never run" only when `last_run` is null. */
+export const EvalDashboardSkillRow = z.object({
+  skill_id: z.string(),
+  name: z.string(),
+  cases_active: z.number().int(),
+  host_agent_name: z.string().nullable(),
+  /** Latest finished run, any scope. */
+  last_run: EvalRunSummary.nullable(),
+  /** Latest finished full paired run: source of lift and helped/hurt. */
+  last_full: EvalRunSummary.nullable(),
+});
+export type EvalDashboardSkillRow = z.infer<typeof EvalDashboardSkillRow>;
+
 export const EvalWorkspaceDashboard = z.object({
   cases_total: z.number().int(),
   agents: z.array(EvalDashboardAgentRow),
   /** Agent runs only, newest 20. */
   recent_runs: z.array(EvalRunSummary),
+  skills: z.array(EvalDashboardSkillRow).optional(),
 });
 export type EvalWorkspaceDashboard = z.infer<typeof EvalWorkspaceDashboard>;
 
@@ -310,3 +459,140 @@ export const EvalPromoteResult = z.object({
   new_version: z.number(),
 });
 export type EvalPromoteResult = z.infer<typeof EvalPromoteResult>;
+
+export const EvalBlockReason = z.enum([
+  ...EvalSkipReason.options,
+  'too_many_executions',
+  'no_host_agent',
+]);
+export type EvalBlockReason = z.infer<typeof EvalBlockReason>;
+
+// ---- Estimate --------------------------------------------------------------
+export const EvalEstimateQuery = z.object({
+  trials: z.number().int().min(1).max(5).optional(),
+  case_ids: z.array(z.string()).optional(),
+  host_agent_id: z.string().optional(),
+});
+export type EvalEstimateQuery = z.infer<typeof EvalEstimateQuery>;
+
+/** SA-1: provider / model are null only when `blocking.reason = 'no_host_agent'`. */
+export const EvalRunEstimate = z
+  .object({
+    owner_kind: EvalOwnerKind,
+    owner_id: z.string(),
+    host_agent_id: z.string().nullable(),
+    provider: Provider.nullable(),
+    model: z.string().nullable(),
+    cases: z.number().int(),
+    trials: z.number().int(),
+    arms: z.union([z.literal(1), z.literal(2)]),
+    executions: z.number().int(),
+    per_execution: z.object({
+      cost_usd: z.number().nullable(),
+      duration_ms: z.number().int().nullable(),
+    }),
+    cost_usd: z.number().nullable(),
+    duration_ms: z.number().int().nullable(),
+    basis: z.object({
+      source: z.enum(['owner_model', 'model', 'none']),
+      runs_used: z.number().int(),
+    }),
+    blocking: z
+      .object({ reason: EvalBlockReason, active_run_id: z.string().nullable() })
+      .nullable(),
+    notices: z.array(z.enum(['skill_disabled'])),
+  })
+  .superRefine((e, ctx) => {
+    const noHost = e.blocking?.reason === 'no_host_agent';
+    if (!noHost && (e.provider === null || e.model === null)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "provider and model may be null only when blocking.reason is 'no_host_agent'",
+        path: [e.provider === null ? 'provider' : 'model'],
+      });
+    }
+  });
+export type EvalRunEstimate = z.infer<typeof EvalRunEstimate>;
+
+// ---- Run all ---------------------------------------------------------------
+export const EvalRunAllPlanRow = z.object({
+  owner_kind: EvalOwnerKind,
+  owner_id: z.string(),
+  owner_name: z.string(),
+  host_agent: z.object({ id: z.string(), name: z.string() }).nullable(),
+  action: z.enum(['start', 'skip']),
+  reason: EvalBlockReason.nullable(),
+  active_run_id: z.string().nullable(),
+  estimate: EvalRunEstimate.nullable(),
+});
+export type EvalRunAllPlanRow = z.infer<typeof EvalRunAllPlanRow>;
+
+export const EvalRunAllPlan = z.object({
+  rows: z.array(EvalRunAllPlanRow),
+  totals: z.object({
+    owners_to_start: z.number().int(),
+    executions: z.number().int(),
+    cost_usd: z.number().nullable(),
+    cost_complete: z.boolean(),
+    owners_without_history: z.number().int(),
+    duration_ms: z.number().int().nullable(),
+  }),
+  max_executions: z.number().int(),
+  active_batch_id: z.string().nullable(),
+});
+export type EvalRunAllPlan = z.infer<typeof EvalRunAllPlan>;
+
+export const EvalRunAllInput = z.object({ confirm: z.literal(true) });
+export type EvalRunAllInput = z.infer<typeof EvalRunAllInput>;
+
+export const EvalBatchOutcome = z.enum(['queued', 'skipped', 'error']);
+export type EvalBatchOutcome = z.infer<typeof EvalBatchOutcome>;
+
+export const EvalRunAllResult = z.object({
+  batch_id: z.string(),
+  rows: z.array(
+    z.object({
+      owner_kind: EvalOwnerKind,
+      owner_id: z.string(),
+      owner_name: z.string(),
+      outcome: EvalBatchOutcome,
+      run_id: z.string().nullable(),
+      reason: EvalBlockReason.nullable(),
+      message: z.string().nullable(),
+    }),
+  ),
+});
+export type EvalRunAllResult = z.infer<typeof EvalRunAllResult>;
+
+// ---- Batch (SA-3) ----------------------------------------------------------
+export const EvalBatchStatus = z.enum(['active', 'done', 'interrupted']);
+export type EvalBatchStatus = z.infer<typeof EvalBatchStatus>;
+
+export const EvalBatchItem = z.object({
+  owner_kind: EvalOwnerKind,
+  owner_id: z.string(),
+  owner_name: z.string(),
+  host_agent: EvalHostAgent.nullable(),
+  outcome: EvalBatchOutcome,
+  reason: EvalBlockReason.nullable(),
+  message: z.string().nullable(),
+  run_id: z.string().nullable(),
+  executions: z.number().int(),
+  estimate: z
+    .object({ cost_usd: z.number().nullable(), duration_ms: z.number().int().nullable() })
+    .nullable(),
+});
+export type EvalBatchItem = z.infer<typeof EvalBatchItem>;
+
+export const EvalBatch = z.object({
+  batch_id: z.string(),
+  status: EvalBatchStatus,
+  active: z.boolean(),
+  started_at: z.string(),
+  finished_at: z.string().nullable(),
+  max_executions: z.number().int(),
+  total_executions: z.number().int(),
+  items: z.array(EvalBatchItem),
+  runs: z.array(EvalRunSummary),
+});
+export type EvalBatch = z.infer<typeof EvalBatch>;

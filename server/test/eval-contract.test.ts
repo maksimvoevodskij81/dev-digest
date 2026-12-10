@@ -4,6 +4,10 @@ import {
   EvalRunCreateInput,
   EvalExpectation,
   EvalCaseSaveInput,
+  EvalRunSummary,
+  EvalRunAllInput,
+  EvalRunEstimate,
+  EvalBatch,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 
 const UUID = '11111111-1111-4111-8111-111111111111';
@@ -62,5 +66,62 @@ describe('eval-pipeline contract', () => {
     const base = { name: 'n', pr_meta: { title: 't', body: '' }, expected: { expectations: [], strict: false }, notes: null };
     expect(EvalCaseSaveInput.safeParse({ ...base, diff: 'x'.repeat(200_000) }).success).toBe(true);
     expect(EvalCaseSaveInput.safeParse({ ...base, diff: 'x'.repeat(200_001) }).success).toBe(false);
+  });
+
+  it('EvalRunAllInput rejects {} and {confirm:false}', () => {
+    // Expect: only the literal confirm:true is accepted.
+    expect(EvalRunAllInput.safeParse({}).success).toBe(false);
+    expect(EvalRunAllInput.safeParse({ confirm: false }).success).toBe(false);
+    expect(EvalRunAllInput.safeParse({ confirm: true }).success).toBe(true);
+  });
+
+  it('EvalRunSummary parses an old payload without the new fields', () => {
+    // Expect: the parity fields are optional, so a pre-parity summary stays valid.
+    const { config: _c, results: _r, ...summary } = detail;
+    expect(EvalRunSummary.safeParse(summary).success).toBe(true);
+  });
+
+  const estimate = {
+    owner_kind: 'skill', owner_id: UUID, host_agent_id: null, provider: null, model: null,
+    cases: 4, trials: 1, arms: 2, executions: 8,
+    per_execution: { cost_usd: null, duration_ms: null }, cost_usd: null, duration_ms: null,
+    basis: { source: 'none', runs_used: 0 },
+    blocking: { reason: 'no_host_agent', active_run_id: null }, notices: [],
+  };
+
+  it('EvalRunEstimate accepts provider/model null with no_host_agent', () => {
+    // Expect: null provider/model is valid only with that blocking reason (SA-1).
+    expect(EvalRunEstimate.safeParse(estimate).success).toBe(true);
+    expect(EvalRunEstimate.safeParse({ ...estimate, blocking: null }).success).toBe(false);
+    expect(
+      EvalRunEstimate.safeParse({ ...estimate, blocking: { reason: 'run_active', active_run_id: UUID } }).success,
+    ).toBe(false);
+  });
+
+  it('EvalBatch parses a fixture with skipped and error items', () => {
+    // Expect: queued, skipped and error items all fit the per-owner row shape (SA-3).
+    const item = {
+      owner_kind: 'agent', owner_id: UUID, owner_name: 'A', host_agent: null, outcome: 'queued',
+      reason: null, message: null, run_id: UUID, executions: 4,
+      estimate: { cost_usd: 0.1, duration_ms: 1000 },
+    };
+    const batch = {
+      batch_id: UUID, status: 'interrupted', active: false, started_at: '2026-12-10T10:00:00.000Z',
+      finished_at: null, max_executions: 500, total_executions: 4, runs: [],
+      items: [
+        item,
+        { ...item, outcome: 'skipped', reason: 'run_active', run_id: null, executions: 0, estimate: null },
+        { ...item, owner_kind: 'skill', host_agent: { id: UUID, name: null }, outcome: 'error',
+          message: 'boom', run_id: null, executions: 0, estimate: null },
+      ],
+    };
+    expect(EvalBatch.safeParse(batch).success).toBe(true);
+  });
+
+  it('estimate.executions 0 rejected', () => {
+    // Expect: a quoted estimate needs at least one execution (SA-2).
+    const q = { cost_usd: null, duration_ms: null };
+    expect(EvalRunCreateInput.safeParse({ estimate: { ...q, executions: 0 } }).success).toBe(false);
+    expect(EvalRunCreateInput.safeParse({ estimate: { ...q, executions: 1 } }).success).toBe(true);
   });
 });
