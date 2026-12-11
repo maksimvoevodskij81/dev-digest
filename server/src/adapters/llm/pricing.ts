@@ -5,6 +5,8 @@
 interface Price {
   in: number;
   out: number;
+  /** Higher rate once the prompt is longer than `overInputTokens` (Haiku 5.5). */
+  longPrompt?: { overInputTokens: number; in: number; out: number };
 }
 
 const PRICING: Record<string, Price> = {
@@ -20,7 +22,25 @@ const PRICING: Record<string, Price> = {
   'gpt-4o': { in: 2.5, out: 10.0 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
   'text-embedding-3-small': { in: 0.02, out: 0 },
-  // Anthropic
+  // Anthropic, first-party API list prices (claude-api reference, cached 2026-11-03).
+  // Exact ids only - never date-suffixed variants.
+  'claude-fable-5-2': { in: 8.0, out: 40.0 },
+  'claude-fable-5-1': { in: 10.0, out: 50.0 },
+  'claude-fable-5': { in: 10.0, out: 50.0 },
+  'claude-opus-5-5': { in: 4.0, out: 20.0 },
+  'claude-opus-5': { in: 5.0, out: 25.0 },
+  'claude-opus-4-8': { in: 5.0, out: 25.0 },
+  'claude-opus-4-7': { in: 5.0, out: 25.0 },
+  'claude-opus-4-6': { in: 5.0, out: 25.0 },
+  'claude-sonnet-5-5': { in: 2.0, out: 10.0 },
+  'claude-sonnet-5': { in: 2.0, out: 10.0 },
+  'claude-sonnet-4-6': { in: 3.0, out: 15.0 },
+  'claude-haiku-5-5': {
+    in: 0.1,
+    out: 0.5,
+    longPrompt: { overInputTokens: 100_000, in: 0.5, out: 2.5 },
+  },
+  'claude-haiku-4-5': { in: 1.0, out: 5.0 },
   'claude-3-5-sonnet-latest': { in: 3.0, out: 15.0 },
   'claude-3-5-haiku-latest': { in: 0.8, out: 4.0 },
   'claude-3-opus-latest': { in: 15.0, out: 75.0 },
@@ -37,5 +57,7 @@ const PRICING: Record<string, Price> = {
 export function estimateCost(model: string, tokensIn: number, tokensOut: number): number | null {
   const p = PRICING[model];
   if (!p) return null;
-  return (tokensIn * p.in + tokensOut * p.out) / 1_000_000;
+  // tokensIn may be a sum over repair attempts; the tier is a rough estimate then.
+  const rate = p.longPrompt && tokensIn > p.longPrompt.overInputTokens ? p.longPrompt : p;
+  return (tokensIn * rate.in + tokensOut * rate.out) / 1_000_000;
 }
