@@ -33,3 +33,35 @@ has no brief yet, has a saved Intent and a Blast radius; General Reviewer has
    Caption: After reload the brief is back at once: cached per head SHA, no new model call
 6. Click the Review focus item `server/src/modules/reviews/routes.ts:…`. Files changed opens on that file and line.
    Caption: One click opens Files changed on that exact file and line
+
+## Video 2 — Project Context: attach repo docs to agents and skills (lab)
+
+**Status:** ✅ recorded 2026-12-09 · [02-project-context.mp4](../../demo/lab-l05-sdd/02-project-context.mp4) · 100 s
+
+Added after the mentor review (the lab's Project Context part was missing from the video).
+
+**Preconditions:** repo `maksimvoevodskij81/dev-digest` synced on `main` with `docs/architecture/module-boundaries.md` (#11);
+skill `server-layering` exists; PR #14 (direct DB query in `reviews/routes.ts`) has a General Reviewer run with the doc attached.
+**Changes data:** attaches the doc to Security Reviewer and to the skill `server-layering`.
+
+1. Project Context page: every Markdown doc of the synced repo with its token count; search "module", open the doc preview.
+2. Attach it to **Security Reviewer** and, on the Skills tab of the panel, to the skill **server-layering** (only the path is stored, no version bump).
+3. Agent → Context tab (repo switched to dev-digest): the doc is checked, "1 selected · 221 tokens total".
+4. Skill editor → "Project context to use": the same doc is checked.
+5. PR #14 → Agent runs: the CRITICAL finding cites rule MB-1 from `module-boundaries.md`; the run trace lists the doc (221 tokens) with its exact text — no extra model call.
+
+## Video 3 — Lab + homework in one recording, per the mentor checklist (2:59)
+
+**Status:** ✅ recorded 2026-12-09 · [l05-lab-and-hw.mp4](../../demo/lab-l05-sdd/l05-lab-and-hw.mp4) · 179 s (Project Context part 140 s + Video 1, sped up x1.26)
+
+Mentor checklist (2026-12-09): (1) Project Context page, file content on the right, **Used by 0 → 1 → 2 agents**;
+(2) a run on a PR with the log line about attached context files and the docs in the prompt trace;
+(3) a skill with **2 files** linked to an agent with **1 own file → 3 files** in the run; (4) the PR Brief card.
+
+**Preconditions:** `module-boundaries.md`, `server/docs/README.md`, `reviewer-core/docs/README.md` attached to nobody;
+skill `server-layering` not linked to Security Reviewer.
+**Changes data:** attaches the MB doc to Security + Performance Reviewer, two READMEs to `server-layering`, links the skill
+to Security Reviewer, runs Security Reviewer on PR #14 (one model call).
+
+Result on camera: run log `project context: 3 attached, 0 skipped (260 tokens)`, `skills: server-layering@v1`;
+trace "Specs read": module-boundaries.md 221 · reviewer-core/docs/README.md 20 · server/docs/README.md 19 tokens.
