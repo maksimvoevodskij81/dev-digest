@@ -85,6 +85,41 @@
       "when": 1796199795040,
       "tag": "0011_needy_prodigy",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796755637131,
+      "tag": "0012_elite_microbe",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796828333247,
+      "tag": "0013_eval_runs_legacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796828389571,
+      "tag": "0014_soft_krista_starr",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796828400244,
+      "tag": "0015_ancient_rawhide_kid",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796899915604,
+      "tag": "0016_lively_taskmaster",
+      "breakpoints": true
     }
   ]
 }

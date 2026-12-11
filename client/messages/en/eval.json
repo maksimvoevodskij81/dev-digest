@@ -28,7 +28,34 @@
       "cost": "Cost"
     },
     "pass": "pass",
-    "fail": "fail"
+    "fail": "fail",
+    "agents": {
+      "agent": "Agent",
+      "model": "Model",
+      "version": "Version",
+      "date": "Date",
+      "casesPassed": "Cases passed",
+      "recallTrend": "Recall trend"
+    },
+    "neverRun": "never run",
+    "runAllAgents": "Run all agents",
+    "skipped": {
+      "no_active_cases": "Skipped: no active cases",
+      "missing_api_key": "Skipped: API key is missing",
+      "run_active": "Skipped: a run is already active"
+    },
+    "emptyState": "No agents with eval cases yet.",
+    "runAllEvals": "Run all evals",
+    "skills": {
+      "title": "Skills",
+      "skill": "Skill",
+      "host": "Host agent",
+      "recallLift": "Recall lift",
+      "helpedHurt": "{helped} helped · {hurt} hurt",
+      "ranAt": "Ran at",
+      "neverRun": "never run",
+      "noPairedRun": "No paired run yet"
+    }
   },
   "caseEditor": {
     "newCase": "New eval case",
@@ -55,7 +82,39 @@
     "invalidJson": "invalid JSON",
     "lastRunPassed": "Last run passed",
     "lastRunFailed": "Last run failed",
-    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s"
+    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s",
+    "fromFinding": "From finding",
+    "draftBanner": "Draft - confirm that this finding is a false positive",
+    "confirmToggle": "I confirm this finding is a false positive",
+    "diffReduced": "Diff reduced to {file} (PR diff too large)",
+    "noFiles": "No files for this PR yet - open the PR to load its files",
+    "outsideDiff": "This expectation points outside the diff. Fix the file or lines to save.",
+    "stalePreview": "PR changed, regenerate the preview",
+    "regenerate": "Regenerate",
+    "sourceLink": "Source: PR #{number}",
+    "sourceGone": "Source no longer available",
+    "editedDiff": "Diff edited - the case no longer matches the original PR diff",
+    "strict": "Strict (no extra findings allowed)",
+    "runOnSave": "Run on save",
+    "notesLabel": "Notes",
+    "statusDraft": "Draft",
+    "statusActive": "Active",
+    "cancel": "Cancel",
+    "lastResult": "Last result",
+    "expectations": {
+      "title": "Expectations",
+      "add": "Add expectation",
+      "remove": "Remove",
+      "kind": "Kind",
+      "mustFind": "Must find",
+      "mustNotFlag": "Must not flag",
+      "file": "File",
+      "startLine": "Start line",
+      "endLine": "End line",
+      "severity": "Severity",
+      "category": "Category",
+      "note": "Note"
+    }
   },
   "evalsTab": {
     "metricsTitle": "Eval metrics",
@@ -71,7 +130,18 @@
     "run": "Run",
     "running": "Running…",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "runAll": "Run all",
+    "draft": "Draft",
+    "confirm": "Confirm",
+    "resultLine": "expected {expected} · got {got}",
+    "emptyLabel": "No eval cases",
+    "viewDashboard": "View dashboard",
+    "summaryPassing": "{passed} of {total} passing",
+    "deleteConfirm": "Delete this eval case? This cannot be undone.",
+    "emptyState": "No eval cases yet. Turn a finding into an eval case or create one here.",
+    "hostAgent": "Host agent",
+    "noHostAgent": "No host agent available - link this skill to an agent first"
   },
   "page": {
     "crumbSkillsLab": "Skills Lab",
@@ -80,5 +150,247 @@
     "crumbEvals": "Evals",
     "crumbNewCase": "New case",
     "crumbEvalCase": "Eval case"
+  },
+  "finding": {
+    "turnInto": "Turn into eval case",
+    "acceptOrDismissFirst": "Accept or dismiss the finding first"
+  },
+  "runs": {
+    "columns": {
+      "ranAt": "Ran at",
+      "promptVersion": "Prompt version",
+      "model": "Model",
+      "dataset": "Dataset",
+      "scope": "Scope",
+      "status": "Status",
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding": "Grounding",
+      "casesPassed": "Cases passed",
+      "cost": "Cost"
+    },
+    "scope": {
+      "full": "Full",
+      "subset": "Subset"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "partial": "Partial",
+      "failed": "Failed"
+    },
+    "outcome": {
+      "pass": "Pass",
+      "fail": "Fail",
+      "error": "Error"
+    },
+    "compare": "Compare",
+    "selectHint": "Select two runs to compare",
+    "none": "No runs yet",
+    "detail": {
+      "title": "Run details",
+      "invalidCitations": "Invalid citations",
+      "trials": "Trials",
+      "duration": "Duration",
+      "expectedVsGot": "Expected vs got",
+      "matched": "Matched"
+    },
+    "costPartialHint": "{count, plural, one {# call} other {# calls}} reported no cost (timeout or error), so the real cost is at least this",
+    "estimatedCost": "Estimated {est} · actual {act}",
+    "estimatedDuration": "Estimated {est} · actual {act}",
+    "singleArm": "Single arm",
+    "singleArmNote": "This run has only one arm, so there is no with/without comparison",
+    "host": "Host agent",
+    "hostDeleted": "Host agent was deleted",
+    "skillDisabled": "Skill disabled",
+    "arm": {
+      "with": "With skill",
+      "without": "Without skill"
+    },
+    "effect": {
+      "helped": "Helped",
+      "hurt": "Hurt",
+      "no_effect_pass": "No effect (pass)",
+      "no_effect_fail": "No effect (fail)",
+      "error": "Error"
+    },
+    "caseEffects": {
+      "title": "Case effects",
+      "case": "Case",
+      "with": "With",
+      "without": "Without",
+      "effect": "Effect",
+      "trial": "Trial",
+      "sideBySide": "Side by side"
+    }
+  },
+  "compare": {
+    "title": "Compare runs",
+    "deltas": "Deltas",
+    "caseChanges": "Case changes",
+    "configChanges": "Config changes",
+    "promptDiff": "Prompt diff",
+    "differentCaseSets": "These runs used different case sets - deltas are not a fair comparison",
+    "promote": "Promote v{version}",
+    "promoteSkill": "Promote skill v{version}",
+    "alreadyCurrent": "Already current",
+    "promoteConfirm": "Promote this configuration as the current one?",
+    "diffTooLarge": "Prompt diff is too large to show",
+    "absent": "absent",
+    "skill": {
+      "title": "Skill lift",
+      "baseLift": "Base lift",
+      "headLift": "Head lift",
+      "delta": "Change",
+      "effectChanges": "Effect changes",
+      "absent": "Not in this run",
+      "single_arm": "Single arm",
+      "hostDiffers": "The host agent is different",
+      "olderSingleArm": "The older run has only one arm"
+    }
+  },
+  "trend": {
+    "range": {
+      "d7": "7 days",
+      "d30": "30 days",
+      "d90": "90 days",
+      "all": "All"
+    },
+    "tooltip": {
+      "ranAt": "Ran at",
+      "model": "Model",
+      "promptVersion": "Prompt version",
+      "dataset": "Dataset",
+      "cost": "Cost",
+      "trials": "Trials"
+    },
+    "mixedDatasets": "Points use different case sets (dataset {versions})",
+    "boundary": "Dataset changed",
+    "tableCaption": "Metric trend data"
+  },
+  "alert": {
+    "regression": "{metric} dropped {points} pts on {label} vs the previous comparable run"
+  },
+  "callout": {
+    "label": "Since the previous run",
+    "moved": "{metric} went {direction, select, up {up} other {down}} by {points} points ({base} to {head}) · {baseLabel} → {headLabel}",
+    "flat": "No change since the previous comparable run",
+    "datasetChanged": "The dataset changed ({base} cases to {head} cases), so there is no direct comparison",
+    "configChange": "{field}: {base} → {head}",
+    "regressed": "Regressed",
+    "fixed": "Fixed",
+    "errored": "Errored",
+    "more": "+{count} more",
+    "openCompare": "Open compare",
+    "metric": {
+      "recall": "Recall",
+      "precision": "Precision",
+      "grounding_pass_rate": "Grounding"
+    },
+    "direction": {
+      "up": "up",
+      "down": "down"
+    }
+  },
+  "runDialog": {
+    "title": "Run eval",
+    "trials": "Trials per case",
+    "executionsSkill": "{cases, plural, one {# case} other {# cases}} × {trials, plural, one {# trial} other {# trials}} × {arms} arms = {total} executions",
+    "executionsAgent": "{cases, plural, one {# case} other {# cases}} × {trials, plural, one {# trial} other {# trials}} = {total} executions",
+    "cost": "Estimated cost",
+    "duration": "Estimated duration",
+    "durationValue": "{min} min {sec} s",
+    "basisOwner": "Based on the last {count, plural, one {# run} other {# runs}} of this item with {model}",
+    "basisModel": "Based on the last {count, plural, one {# run} other {# runs}} with {model}",
+    "noHistory": "No history for {model} yet, so there is no estimate",
+    "start": "Start run",
+    "cancel": "Cancel",
+    "loading": "Calculating the estimate…",
+    "estimateFailed": "Could not calculate the estimate",
+    "retry": "Retry",
+    "skillDisabled": "This skill is disabled. The run will not use it.",
+    "blocking": {
+      "no_active_cases": "There are no active eval cases",
+      "missing_api_key": "The API key is missing",
+      "run_active": "A run is already active",
+      "too_many_executions": "Too many executions for one run",
+      "no_host_agent": "No agent is linked to this skill"
+    }
+  },
+  "runAll": {
+    "title": "Run all evals",
+    "open": "Run all evals",
+    "kind": {
+      "agent": "Agent",
+      "skill": "Skill"
+    },
+    "columns": {
+      "kind": "Kind",
+      "name": "Name",
+      "host": "Host agent",
+      "executions": "Executions",
+      "cost": "Cost",
+      "action": "Action"
+    },
+    "start": "Start all",
+    "skip": "Skipped",
+    "noHistory": "No history",
+    "openActiveRun": "Open active run",
+    "totals": {
+      "owners": "{count, plural, one {# item} other {# items}}",
+      "executions": "{count, plural, one {# execution} other {# executions}}",
+      "cost": "About {amount}",
+      "costAtLeast": "At least {amount} ({count, plural, one {# item has} other {# items have}} no history)",
+      "duration": "About {value}"
+    },
+    "limit": "The limit is {max} executions per batch",
+    "overLimit": "{total} executions is over the limit of {max}",
+    "nothing": "Nothing to run",
+    "confirm": "Confirm and start",
+    "cancel": "Cancel",
+    "conflict": "A batch is already running",
+    "result": {
+      "queued": "Queued",
+      "skipped": "Skipped",
+      "error": "Error"
+    }
+  },
+  "batch": {
+    "title": "Run all batch",
+    "latestTitle": "Latest batch",
+    "owner": "Owner",
+    "outcome": "Outcome",
+    "status": "Status",
+    "metrics": "Metrics",
+    "cost": "Cost",
+    "announce": "{owner}: {status}",
+    "state": {
+      "active": "Running",
+      "done": "Done",
+      "interrupted": "Interrupted"
+    },
+    "interrupted": "The batch was interrupted before it finished",
+    "deadline": "The batch took too long and was stopped"
+  },
+  "lift": {
+    "title": "Skill lift",
+    "with": "With skill",
+    "without": "Without skill",
+    "lift": "Lift",
+    "recall": "Recall",
+    "precision": "Precision",
+    "grounding": "Grounding",
+    "counts": {
+      "helped": "Helped",
+      "hurt": "Hurt",
+      "no_effect_pass": "No effect (pass)",
+      "no_effect_fail": "No effect (fail)",
+      "error": "Error"
+    },
+    "extraCost": "Extra cost per case: {amount}",
+    "basis": "{paired, plural, one {# paired case} other {# paired cases}}, {excluded, plural, one {# excluded} other {# excluded}}",
+    "noChange": "The skill changed no case outcome on this case set",
+    "none": "No lift data"
   }
 }

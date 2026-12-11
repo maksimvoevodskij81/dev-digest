@@ -82,7 +82,7 @@ function setup(opts: { storedIntent?: Intent; llmThrows?: boolean }) {
   const agents = { linkedSkills: async () => [] } as unknown as Container['agentsRepo'];
   const pull = { id: 'pr-1', repoId: 'r', number: 1, title: 'Add cache', base: 'main', headSha: 'h', body: null } as unknown as PullRow;
   const repoRow = { owner: 'o', name: 'n' } as never;
-  const exec = new ReviewRunExecutor(container, repo, agents);
+  const exec = new ReviewRunExecutor(container, repo, agents, { resolveForAgent: async () => [] });
   const jobs = [
     { agent: agent('a1'), runId: 'run-1' },
     { agent: agent('a2'), runId: 'run-2' },

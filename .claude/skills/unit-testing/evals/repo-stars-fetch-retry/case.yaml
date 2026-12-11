@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: repo-stars-fetch-retry
+expected_outcome: |
+  A deterministic vitest file for repo-stars.ts that follows the DevDigest unit-testing rules.
+context:
+  scaffold_script: place-files.sh

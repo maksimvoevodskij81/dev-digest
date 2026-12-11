@@ -1,6 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import type { Intent, Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import type { ResolvedProjectDoc } from '@devdigest/shared/contracts/project-context.js';
+import { reviewPullRequest, countBlockers, renderProjectDoc } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -9,6 +10,8 @@ import { REVIEW_STRATEGY } from './constants.js';
 import { activeSkillSections, skillsLogLine, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { IntentService } from '../intent/service.js';
+import { ProjectContextService } from '../project-context/service.js';
+import { projectContextLogLine } from '../project-context/helpers.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -46,6 +49,8 @@ export class ReviewRunExecutor {
     private container: Container,
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
+    // Injectable for tests; callers passing 3 args get the real service.
+    private projectContext: Pick<ProjectContextService, 'resolveForAgent'> = new ProjectContextService(container),
   ) {}
 
   /**
@@ -74,6 +79,14 @@ export class ReviewRunExecutor {
     // already emitted via runLog (fanned out → in each run's buffer); here we
     // mark the rows failed and persist the buffered log so it survives a reload.
     const failAll = async (msg: string) => {
+      runLog.info(
+        projectContextLogLine({
+          attached: 0,
+          skipped: 0,
+          tokens: 0,
+          note: 'not resolved: run failed before agent start',
+        }),
+      );
       for (const { runId, agent } of jobs) {
         await this.repo
           .completeAgentRun(runId, {
@@ -157,7 +170,13 @@ export class ReviewRunExecutor {
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
+    let resolved: ResolvedProjectDoc[] = [];
     try {
+      // Project Context FIRST: every terminal path (done/failed/cancelled) then
+      // has its one `project context:` line. Not gated by repo-intel (EC-18).
+      resolved = await this.resolveProjectContext(workspaceId, agent, repo, runLog);
+      const attached = resolved.filter((d) => d.status === 'attached');
+
       // Resolve the agent's LLM provider. (container.llm throws if the provider
       // key is missing — caught below and persisted as a failed run.)
       const llm = await runLog.step(
@@ -219,6 +238,10 @@ export class ReviewRunExecutor {
         ...(pull.body ? { prDescription: pull.body } : {}),
         // Intent Layer: omitted when unavailable (prompt unchanged).
         ...(intent ? { intent } : {}),
+        // Project Context docs (AC-26/AC-32): omitted when none attached.
+        ...(attached.length > 0
+          ? { projectDocs: attached.map((d) => ({ path: d.path, text: d.text ?? '' })) }
+          : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -294,7 +317,7 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        ...this.projectTraceFields(resolved),
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -323,11 +346,61 @@ export class ReviewRunExecutor {
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
+        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, resolved))
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
     }
+  }
+
+  /**
+   * Best-effort Project Context resolve: never fails the run. Writes exactly ONE
+   * `project context:` Live Log line (with a failure note when the resolver threw).
+   */
+  private async resolveProjectContext(
+    workspaceId: string,
+    agent: AgentRow,
+    repo: typeof schema.repos.$inferSelect,
+    runLog: RunLogger,
+  ): Promise<ResolvedProjectDoc[]> {
+    try {
+      const docs = await this.projectContext.resolveForAgent(workspaceId, agent.id, {
+        id: repo.id,
+        clonePath: repo.clonePath,
+      });
+      const attached = docs.filter((d) => d.status === 'attached');
+      runLog.info(
+        projectContextLogLine({
+          attached: attached.length,
+          skipped: docs.length - attached.length,
+          tokens: attached.reduce((n, d) => n + d.tokens, 0),
+        }),
+      );
+      return docs;
+    } catch (err) {
+      runLog.info(
+        projectContextLogLine({
+          attached: 0,
+          skipped: 0,
+          tokens: 0,
+          note: `not resolved: ${err instanceof Error ? err.message : String(err)}`,
+        }),
+      );
+      return [];
+    }
+  }
+
+  /**
+   * Trace fields for Project Context. Attached text = the EXACT block the prompt
+   * got (same reviewer-core renderer), so trace and prompt cannot drift.
+   */
+  private projectTraceFields(resolved: ResolvedProjectDoc[]): Pick<RunTrace, 'specs_read' | 'project_context'> {
+    return {
+      specs_read: resolved.filter((d) => d.status === 'attached').map((d) => d.path),
+      project_context: resolved.map((d) =>
+        d.status === 'attached' ? { ...d, text: renderProjectDoc(d.path, d.text ?? '') } : d,
+      ),
+    };
   }
 
   /**
@@ -451,6 +524,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     grounding: string,
     durationMs = 0,
+    resolved?: ResolvedProjectDoc[],
   ): RunTrace {
     return {
       config: {
@@ -466,7 +540,7 @@ export class ReviewRunExecutor {
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
-      specs_read: [],
+      ...(resolved ? this.projectTraceFields(resolved) : { specs_read: [] }),
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }

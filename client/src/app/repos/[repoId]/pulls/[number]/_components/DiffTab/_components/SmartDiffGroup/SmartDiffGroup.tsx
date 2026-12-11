@@ -16,6 +16,7 @@ export function SmartDiffGroup({
   reviewed,
   commenting,
   findings,
+  openFile,
 }: {
   role: SmartDiffRole;
   files: PrFile[];
@@ -25,6 +26,8 @@ export function SmartDiffGroup({
   reviewed: boolean;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  /** Deep-link target, set only on the group that holds the file. */
+  openFile?: { path: string; line: number | null } | null;
 }) {
   const t = useTranslations("prReview");
   return (
@@ -44,6 +47,7 @@ export function SmartDiffGroup({
           files={files}
           commenting={commenting}
           findings={findings}
+          openFile={openFile}
           defaultOpen={collapsed ? false : undefined}
         />
       ) : null}

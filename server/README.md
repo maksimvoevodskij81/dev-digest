@@ -74,6 +74,9 @@ flowchart TB
   subgraph Blast["Blast radius"]
     blast["blast<br/>/pulls/:id/blast"]
   end
+  subgraph ProjectContext["Project Context"]
+    projectContext["project-context<br/>/repos/:id/project-context/(docs|doc|attached-to|attachments)<br/>/agents/:id/project-context · /skills/:id/project-context"]
+  end
   subgraph Agents["Agents"]
     agents["agents<br/>/agents · /agents/:id"]
   end
@@ -86,6 +89,98 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+### Project Context
+
+Markdown docs of a repo clone (specs, docs, insights) that an agent or skill can attach to its runs.
+Documents are read-only (no create/edit/delete route). Attachments are `(owner, path)` pairs; they do
+not bump the agent version. Resolved document text is a service API for the run executor only,
+there is no HTTP route for it.
+
+| Route | Notes |
+|-------|-------|
+| `GET /repos/:id/project-context/docs` | list; `status: not_cloned` when there is no clone |
+| `GET /repos/:id/project-context/doc?path=` | preview (truncated for big files); 404 if the path is not listed |
+| `GET /repos/:id/project-context/attached-to?path=` | owners a doc is attached to |
+| `PUT /repos/:id/project-context/attachments` | toggle one `(owner, path)`; 422 if unlisted or over 512 KB |
+| `GET`/`PUT /agents/:id/project-context` | `?repoId=` on GET; PUT body `{repo_id, paths, detach}` (2 MB body limit) |
+| `GET`/`PUT /skills/:id/project-context` | same as agents |
+
+`PROJECT_CONTEXT_ROOTS` (optional) is a JSON array of globs relative to the clone root, for example
+`PROJECT_CONTEXT_ROOTS='["**/{specs,docs,insights}/**/*.md","adr/**/*.md"]'`. Default:
+`["**/{specs,docs,insights}/**/*.md"]`. Supported glob syntax: `**`, `*`, `?`, `{a,b}`. Anything else
+fails config validation and the error names the bad glob.
+
+### Brief
+
+PR Why + Risk Brief: a short summary, risk areas and review focus for one pull request, cached per PR.
+
+| Route | Notes |
+|-------|-------|
+| `GET /pulls/:id/brief` | cache only, **never calls the model**; `brief: null` if none yet; `stale: true` when the PR head moved since generation; 404 for an unknown PR |
+| `POST /pulls/:id/brief` | generate (or join the running generation of the same PR), ONE structured model call, then cache; 422 if the PR has no changed files; rate limited to 10 per minute per client (429) |
+
+Budget: 8,000 tokens per call in total (prompt <= 5,700, output <= 2,000, 300 kept for one repair). The prompt is
+trimmed in a fixed order (specs, linked issue, description, blast callers, hunk headers, files) and the
+trimmed parts are listed in `meta.truncated`. Missing inputs (intent, blast, specs, ...) are listed in
+`meta.missing`; the model is the `risk_brief` feature model from Settings.
+
+### Eval pipeline
+
+Eval cases (a PR diff plus expected findings) per agent or skill, run through the real reviewer with the frozen config,
+scored, compared, and promoted. Module: `modules/eval` (routes -> case/run/query service -> repository).
+
+| Route | Notes |
+|-------|-------|
+| `GET`/`POST /agents/:id/eval-cases`, `/skills/:id/eval-cases` | list / create (201); 422 with the reasons; cap 200 per owner |
+| `GET`/`PUT`/`DELETE /eval-cases/:id` | one case; DELETE is 204 |
+| `POST /eval-cases/:id/confirm` | draft -> active; repeat is a no-op |
+| `GET /findings/:id/eval-draft` | preview of a case built from a finding (not stored) |
+| `POST /agents/:id/eval-runs`, `/skills/:id/eval-runs` | 202 `EvalRunSummary`; body optional (`case_ids`, `trials` 1-5, `host_agent_id` for skills); 409 `conflict` if the owner has an active run; 422 `missing_api_key` / `no_active_cases` |
+| `GET /eval-runs/active` | queued/running runs, all owners (client polling) |
+| `GET /eval-runs/:id`, `GET /eval-runs/compare?base=&head=` | run detail / compare (same owner only, else 422) |
+| `POST /eval-runs/:id/promote` | restore the run's frozen config as a new version; 422 "Already current" if equal |
+| `GET /agents/:id/eval-overview?days=7\|30\|90\|all`, `/skills/:id/eval-overview` | trend, latest run, deltas (default 30) |
+| `GET /eval-dashboard` | every agent with its latest full run, plus recent agent runs |
+| `GET /agents/:id/eval-estimate`, `/skills/:id/eval-estimate` | read-only quote for a start: `?trials=1-5`, `?case_ids=a,b` (comma separated uuids), `?host_agent_id=` (skills). Executions, cost, duration, basis, `blocking` reason. Never writes, never calls the model; 422 for `trials` > 5 |
+| `GET /eval-run-all/plan` | one row per agent / skill with its estimate or skip reason, plus totals and the 500-execution cap |
+| `POST /eval-run-all` | body `{ "confirm": true }` is required (no body or `false` -> 422). 202 with one row per owner (queued / skipped / error); 409 `batch_active` `{ batch_id }` if a batch is running; 422 `too_many_executions` if the frozen inputs exceed 500 (nothing is written) |
+| `GET /eval-batches/current` | array with 0 or 1 batch: the active one, else the latest done / interrupted one, with all items |
+| `GET /eval-batches/:id` | one batch report (404 if unknown or from another workspace) |
+
+An id from another workspace is 404. Run `pnpm verify:l06` for the no-Docker, no-key proof (scoring, snapshot, contract sync).
+
+Single instance: runs execute in the API process, and the boot reaper (`app.ts`) fails every queued/running run left by a
+dead process. A second API instance on the same DB would have its live runs reaped. Timeouts: adapters cannot abort a call,
+so a timed-out execution is stored as `error: "timeout"` and the executor waits for the in-flight call before the next
+trial (the model call may still bill).
+
+Operational limits:
+- L1 Runs are in-process only: no queue, no resume after restart (reaped as failed).
+- L2 One active run per owner (409 otherwise).
+- L3 At most 100 executions (cases x trials) per run; at most 200 cases per owner.
+- L4 Executions run sequentially, one at a time.
+- L5 Frozen inputs only: no repo map, callers, intent or project docs reach the model.
+- L6 Skill runs need a linked host agent (the skill is judged inside that agent).
+- L7 Cost is null if the provider reports none for any execution.
+- L8 Cases keep a copy of the diff; they do not follow the PR when it changes (stale preview -> 409).
+- L9 Promote restores prompt/model/provider/strategy (agents) or the skill version; it never changes links.
+- L10 Template-era `eval_runs` rows are kept in `eval_runs_legacy` and are not read.
+- L11 Single workspace today; ids are still scoped by workspace.
+- L-P1 Run all runs its batch in-process, one run after another, each with a deadline. A timed-out provider call cannot be cancelled, so it may still run (and bill) while the next run starts. One active batch per workspace (DB partial unique index); a restart marks an active batch `interrupted` (its queued runs fail) and the report stays readable. Skill runs are paired (with / without the skill), so a skill run costs twice the executions.
+
+Scoring limitations (the rule is "same file + overlapping line range", pure code, no model; spec 2026-12-09-eval-pipeline):
+- S1 Location, not meaning: a finding about a different problem on the same lines counts as "found". Recall measures "the agent pointed at the right place", not "the agent explained the right bug".
+- S2 Wide ranges over-match: a finding that cites lines 1-200 overlaps almost every expectation in that file; one wide finding can be TP for several expectations.
+- S3 Partial labels: findings that match no expectation are ignored (unless strict), so precision is "precision on labelled locations", not global precision. Good new findings and new false positives in unlabelled code are both invisible.
+- S4 Duplicates are not punished: two findings on the same `must_find` are both TP.
+- S5 One finding can satisfy several `must_find` expectations that are close together.
+- S6 Severity and category are not scored: a critical bug reported as a suggestion still counts as found.
+- S7 Line drift: expectations are tied to the frozen diff; a case is only valid for that diff. Re-freezing a diff needs the expectations to be checked again.
+- S8 Grounding is a separate gate: findings dropped as invalid citations never reach scoring, so a model that cites wrong lines loses recall AND shows invalid citations.
+- S9 Full-file finding kinds (`secret_leak`, `lethal_trifecta`, `phantom`, `hook`) pass grounding by file only, but scoring still needs overlapping lines.
+- S10 Non-determinism: one trial per case is noisy; small deltas (1 case) may be noise. Trials (AC-29) reduce, not remove, that noise.
+- S11 Small dataset: 8 cases is a minimum for the exercise, not a production dataset (homework).
 
 ## Environment
 

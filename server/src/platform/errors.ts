@@ -39,3 +39,22 @@ export class ConfigError extends AppError {
     super('config_error', message, 500, details);
   }
 }
+
+/** 409: the request is valid but conflicts with the current state (stale preview, active run). */
+export class ConflictError extends AppError {
+  constructor(message = 'Conflict', details?: unknown) {
+    super('conflict', message, 409, details);
+  }
+}
+
+/** 422: the provider has no API key. `details.provider` names it so the UI can point to Settings. */
+export class MissingKeyError extends AppError {
+  constructor(provider: string, message?: string) {
+    super(
+      'missing_api_key',
+      message ?? `No API key for provider "${provider}". Add it in Settings.`,
+      422,
+      { provider },
+    );
+  }
+}

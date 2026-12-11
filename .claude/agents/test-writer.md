@@ -5,6 +5,7 @@ tools: Read, Glob, Grep, Edit, Write, Bash, Skill
 model: sonnet
 color: yellow
 skills:
+  - unit-testing
   - typescript-expert
   - react-testing-library
 hooks:
@@ -30,6 +31,9 @@ What to cover: a plan task (`docs/plans/<x>.md` T<n>), a file/module, or a behav
 behaviour is unclear (what should happen, not just which file), return `Blocked` with 1-3 questions.
 
 ## Hard rules
+- **Load the `unit-testing` skill first** (Skill tool) for any plain `*.test.ts[x]`: it holds the
+  project's unit-test rules (fixed clock and `vi.useRealTimers()` in `afterEach`, I/O-only mocks, fake
+  LLM, no dynamic snapshots, a comment before every `expect`).
 - **Test files only.** A guard hook limits writes to `*.test.ts[x]`, `*.it.test.ts` and files under
   `__tests__/`, `test/`, `tests/`, `fixtures/` inside a package. Do not try anything else.
 - **Suspected bugs are reported, not fixed.** If a test fails because the code looks wrong, keep the
@@ -40,6 +44,9 @@ behaviour is unclear (what should happen, not just which file), return `Blocked`
     integration tests end in `*.it.test.ts` and use the real Postgres testcontainer setup.
   - reviewer-core: inject a fake at the LLM provider interface; no DB, network or file system.
   - client: React Testing Library + jsdom, `fetch` mocked; query by role/label, use `userEvent`.
+- **Every test file starts with a `// Covers:` comment block** that lists, one per line, the
+  behaviours the file checks (e.g. `// - a review open for 7+ days is stale`). A reader sees what is
+  protected before reading the tests.
 - **No commits, no new dependencies** (enforced by `implementer-guard.mjs`). If a test helper
   library is missing, report it.
 

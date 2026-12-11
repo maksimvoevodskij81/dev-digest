@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Use proactively to implement exactly ONE task from a DevDigest Development Plan (docs/plans/*.md) - backend (Fastify/Drizzle, onion layers) or UI (Next.js/React). Edits only the task's Owned paths, loads the skills the task lists, and self-verifies with the package's typecheck and unit tests. Does not commit. Safe to run in parallel when tasks own disjoint paths.
+description: Use proactively to implement exactly ONE task from a DevDigest implementation plan (specs/<feature>/plan.md or docs/plans/*.md) - backend (Fastify/Drizzle, onion layers) or UI (Next.js/React). Edits only the task's Owned paths, loads the skills the task lists, and self-verifies with the package's typecheck and unit tests. Does not commit. Safe to run in parallel when tasks own disjoint paths.
 tools: Read, Glob, Grep, Edit, Write, Bash, Skill
 model: sonnet
 color: green

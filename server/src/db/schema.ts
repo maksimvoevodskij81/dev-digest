@@ -25,6 +25,7 @@ export * from './schema/ci';
 export * from './schema/runs';
 export * from './schema/ops';
 export * from './schema/repo-intel';
+export * from './schema/project-context';
 
 import { users, workspaces, workspaceMembers, settings } from './schema/core';
 import { repos } from './schema/repos';
@@ -34,10 +35,11 @@ import { skills, skillVersions } from './schema/skills';
 import { agents, agentVersions, agentSkills } from './schema/agents';
 import { memory, conventions } from './schema/knowledge';
 import { codeChunks, symbols, references, onboarding } from './schema/context';
-import { evalCases, evalRuns, conformanceChecks, composedReviews } from './schema/eval';
+import { evalCases, evalDatasets, evalBatches, evalBatchItems, evalRuns, evalRunResults, conformanceChecks, composedReviews } from './schema/eval';
 import { ciInstallations, ciRuns } from './schema/ci';
 import { agentRuns, runTraces, multiAgentRuns } from './schema/runs';
 import { jobs, installedPlugins, digests } from './schema/ops';
+import { projectDocAttachments } from './schema/project-context';
 import {
   repoIndexState,
   fileEdges,
@@ -72,7 +74,11 @@ export const schema = {
   references,
   onboarding,
   evalCases,
+  evalDatasets,
+  evalBatches,
+  evalBatchItems,
   evalRuns,
+  evalRunResults,
   conformanceChecks,
   composedReviews,
   ciInstallations,
@@ -89,4 +95,5 @@ export const schema = {
   fileFacts,
   fileRank,
   repoMapCache,
+  projectDocAttachments,
 };

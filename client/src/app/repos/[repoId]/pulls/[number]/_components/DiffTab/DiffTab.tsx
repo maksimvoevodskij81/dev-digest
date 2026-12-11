@@ -17,7 +17,8 @@ import { notify } from "@/lib/toast";
 import type { PrFile } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
 import { SmartDiffGroup } from "./_components/SmartDiffGroup";
-import { buildGroupView, selectLatestFindings } from "./helpers";
+import { resolveDiffPath } from "@/lib/diff-path";
+import { buildGroupView, groupForPath, selectLatestFindings } from "./helpers";
 
 interface DiffTabProps {
   prId: string | null;
@@ -25,9 +26,11 @@ interface DiffTabProps {
   files: PrFile[];
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  /** Deep link (`?file=&line=`): open and scroll to this file/line. */
+  focus?: { file: string; line: number | null } | null;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, focus }: DiffTabProps) {
   const t = useTranslations("prReview");
   const { data: comments } = usePrComments(prId);
   const { data: reviews } = usePrReviews(prId);
@@ -84,6 +87,16 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
     [smart, files, order],
   );
   const grouped = order === "role" && groups !== null;
+  // Resolve the link path to the real diff path. In role mode hold the focus until
+  // smart-diff is known, so the list does not remount after the scroll.
+  const focusPath = React.useMemo(
+    () => (focus ? resolveDiffPath(focus.file, files.map((f) => f.path)) : null),
+    [focus, files],
+  );
+  const smartPending = order === "role" && smart === undefined && !smartError;
+  const openFile =
+    focus && focusPath && !smartPending ? { path: focusPath, line: focus.line } : null;
+  const focusGroup = openFile && groups ? groupForPath(groups, openFile.path) : null;
   const toggleCount = commentCount + findingsCount;
 
   return (
@@ -130,10 +143,11 @@ export function DiffTab({ prId, filesCount, files, canComment }: DiffTabProps) {
             reviewed={reviewed}
             commenting={commenting}
             findings={findingsApi}
+            openFile={focusGroup === g ? openFile : null}
           />
         ))
       ) : (
-        <DiffViewer files={files} commenting={commenting} findings={findingsApi} />
+        <DiffViewer files={files} commenting={commenting} findings={findingsApi} openFile={openFile} />
       )}
     </section>
   );

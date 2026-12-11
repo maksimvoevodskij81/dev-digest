@@ -9,7 +9,7 @@ import type { FindingRecord } from "@devdigest/shared";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { worstSeverity } from "../findings";
 import { type Line } from "../helpers";
-import { s, fs, lineRowFor, lineSignFor, lineBarFor } from "../styles";
+import { s, fs, focusRow, lineRowFor, lineSignFor, lineBarFor } from "../styles";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
 
@@ -21,6 +21,7 @@ export function CodeLine({
   findings,
   renderFinding,
   show,
+  highlighted,
 }: {
   ln: Line;
   path: string;
@@ -30,6 +31,8 @@ export function CodeLine({
   renderFinding?: (f: FindingRecord) => React.ReactNode;
   /** Whether finding cards are shown (bar + label show regardless). */
   show?: boolean;
+  /** Marks the deep-linked line. */
+  highlighted?: boolean;
 }) {
   const t = useTranslations();
   const [hover, setHover] = React.useState(false);
@@ -57,7 +60,12 @@ export function CodeLine({
       onMouseLeave={() => setHover(false)}
     >
       <div
-        style={worstColor ? { ...lineRowFor(ln.kind), ...lineBarFor(worstColor) } : lineRowFor(ln.kind)}
+        data-new-line={ln.newNo ?? undefined}
+        data-focus-target={highlighted ? "true" : undefined}
+        style={{
+          ...(worstColor ? { ...lineRowFor(ln.kind), ...lineBarFor(worstColor) } : lineRowFor(ln.kind)),
+          ...(highlighted ? focusRow : null),
+        }}
       >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (

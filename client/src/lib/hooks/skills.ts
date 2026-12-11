@@ -2,9 +2,10 @@
    versions/restore, import preview, and agent ↔ skill links (ordered). */
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { AgentSkillLink, Skill } from "@devdigest/shared";
+import type { Agent, AgentSkillLink, Skill } from "@devdigest/shared";
+import { useAgents } from "./agents";
 import type {
   AgentSkillCounts,
   SkillCreateInput,
@@ -169,4 +170,20 @@ export function useSetAgentSkills(agentId: string) {
       qc.invalidateQueries({ queryKey: skillKeys.agentCounts });
     },
   });
+}
+
+/** Agents that link `skillId` (L06 skill evals host picker). No server endpoint lists them, so
+    read each agent's links with the same key as `useAgentSkillLinks` (shared cache). */
+export function useSkillLinkedAgents(skillId: string) {
+  const agents = useAgents();
+  const list: Agent[] = agents.data ?? [];
+  const links = useQueries({
+    queries: list.map((a) => ({
+      queryKey: skillKeys.agentLinks(a.id),
+      queryFn: () => api.get<AgentSkillLink[]>(`/agents/${a.id}/skills`),
+    })),
+  });
+  const loading = agents.isLoading || links.some((q) => q.isLoading);
+  const linked = list.filter((_, i) => links[i]?.data?.some((l) => l.skill_id === skillId));
+  return { linked, loading };
 }

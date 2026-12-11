@@ -15,6 +15,9 @@
 export {
   assemblePrompt,
   wrapUntrusted,
+  renderProjectDoc,
+  PROJECT_CONTEXT_CITE_RULE,
+  type ProjectDocPart,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';

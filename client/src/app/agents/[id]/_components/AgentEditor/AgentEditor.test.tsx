@@ -46,10 +46,11 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByText("Save agent")).toBeInTheDocument();
   });
 
-  it("has exactly the Config and Skills tabs", () => {
+  it("has the Config, Skills and Evals tabs", () => {
     renderWithIntl(<AgentEditor agent={AGENT} tab="config" onTab={() => {}} />);
-    const tabs = screen.getAllByRole("button").filter((b) => ["Config", "Skills"].includes(b.textContent ?? ""));
-    expect(tabs.map((b) => b.textContent)).toEqual(["Config", "Skills"]);
-    expect(screen.queryByText("Evals")).toBeNull();
+    const tabs = screen
+      .getAllByRole("button")
+      .filter((b) => ["Config", "Skills", "Evals"].includes(b.textContent ?? ""));
+    expect(tabs.map((b) => b.textContent)).toEqual(["Config", "Skills", "Evals"]);
   });
 });

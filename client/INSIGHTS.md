@@ -13,12 +13,16 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-24 · Per-run data on the PR page (cost, tokens) comes from `usePrRuns(prId)`, already loaded by page.tsx; child components call the same hook (shared React Query key `["pr-runs", prId]`) or get props from page.tsx — no new request · evidence: client/src/app/repos/[repoId]/pulls/[number]/page.tsx:46 (usePrRuns)
 - 2026-12-02 · Derived PR data that changes when reviews change goes UNDER the reviews key (`["reviews", prId, "smart-diff"]`): every existing `invalidateQueries({queryKey: ["reviews", prId]})` (finding accept, run done) then refreshes it by prefix, no new wiring · evidence: client/src/lib/hooks/smart-diff.ts:12 (useSmartDiff)
 - 2026-11-22 · `SeverityBadge` from `@devdigest/ui` already takes a `count` prop and `SEV[level].c` gives the severity color; reuse them for any per-severity UI instead of a new badge · evidence: client/src/vendor/ui/primitives/Badge.tsx:52 (SeverityBadge)
+- 2026-12-09 · Any test that renders `FindingCard` now needs the `eval` messages in its intl provider (the Turn into eval case button); without them next-intl logs MISSING_MESSAGE (noise, not a failure) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx (TurnIntoEvalButton)
+- 2026-12-10 · A kit `Modal` (position fixed, zIndex 50) rendered inside a muted FindingCard (`opacity: 0.6`) shows translucent and UNDER the sticky PR header: opacity < 1 creates a stacking context that traps the fixed child. Render modals opened from inside cards/lists with `createPortal(..., document.body)` · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/_components/TurnIntoEvalButton/TurnIntoEvalButton.tsx
 
 ## Tool & Library Notes
+- 2026-12-08 · `pnpm test -- <path>` does NOT filter in client (the whole suite runs); for one file use `pnpm exec vitest run <path>` · evidence: client/package.json (test script)
 - 2026-12-02 · jsdom's `File` has no `arrayBuffer()`: component tests of file uploads must mock the byte-reading helper (e.g. `fileToBase64`) with `vi.mock("./helpers", async (orig) => ({...await orig(), fileToBase64: …}))`, keeping the real size checks · evidence: client/src/app/skills/_components/SkillsListView/_components/ImportSkillModal/ImportSkillModal.test.tsx
 - 2026-12-02 · `@devdigest/ui` `Toggle` has no aria-label prop and the kit `Modal`/`Drawer` × is hard-coded "Close" and ignores Esc; wrap Toggle in a `<label>` with visually hidden i18n text · evidence: client/src/app/skills/_components/SkillsListView/_components/SkillCard/SkillCard.tsx (label + srOnly)
 - 2026-12-02 · The UI kit has no `--success` CSS variable (it silently resolves to nothing); the green token is `var(--ok)` · evidence: client/src/vendor/ui/styles.css:34
 - 2026-11-22 · `@testing-library/user-event` is not installed in client; component tests use `fireEvent` from `@testing-library/react` (adding user-event means a lockfile change via pnpm) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx:2
+- 2026-12-10 · The kit `Drawer` has zIndex 50, below a kit `Modal` overlay (60): a drawer opened from inside a modal renders under it; wrap it in its own portal layer with `position: relative; zIndex: 70` · evidence: client/src/app/evals/_components/EvalDashboardView/_components/RunAllModal/RunAllModal.tsx
 
 ## Decisions
 - 2026-12-02 · Agent Skills tab uses `Toggle` (not the design's checkbox): the link saves immediately (switch semantics) and checklist crit 37 says "тоггл"; when the design and the mentor checklist disagree, the checklist wins · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx, docs/lab2/skills-spec.md §10 D3
@@ -29,13 +33,18 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 
 ## Recurring Errors & Fixes
 - 2026-12-02 · `next dev` answers 500 "Jest worker encountered 2 child process exceptions, exceeding retry limit" for some routes while others work: the compile workers died (here under memory pressure while test suites ran in parallel) — not a code bug; kill the :3000 process and restart `pnpm dev` · evidence: client/next.config.mjs (dev server), session 2026-12-02
+- 2026-12-09 · `ProjectContextView.test.tsx` fails ~1 in 3 FULL `pnpm test` runs (7 tests at once, ~46 ms) but passes 6/6 alone - a load/order flake, not a code bug; re-run before treating it as a regression · evidence: client/src/app/repos/[repoId]/project-context/_components/ProjectContextView/ProjectContextView.test.tsx:1
+- 2026-12-10 · CORRECTION of the 2026-12-09 ProjectContextView entry: it was a real test bug, not a flake. The test mocks `lib/repo-context` under two specifiers (`@/lib/repo-context` and a relative path); vitest uses whichever resolves first, and the relative mock lacked `useRepoNotFound` -> "No useRepoNotFound export is defined on the mock". When one module is mocked under two paths, give both mocks the same exports. Read the first error line in CI before calling a test flaky · evidence: client/src/app/repos/[repoId]/project-context/_components/ProjectContextView/ProjectContextView.test.tsx:20
 
 ## Session Notes
+- 2026-12-08 · L05 Project Context UI (page, picker, Context tabs, trace) + PR Brief card and Files changed deep link · appended 1 entry (vitest path filter); client 328/328
 - 2026-12-08 · L04 HW BlastCard on Overview + useBlastRadius/useResyncBlast hooks · nothing new (follows existing hook/card patterns); client tests 234/234
 - 2026-11-22 · L01 severity counters in FindingsPanel (counts + click-to-filter + clear) · appended 3 entries (ui badge reuse, no user-event, active-counter decision); client tests 42/42 pass
 - 2026-11-24 · L01 Run Cost Badge (RunCostBadge in PR list, verdict banner, trace drawer) · appended 2 entries (shared runs cache, lab placement decision); client tests 56/56
 - 2026-12-02 · L02 Skills Lab pages, agent Skills tab, trace token badge + pr-self-review fixes · appended 6 entries (extensionAlias, .dd-md typography, jsdom File, Toggle/Modal a11y gaps, Toggle decision, concurrent optimistic edits); client tests 135/135
 - 2026-12-02 · HW2 Conventions page, cards, create-skill modal · appended 1 entry (Next dev worker crash = restart); client tests 171/171
 - 2026-12-02 · L03 Intent card + Smart Diff DiffTab (groups, findings in diff, toggles) via subagents · appended 3 entries (stale data hides errors, reviews-prefix key, --ok token); client tests 217/217
+- 2026-12-09 · L06 Eval Pipeline UI (cases panel, editor, compare, dashboards); ProjectContextView flake noted.
+- 2026-12-10 · L06 fixes (Case Editor portal, sub-cent cost, ProjectContextView mock) + eval parity UI (callout, run dialog, Run all, batch panel, lift panel) · appended 3 entries (portal from muted card, ProjectContextView correction, Drawer under Modal)
 
 ## Open Questions

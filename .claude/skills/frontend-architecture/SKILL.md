@@ -32,7 +32,7 @@ Sources and rationale: [README.md](README.md).
 | Server data (queries/mutations) | `src/lib/hooks/<domain>.ts`, exported from `src/lib/hooks/index.ts` |
 | HTTP client | `src/lib/api.ts` only |
 | App-wide pure utils | `src/lib/<name>.ts` (e.g. `github-urls.ts`, `model-label.ts`) |
-| Shared types / Zod contracts | `src/vendor/shared/contracts/` — NEW file, never edit existing ones (mirror in `server/`) |
+| Shared types / Zod contracts | `src/vendor/shared/contracts/` — prefer a NEW file; an additive edit is allowed when made identically in BOTH copies (`server/` + `client/`) in one commit, checked by `server/test/vendor-shared-sync.test.ts` (root `AGENTS.md`) |
 | UI strings | `client/messages/en/<area>.json` |
 
 `_` prefix = private folder: Next.js never turns it into a route.

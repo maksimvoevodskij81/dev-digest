@@ -1,6 +1,19 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff, SmartDiffRole } from "@devdigest/shared";
-import { buildGroupView, selectLatestFindings } from "./helpers";
+import { buildGroupView, groupForPath, selectLatestFindings } from "./helpers";
+
+describe("groupForPath", () => {
+  const groups = [
+    { role: "core", files: [{ path: "src/a.ts" }] },
+    { role: "boilerplate", files: [{ path: "pnpm-lock.yaml" }] },
+  ];
+  it("finds the group holding the path", () => {
+    expect(groupForPath(groups, "pnpm-lock.yaml")?.role).toBe("boilerplate");
+  });
+  it("returns null when absent", () => {
+    expect(groupForPath(groups, "nope.ts")).toBeNull();
+  });
+});
 
 function finding(id: string): FindingRecord {
   return {

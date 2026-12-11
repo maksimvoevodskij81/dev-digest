@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: stale-review-clock
+expected_outcome: |
+  The user case from L06 step 2: tests for isReviewStale with a fake clock, real timers restored,
+  the unit itself not mocked, and a behaviour comment before every expect.
+context:
+  scaffold_script: place-files.sh

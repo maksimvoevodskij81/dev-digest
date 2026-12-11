@@ -98,11 +98,23 @@
       "title": "Skill not found",
       "body": "It may have been deleted."
     },
+    "projectContext": {
+      "heading": "Project context to use",
+      "hint": "Attach Markdown documents from the active repository. Saving does not create a new skill version."
+    },
     "tabs": {
       "config": "Config",
       "preview": "Preview",
-      "versioning": "Versioning"
-    }
+      "versioning": "Versioning",
+      "evals": "Evals"
+    },
+    "runOnEvals": "Run on evals"
+  },
+  "evalsTab": {
+    "hostLabel": "Host agent",
+    "hostHelp": "The skill is tested inside this agent, with only this skill attached.",
+    "noHostAgent": "Link this skill to an agent first",
+    "loadingAgents": "Loading agents…"
   },
   "config": {
     "title": "Configuration",

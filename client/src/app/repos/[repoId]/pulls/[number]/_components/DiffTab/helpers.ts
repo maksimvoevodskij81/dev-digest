@@ -22,6 +22,11 @@ export function selectLatestFindings(reviews: ReviewRecord[]): FindingRecord[] {
   return [...latest.values()].flatMap((r) => r.findings);
 }
 
+/** The group that holds `path` (null when no group has it). */
+export function groupForPath<G extends { files: { path: string }[] }>(groups: G[], path: string): G | null {
+  return groups.find((g) => g.files.some((f) => f.path === path)) ?? null;
+}
+
 /** Maps server groups onto `pr.files`; null when any file is missing from the smart diff. */
 export function buildGroupView(smart: SmartDiff, files: PrFile[]): GroupView[] | null {
   const byPath = new Map(files.map((f) => [f.path, f]));

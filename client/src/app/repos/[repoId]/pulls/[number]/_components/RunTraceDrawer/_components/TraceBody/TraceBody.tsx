@@ -16,6 +16,9 @@ import { PromptBlock } from "../PromptBlock";
 import { SkillsPromptBlock } from "./_components/SkillsPromptBlock";
 import { FindingsSection } from "../FindingsSection";
 import { Row, Stat } from "../atoms";
+import { ProjectContextTrace } from "./_components/ProjectContextTrace";
+import { s as pc } from "./_components/ProjectContextTrace/styles";
+import { chipsFor } from "./_components/ProjectContextTrace/helpers";
 
 export function TraceBody({
   trace,
@@ -29,6 +32,9 @@ export function TraceBody({
 }) {
   const t = useTranslations("runs");
   const stats = trace.stats;
+  const chips = chipsFor(trace);
+  const [openChip, setOpenChip] = React.useState<string | null>(null);
+  const openChipText = chips.find((c) => c.path === openChip)?.text ?? null;
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -48,14 +54,36 @@ export function TraceBody({
           </Row>
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
-              {trace.specs_read.length === 0 ? (
+              {chips.length === 0 ? (
                 <span style={s.specsNone}>{t("trace.config.none")}</span>
               ) : (
-                trace.specs_read.map((sp, i) => (
-                  <span key={i} className="mono" style={s.spec}>
-                    {sp}
-                  </span>
-                ))
+                chips.map((c, i) =>
+                  c.text != null && c.tokens != null ? (
+                    <button
+                      key={`${i}:${c.path}`}
+                      type="button"
+                      className="mono"
+                      style={pc.chip}
+                      aria-expanded={openChip === c.path}
+                      aria-label={t(openChip === c.path ? "trace.projectContext.chipClose" : "trace.projectContext.chipLabel", {
+                        path: c.path,
+                        count: c.tokens,
+                      })}
+                      onClick={() => setOpenChip((o) => (o === c.path ? null : c.path))}
+                    >
+                      {c.path} · {t("trace.projectContext.tokens", { count: c.tokens })}
+                    </button>
+                  ) : (
+                    <span key={`${i}:${c.path}`} className="mono" style={s.spec}>
+                      {c.path}
+                    </span>
+                  ),
+                )
+              )}
+              {openChipText != null && (
+                <pre className="mono" style={{ ...pc.pre, width: "100%" }} data-testid="config-doc-text">
+                  {openChipText}
+                </pre>
               )}
             </div>
           </Row>
@@ -93,7 +121,9 @@ export function TraceBody({
         {trace.prompt_assembly.repo_map != null && (
           <PromptBlock label={t("trace.prompt.repoMap")} text={trace.prompt_assembly.repo_map} color={PROMPT_COLORS.repoMap} />
         )}
-        {trace.prompt_assembly.specs != null && (
+        {trace.project_context ? (
+          <ProjectContextTrace docs={trace.project_context} color={PROMPT_COLORS.specs} />
+        ) : trace.prompt_assembly.specs != null && (
           <PromptBlock label={t("trace.prompt.specs")} text={trace.prompt_assembly.specs} color={PROMPT_COLORS.specs} />
         )}
         {trace.prompt_assembly.callers != null && (
