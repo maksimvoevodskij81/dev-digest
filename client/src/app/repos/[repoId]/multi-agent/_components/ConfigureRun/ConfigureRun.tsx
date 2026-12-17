@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Button } from "@devdigest/ui";
+import { Button, Card, SelectInput } from "@devdigest/ui";
 import { useAgents, usePulls, usePullDetail, useRunEstimate, useStartMultiReview } from "../../../../../../lib/hooks";
 import { formatCost } from "../../../../../../components/run-cost-badge/format";
 import { MULTI_AGENT_MAX_AGENTS as MAX_AGENTS } from "@devdigest/shared/contracts/multi-agent";
@@ -49,40 +49,56 @@ export function ConfigureRun({
     );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 640 }}>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 720, fontSize: 14 }}>
       <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {t("pr")}
-        <select value={prId} onChange={(e) => setPrId(e.target.value)}>
-          <option value="">{t("prPlaceholder")}</option>
-          {pulls.data?.map((p) => (
-            <option key={p.id ?? p.number} value={p.id ?? ""} disabled={!p.id}>
-              #{p.number} {p.title}
-            </option>
-          ))}
-        </select>
+        <SelectInput
+          mono={false}
+          value={prId}
+          onChange={setPrId}
+          options={[
+            { value: "", label: t("prPlaceholder") },
+            ...(pulls.data ?? []).flatMap((p) => (p.id ? [{ value: p.id, label: `#${p.number} ${p.title}` }] : [])),
+          ]}
+        />
       </label>
 
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend>{t("agents", { max: MAX_AGENTS })}</legend>
+        <legend style={{ padding: 0, marginBottom: 4 }}>{t("agents", { max: MAX_AGENTS })}</legend>
         {agents.data?.length === 0 && <div>{t("noAgents")}</div>}
         {agents.data?.map((a) => {
             const checked = agentIds.includes(a.id);
             const row = byAgent.get(a.id);
             const e = row && formatEstimate({ duration_ms: row.mean_duration_ms, cost_usd: row.mean_cost_usd }, formatCost);
             return (
-              <div key={a.id} style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                <label>
+              <div
+                key={a.id}
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  padding: "8px 0",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              >
+                <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={checked}
                     disabled={!checked && agentIds.length >= MAX_AGENTS}
-                    onChange={() => setAgentIds((ids) => toggleAgent(ids, a.id))}
-                  />{" "}
-                  {a.name}
-                  {!a.enabled && ` (${t("disabled")})`}
+                    onChange={() => setAgentIds(toggleAgent(agentIds, a.id))}
+                  />
+                  <span>
+                    {a.name}{" "}
+                    <span style={{ color: "var(--text-muted)", fontSize: 12 }}>
+                      {a.enabled ? a.model : `${a.model} · ${t("disabled")}`}
+                    </span>
+                  </span>
                 </label>
                 {checked && row && (
-                  <span style={{ fontSize: 12 }}>
+                  <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     {row.sample_size === 0 ? (
                       t("noHistory")
                     ) : (
@@ -107,14 +123,14 @@ export function ConfigureRun({
         </div>
       )}
 
-      {emptyDiff && <div role="alert">{t("emptyDiff")}</div>}
-      {start.isError && <div role="alert">{t("startError")}</div>}
+      {emptyDiff && <div role="alert" style={{ color: "var(--warn)" }}>{t("emptyDiff")}</div>}
+      {start.isError && <div role="alert" style={{ color: "var(--crit)" }}>{t("startError")}</div>}
 
       <div>
         <Button kind="primary" disabled={!canStart} loading={start.isPending} onClick={onStart}>
           {t("start", { count: agentIds.length })}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }
