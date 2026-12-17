@@ -71,6 +71,7 @@ function setup(opts: { storedIntent?: Intent; llmThrows?: boolean }) {
   const getIntent = vi.fn(async () => opts.storedIntent);
   const upsertIntent = vi.fn(async () => undefined);
   const repo = {
+    markRunStarted: async () => true,
     insertReview: async () => ({ id: 'review-1' }),
     insertFindings: async () => [],
     markReviewed: async () => undefined,

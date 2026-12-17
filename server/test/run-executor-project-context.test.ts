@@ -81,6 +81,7 @@ function setup(opts: { resolve?: () => Promise<ResolvedProjectDoc[]>; repoIntel?
   } as unknown as Container;
   const traces: RunTrace[] = [];
   const repo = {
+    markRunStarted: async () => true,
     insertReview: async () => ({ id: 'review-1' }),
     insertFindings: async () => [],
     markReviewed: async () => undefined,

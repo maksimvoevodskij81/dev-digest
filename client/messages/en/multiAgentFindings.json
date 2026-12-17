@@ -1,0 +1,28 @@
+{
+  "deletedAgent": "Deleted agent",
+  "runDeleted": "This run was deleted. Its findings are not available.",
+  "noFindingsYet": "No findings yet",
+  "noFindings": "This agent found no problems.",
+  "failed": "This agent failed: {error}",
+  "failedNoError": "This agent failed.",
+  "selectFinding": "Select a finding to see its details.",
+  "listLabel": "Findings",
+  "status": {
+    "queued": "queued",
+    "running": "running",
+    "done": "done",
+    "failed": "failed",
+    "cancelled": "cancelled",
+    "deleted": "run deleted"
+  },
+  "state": { "accepted": "accepted", "dismissed": "dismissed" },
+  "detail": {
+    "suggestion": "Suggested fix",
+    "noSuggestion": "No suggested fix",
+    "accept": "Accept",
+    "dismiss": "Dismiss",
+    "learn": "Learn",
+    "learnHint": "Available with Memory",
+    "lines": "lines {start}-{end}"
+  }
+}

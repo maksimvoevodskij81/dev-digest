@@ -1,3 +1,5 @@
+import PQueue from 'p-queue';
+import { MULTI_AGENT_CONCURRENCY } from '@devdigest/shared/contracts/multi-agent.js';
 import type { Container } from '../../platform/container.js';
 import type { Intent, Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import type { ResolvedProjectDoc } from '@devdigest/shared/contracts/project-context.js';
@@ -121,34 +123,53 @@ export class ReviewRunExecutor {
     // Intent Layer: computed (or read from pr_intent) ONCE for all agents.
     const intent = await this.buildIntent(workspaceId, pull, repo, diff, runLog);
 
-    for (const { agent, runId } of jobs) {
-      const agentStart = Date.now();
-      logger?.info(
-        { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
-        `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
-      );
-      try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
-        logger?.info(
-          {
-            runId,
-            agent: agent.name,
-            findings: outcome.findings.length,
-            grounding: outcome.grounding,
-            durationMs: Date.now() - agentStart,
-          },
-          `review: agent "${agent.name}" done — ${outcome.findings.length} finding(s)`,
-        );
-      } catch (err) {
-        // runOneAgent already persisted the failure/cancel (status + error +
-        // trace) and completed the bus; here we only log at the run level.
-        const cancelled = err instanceof RunCancelledError;
-        logger?.[cancelled ? 'info' : 'error'](
-          { runId, agent: agent.name, err: (err as Error).message, durationMs: Date.now() - agentStart },
-          `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
-        );
-      }
-    }
+    // Bounded pool: at most MULTI_AGENT_CONCURRENCY agents in flight; the rest stay
+    // `queued` (started_at null). Each job catches its own errors, so one failure
+    // never rejects the pool.
+    const queue = new PQueue({ concurrency: MULTI_AGENT_CONCURRENCY });
+    await Promise.all(
+      jobs.map(({ agent, runId }) =>
+        queue.add(async () => {
+          // False = cancelled while queued (the DB row is already final): never call the
+          // LLM. A failed started_at write is logged but does not cost the user the run.
+          const started = await this.repo.markRunStarted(workspaceId, runId).catch((err: Error) => {
+            logger?.error({ runId, err: err.message }, 'review: could not set started_at');
+            return true;
+          });
+          if (!started) {
+            this.container.runBus.complete(runId);
+            return;
+          }
+          runLog.forRun(runId, { agent: agent.name }).info('Agent slot acquired');
+          const agentStart = Date.now();
+          logger?.info(
+            { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
+            `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
+          );
+          try {
+            const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
+            logger?.info(
+              {
+                runId,
+                agent: agent.name,
+                findings: outcome.findings.length,
+                grounding: outcome.grounding,
+                durationMs: Date.now() - agentStart,
+              },
+              `review: agent "${agent.name}" done — ${outcome.findings.length} finding(s)`,
+            );
+          } catch (err) {
+            // runOneAgent already persisted the failure/cancel (status + error +
+            // trace) and completed the bus; here we only log at the run level.
+            const cancelled = err instanceof RunCancelledError;
+            logger?.[cancelled ? 'info' : 'error'](
+              { runId, agent: agent.name, err: (err as Error).message, durationMs: Date.now() - agentStart },
+              `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
+            );
+          }
+        }),
+      ),
+    );
   }
 
   /** Execute a single agent's review against a PR, streaming progress. */
