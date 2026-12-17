@@ -46,6 +46,7 @@
     "retry": "Retry",
     "loading": "Loading CI runs…",
     "emptyLink": "Export an agent to CI",
+    "emptyFiltered": "No runs match these filters.",
     "loadMore": "Load more",
     "openActions": "Open in GitHub Actions",
     "refreshResult": "{ingested, plural, one {# new run} other {# new runs}}, {duplicates, plural, one {# already known} other {# already known}}, {rejected, plural, one {# rejected} other {# rejected}}",
