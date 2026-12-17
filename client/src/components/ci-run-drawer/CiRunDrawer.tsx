@@ -6,17 +6,17 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Drawer } from "@devdigest/ui";
 import type { CiRunDetail } from "@devdigest/shared/contracts/ci-export";
-import { safeHttpsUrl } from "../../../../../../components/ci-runs-table";
+import { useRepos } from "../../lib/hooks/core";
+import { safeHttpsUrl } from "../ci-runs-table";
 
 export interface CiRunDrawerProps {
   run: CiRunDetail;
-  /** Repo id resolved from the run's full name; null when DevDigest does not know the repo. */
-  repoId: string | null;
   onClose: () => void;
 }
 
-export function CiRunDrawer({ run, repoId, onClose }: CiRunDrawerProps) {
+export function CiRunDrawer({ run, onClose }: CiRunDrawerProps) {
   const t = useTranslations("ci.runs.detail");
+  const repoId = useRepos().data?.find((r) => r.full_name === run.repo)?.id;
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);

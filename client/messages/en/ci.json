@@ -166,7 +166,7 @@
     "publish": "Publish to CI",
     "update": "Update CI",
     "noRepo": "Connect a repository first",
-    "empty": "Not deployed to CI yet. Use “Publish to CI” to open a PR that adds the workflow + agent config.",
+    "empty": "Not deployed to CI yet. Use “Add to CI” to open a PR that adds the workflow + agent config.",
     "installed": "installed {date}",
     "installations": "Installations",
     "columns": {

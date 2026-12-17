@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState, ErrorState, Skeleton, SelectInput } from "@devdigest/ui";
 import { AppShell } from "../../../../components/app-shell";
+import { CiRunDrawer } from "../../../../components/ci-run-drawer";
 import { CiRunsTable } from "../../../../components/ci-runs-table";
 import { useAgents } from "../../../../lib/hooks/agents";
 import { useRepos } from "../../../../lib/hooks/core";
 import { useCiRuns, useRefreshCiRuns } from "../../../../lib/hooks/ci";
-import { CiRunDrawer } from "./_components/CiRunDrawer";
 
 const srOnly = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } as const;
 
@@ -27,7 +27,6 @@ export function CiRunsView() {
 
   const items = runs.data?.items ?? [];
   const open = items.find((r) => r.id === openId);
-  const repoId = open ? (repos?.find((r) => r.full_name === open.repo)?.id ?? null) : null;
   const firstAgent = agents?.[0]?.id;
   const emptyHref = firstAgent ? `/agents/${firstAgent}?tab=ci&wizard=1` : "/agents";
 
@@ -100,7 +99,7 @@ export function CiRunsView() {
           </Button>
         )}
       </div>
-      {open && <CiRunDrawer run={open} repoId={repoId} onClose={() => setOpenId(null)} />}
+      {open && <CiRunDrawer run={open} onClose={() => setOpenId(null)} />}
     </AppShell>
   );
 }

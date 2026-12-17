@@ -38,6 +38,7 @@ export function useCiInstallations(agentId: string | null | undefined) {
     queryKey: ["ci-installations", agentId],
     queryFn: () => api.get<CiInstallationDetail[]>(`/agents/${agentId}/ci/installations`),
     enabled: !!agentId,
+    staleTime: 0, // `out_of_date` depends on agent and skill edits made in other tabs
   });
 }
 

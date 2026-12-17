@@ -9,6 +9,9 @@ describe("resolveEditorTab", () => {
   it("?tab=evals resolves", () => {
     expect(resolveEditorTab("evals")).toBe("evals");
   });
+  it("?tab=ci resolves", () => {
+    expect(resolveEditorTab("ci")).toBe("ci");
+  });
   it("falls back to config for missing or unknown values", () => {
     expect(resolveEditorTab(null)).toBe("config");
     expect(resolveEditorTab(undefined)).toBe("config");
