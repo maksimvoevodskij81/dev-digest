@@ -1,0 +1,14 @@
+{
+  "deletedAgent": "deleted agent",
+  "runDeleted": "run deleted",
+  "viewTrace": "View trace",
+  "cost": "Cost",
+  "duration": "Duration",
+  "status": {
+    "queued": "Queued",
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  }
+}
