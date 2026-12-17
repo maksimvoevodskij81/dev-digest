@@ -3,7 +3,7 @@
 **Verdict for T1 to T14: PASS.** All 59 acceptance criteria in this scope are done. One non-functional item, NF-7 (accessibility), is still partial.
 **T15 and T16: not started, not covered by this verdict.** AC-58 to AC-62 are not yet proven, so the feature has not been proven on real GitHub Actions.
 
-Branch `feat/export-to-ci`, range `e26e298..c5f34b9`. Date 2026-12-17.
+Branch `feat/export-to-ci`, range `db43b78..8520f53`. Date 2026-12-17.
 
 | Status | Count | AC |
 |---|---|---|
@@ -12,7 +12,10 @@ Branch `feat/export-to-ci`, range `e26e298..c5f34b9`. Date 2026-12-17.
 | not yet proven (T15/T16) | 5 | AC-58, AC-59, AC-60, AC-61, AC-62 |
 
 ### After this verdict
-Commit `c02f429` fixes gap 2. The main session reproduced it in the browser: with focus inside the "Replace your edits?" dialog, one Esc closed the wizard and lost the edit. Now Esc closes only the dialog and the edit stays. Client checks after the fix: typecheck passes, 527 tests pass. The verifier has not reviewed this commit. It added lines to `ExportWizard.tsx` and `ExportWizard.test.tsx`, so later line numbers in those two files moved.
+Commit `429bdcf` fixes gap 2. The main session reproduced it in the browser: with focus inside the "Replace your edits?" dialog, one Esc closed the wizard and lost the edit. Now Esc closes only the dialog and the edit stays. Client checks after the fix: typecheck passes, 527 tests pass. The verifier has not reviewed this commit. It added lines to `ExportWizard.tsx` and `ExportWizard.test.tsx`, so later line numbers in those two files moved.
+
+### After the rebase onto feature A (T16)
+The branch was rebased onto `origin/main` (`db43b78`) after this report. Commit ids here are the new ones; the verifier checked the same changes before the rebase. The migration is now `0018_bored_pride.sql`, with the same SQL as before.
 
 ### Path prefixes
 All paths start at the repo root.
@@ -30,70 +33,70 @@ I opened every cited test. Unit and client tests passed in my own run. "IT" test
 ### Traceability: acceptance criteria
 | AC | Tasks | Status | Evidence (code; test) | Commit |
 |---|---|---|---|---|
-| AC-1 | T13, T14 | done | `W/ExportWizard.tsx:81`; `WT:68`, `AE/_components/CiTab/CiTab.test.tsx:69` | 3058268, 9f3c426 |
-| AC-2 | T6, T13 | done | `W/useExportWizard.ts:87-129`; `WT:78` (Back keeps repo and edit, no export call), `st/ci-export-service.test.ts:43` | 3058268, 8053cad |
-| AC-3 | T13 | done | `W/_components/TargetStep/TargetStep.tsx:24-34`; `WT:68`. It lists disabled linked skills too, but export skips them (`ci/export-service.ts:156`) | 3058268 |
-| AC-4 | T13 | done | `W/constants.ts:12`; `WT:73` | 3058268 |
-| AC-5 | T6, T8, T13 | done | `ci/export-service.ts:166`; `st/ci-routes.test.ts:59` (422), `WT:74-75` | 8053cad, eae0fe2, 3058268 |
-| AC-6 | T4, T13 | done | `ci/bundle.ts:19-29`; `st/ci-bundle.test.ts:21`, `WT:78`. Workflow name is always `devdigest-<slug>.yml`, as the plan chose | 3ebf0c6, 3058268 |
-| AC-7 | T4, T6, T13 | done | `ci/bundle.ts:25`, `ci/export-service.ts:61`; `st/ci-bundle.test.ts:33`, `st/ci-export-service.test.ts:74`, `WT:163` | 3ebf0c6, 8053cad, 3058268 |
-| AC-8 | T13 | done | `W/helpers.ts:37-39,42-87`, event text now matched on the raw line (`:75,83`). `W/helpers.test.ts:27-96` has a test for each rule of AC-29 to AC-33; `:76` covers ` #` in block and one-line `run`. `WT:108` (warning, Continue enabled), `WT:116` (readable text). Accepted limits are listed under the gaps | 3058268, f5a0da2, 8d27b11, c5f34b9 |
-| AC-9 | T1, T13 | done | `ci-export.ts:18`; `st/ci-export-contract.test.ts:17,22`, `WT:123` | 3c3ac6a, 3058268 |
-| AC-10 | T1, T13 | done | `ci-export.ts:19`, `W/constants.ts:6-10`; `WT:135` selects `none`. The default is in code but not asserted directly | 3c3ac6a, 3058268 |
-| AC-11 | T13 | done | `W/useExportWizard.ts:62-79`; `WT:135` | 3058268 |
-| AC-12 | T13 | done | `W/_components/InstallStep/InstallStep.tsx:24-33`; `WT:163,181` | 3058268 |
-| AC-13 | T6 | done | `ci/export-service.ts:83-102,167`; `st/ci-export-service.test.ts:74,89`. Mock GitHub only | 8053cad |
-| AC-14 | T6 | done | `ci/export-service.ts:91-93`; `st/ci-export-service.test.ts:95` | 8053cad |
-| AC-15 | T4, T6, T13 | done | `ci/export-service.ts:72-76`; `st/ci-bundle.test.ts:47`, `st/ci-export-service.test.ts:124` (0 GitHub calls) | 3ebf0c6, 8053cad |
-| AC-16 | T6, T13 | done | `ci/export-service.ts:106-122`, `InstallStep.tsx:49-56`; IT `st/ci-export.it.test.ts:41,52`; `WT:181` | 8053cad, 3058268 |
-| AC-17 | T6, T13 | done | `InstallStep.tsx:52`; `WT:195-198` (name only, no input) | 3058268 |
-| AC-18 | T6, T13 | done | `ci/export-service.ts:221-230`; `st/ci-export-service.test.ts:103,114`, `WT:163` | 8053cad, 3058268 |
-| AC-19 | T4, T6 | done | `ci/manifest.ts:41-61`; `st/ci-manifest.test.ts:59` (round trip) | 3ebf0c6 |
-| AC-20 | T4, T6, T8 | done | `ci/manifest.ts:51-55`, before any write; `st/ci-manifest.test.ts:73`, `WT:219` | 3ebf0c6, 8053cad |
-| AC-21 | T4 | done | `ci/manifest.ts:42-50` copies 7 named fields; `st/ci-manifest.test.ts:84`. Weak test: its fixture has no secret to leak | 3ebf0c6 |
-| AC-22 | T4 | done | `ci/workflow.ts:68,71`; `st/ci-workflow.test.ts:56,75` | 3ebf0c6 |
-| AC-23 | T1, T3, T4 | done | `ci/workflow.ts:78`, `ar/index.ts:33`; `st/ci-workflow.test.ts:65`, `ar/run.test.ts:265,280,292` | 3ebf0c6, f8177ec |
-| AC-24 | T4 | done | `ci/workflow.ts:44`; `st/ci-workflow.test.ts:19` | 3ebf0c6 |
-| AC-25 | T2, T6 | done | `ci/helpers.ts:14-17`; `st/ci-helpers.test.ts:12`, IT `st/ci-export.it.test.ts:41` (1, 1, 2) | a64ecf3, 8053cad |
-| AC-26 | T3, T4 | done | `ci/workflow.ts:72-79`, `ar/context.ts:85,108-115`; `st/ci-workflow.test.ts:65`, `ar/context.test.ts:11` | 3ebf0c6, f8177ec |
-| AC-27 | T3 | done | `ar/run.ts:161,193`; `ar/run.test.ts:250,368` (exit 1) | f8177ec |
-| AC-28 | T3 | done | `ar/run.test.ts:368` (CRITICAL gives 1), `:376` (WARNING gives 0). No SUGGESTION-only case | f8177ec |
-| AC-28a | T14 | done | `AE/_components/CiTab/_components/FailOnSelect/FailOnSelect.tsx:13-21`; `CiTab.test.tsx:103` | 9f3c426 |
-| AC-28b | T13, T14 | done | `InstallStep.tsx:54-55`, `InstallationsList.tsx:40`, `CiTab.tsx:70`; `WT:196`, `CiTab.test.tsx:82-83`. Install shows it only after the export succeeds | 3058268, 9f3c426 |
-| AC-29 | T4 | done | `ci/workflow.ts:36`; `st/ci-workflow.test.ts:37` | 3ebf0c6 |
-| AC-30 | T4 | done | `ci/workflow.ts:43,63-64`; `st/ci-workflow.test.ts:27` | 3ebf0c6 |
-| AC-31 | T4 | done | `ci/workflow.ts:73`; `st/ci-workflow.test.ts:59`, `ar/artifact.test.ts:45`. Real logs wait for AC-61 | 3ebf0c6, f8177ec |
-| AC-32 | T4 | done | `ci/constants.ts:25-29`; `st/ci-workflow.test.ts:43`. The coordinator compared the 3 SHAs with their tags through the GitHub API: all match. I did not repeat it | 3ebf0c6 |
-| AC-33 | T4 | done | `ci/workflow.ts:71`; `st/ci-workflow.test.ts:51` | 3ebf0c6 |
-| AC-34 | T4 | done | `ci/workflow.ts:56`; `st/ci-workflow.test.ts:23` (text only) | 3ebf0c6 |
-| AC-35 | T3 | done | Title wrapped in `pr-title`: `ar/run.ts:149`; `ar/run.test.ts:215` asserts title, body and diff blocks plus the guard. The runner never fetches comments (`ar/github.ts`) | f8177ec, f5a0da2 |
-| AC-36 | T4 | done | `ci/workflow.ts:49-51,58`; `st/ci-workflow.test.ts:22,24` | 3ebf0c6 |
-| AC-37 | T5, T7 | done | No push route in `ci/routes.ts:30-68`; `st/ci-ingest-service.test.ts:38`, IT `st/ci-ingest.it.test.ts:62` | e2da1ee, fa07bfc |
-| AC-38 | T1, T7, T8 | done | `ci/ingest-helpers.ts:53-58`; `st/ci-ingest-helpers.test.ts:46`, IT `st/ci-ingest.it.test.ts:70` (0 rows). The 422 is a code in `rejected[]`; the refresh call returns 200. Fits the pull channel | 3c3ac6a, fa07bfc |
-| AC-39 | T5, T7 | done | `ci/ingest-helpers.ts:70-86`; `st/ci-ingest-helpers.test.ts:41,64`, IT `st/ci-ingest.it.test.ts:70` | fa07bfc |
-| AC-40 | T1, T3, T7 | done | `ar/artifact.ts:48-71`; `ar/artifact.test.ts:38,45`, `ar/run.test.ts:388` | f8177ec |
-| AC-41 | T2, T7 | done | `ci/ingest-service.ts:142`, `ci/runs-repository.ts:124-169`. IT `st/ci-ingest.it.test.ts:80` (one row each, installation, agent, repo, PR, SHA, URL, model, duration, findings), `:106` (failed `ci_runs` insert leaves no agent run and no trace), `:121` (known PR linked). Model, duration and findings count are asserted on `ci_runs`, not on `agent_runs` | a64ecf3, fa07bfc, 8d27b11 |
-| AC-42 | T2, T7 | done | Unique index `server/src/db/schema/ci.ts:73`, `ci/ingest-service.ts:91,98`; IT `st/ci-ingest.it.test.ts:80,97`. The race branch at `:98` has no test | a64ecf3, fa07bfc, 8d27b11 |
-| AC-43 | T7 | done | `ci/ingest-helpers.ts:113-137`; `st/ci-ingest-helpers.test.ts:85`. `runner_version` is in code but not asserted | fa07bfc |
-| AC-44 | T7 | done | `ci/runs-repository.ts:129`; IT `st/ci-ingest.it.test.ts:91,93`: a counts-only artifact is stored with the installation's agent | fa07bfc, 8d27b11 |
-| AC-45 | T2, T7 | done | `ci/ingest-service.ts:140,146`; IT `st/ci-ingest.it.test.ts:80-93`: repo, PR number, SHA and URL stored, `prId` null | fa07bfc, 8d27b11 |
-| AC-46 | T8, T11, T12 | done | `client/src/vendor/ui/nav.ts:26`, `RT/CiRunsTable.tsx:23`; `RT/CiRunsTable.test.tsx:28,48` | 2a1d1fa, d54b48b |
-| AC-47 | T9, T12 | done | `RV/CiRunsView.tsx:59,80-93`; `RV/CiRunsView.test.tsx:57,63,70,95` | 37537cb, d54b48b |
-| AC-48 | T11, T12 | done | `client/src/components/ci-run-drawer/CiRunDrawer.tsx:39-60`; `RV/CiRunsView.test.tsx:116`, `RT/CiRunsTable.test.tsx:48` | 2a1d1fa, d54b48b, 9f3c426 |
-| AC-49 | T7, T11 | done | `RT/helpers.ts:4`; `RT/helpers.test.ts:5`, `RT/CiRunsTable.test.tsx:31`; IT `st/ci-ingest.it.test.ts:90` (null kept) | 2a1d1fa, fa07bfc |
-| AC-50 | T8, T9, T12 | done | `ci/runs-repository.ts:177-178`; `RV/CiRunsView.test.tsx:79`, `client/src/lib/hooks/ci.test.tsx:65`. No test runs the SQL filter | 37537cb, d54b48b |
-| AC-51 | T14 | done | `AE/constants.ts:16`, `CiTab.tsx:50-94`, `InstallationsList.tsx:37-52`; `CiTab.test.tsx:77,120`, `AE/helpers.test.ts:12`. Target and date columns not asserted | 9f3c426 |
-| AC-52 | T14 | done | `CiTab.tsx:50,73`; `CiTab.test.tsx:69` | 9f3c426 |
-| AC-53 | T6, T13, T14 | done | `ci/helpers.ts:20`; IT `st/ci-export.it.test.ts:66`, `CiTab.test.tsx:95`, `WT:211`. See risk 2 | 8053cad, 9f3c426 |
-| AC-54 | T10, T12-T14 | done | No hard-coded UI text seen in the new components; `WT:116` reads a real warning text | f561bef, f5a0da2, 8d27b11 |
-| AC-55 | T2, T6, T8, T9 | done | `st/ci-routes.test.ts:46-81` (404, 422); IT `st/ci-ingest.it.test.ts:135`, `st/ci-export.it.test.ts:60` (other workspace). Preview, export and refresh are scoped in code (`ci/export-service.ts:148,164`, `ci/runs-repository.ts:85`) without their own cross-workspace test | eae0fe2, 8053cad |
-| AC-56 | T1, T16 | done | `st/vendor-shared-sync.test.ts`: 19 passed. Again after the rebase (AC-58) | 3c3ac6a |
-| AC-57 | all | done | Typecheck and unit tests green in 3 packages at `8d27b11`. The runner sources did not change after the coordinator's build, so `agent-runner/dist/index.js` (14:20:46) is still current | all |
+| AC-1 | T13, T14 | done | `W/ExportWizard.tsx:81`; `WT:68`, `AE/_components/CiTab/CiTab.test.tsx:69` | 3e06f3b, 5c3bfcd |
+| AC-2 | T6, T13 | done | `W/useExportWizard.ts:87-129`; `WT:78` (Back keeps repo and edit, no export call), `st/ci-export-service.test.ts:43` | 3e06f3b, 9da96c6 |
+| AC-3 | T13 | done | `W/_components/TargetStep/TargetStep.tsx:24-34`; `WT:68`. It lists disabled linked skills too, but export skips them (`ci/export-service.ts:156`) | 3e06f3b |
+| AC-4 | T13 | done | `W/constants.ts:12`; `WT:73` | 3e06f3b |
+| AC-5 | T6, T8, T13 | done | `ci/export-service.ts:166`; `st/ci-routes.test.ts:59` (422), `WT:74-75` | 9da96c6, 23eac31, 3e06f3b |
+| AC-6 | T4, T13 | done | `ci/bundle.ts:19-29`; `st/ci-bundle.test.ts:21`, `WT:78`. Workflow name is always `devdigest-<slug>.yml`, as the plan chose | f3af17f, 3e06f3b |
+| AC-7 | T4, T6, T13 | done | `ci/bundle.ts:25`, `ci/export-service.ts:61`; `st/ci-bundle.test.ts:33`, `st/ci-export-service.test.ts:74`, `WT:163` | f3af17f, 9da96c6, 3e06f3b |
+| AC-8 | T13 | done | `W/helpers.ts:37-39,42-87`, event text now matched on the raw line (`:75,83`). `W/helpers.test.ts:27-96` has a test for each rule of AC-29 to AC-33; `:76` covers ` #` in block and one-line `run`. `WT:108` (warning, Continue enabled), `WT:116` (readable text). Accepted limits are listed under the gaps | 3e06f3b, 9d4bdbf, 3c33b90, 8520f53 |
+| AC-9 | T1, T13 | done | `ci-export.ts:18`; `st/ci-export-contract.test.ts:17,22`, `WT:123` | 6ff26c8, 3e06f3b |
+| AC-10 | T1, T13 | done | `ci-export.ts:19`, `W/constants.ts:6-10`; `WT:135` selects `none`. The default is in code but not asserted directly | 6ff26c8, 3e06f3b |
+| AC-11 | T13 | done | `W/useExportWizard.ts:62-79`; `WT:135` | 3e06f3b |
+| AC-12 | T13 | done | `W/_components/InstallStep/InstallStep.tsx:24-33`; `WT:163,181` | 3e06f3b |
+| AC-13 | T6 | done | `ci/export-service.ts:83-102,167`; `st/ci-export-service.test.ts:74,89`. Mock GitHub only | 9da96c6 |
+| AC-14 | T6 | done | `ci/export-service.ts:91-93`; `st/ci-export-service.test.ts:95` | 9da96c6 |
+| AC-15 | T4, T6, T13 | done | `ci/export-service.ts:72-76`; `st/ci-bundle.test.ts:47`, `st/ci-export-service.test.ts:124` (0 GitHub calls) | f3af17f, 9da96c6 |
+| AC-16 | T6, T13 | done | `ci/export-service.ts:106-122`, `InstallStep.tsx:49-56`; IT `st/ci-export.it.test.ts:41,52`; `WT:181` | 9da96c6, 3e06f3b |
+| AC-17 | T6, T13 | done | `InstallStep.tsx:52`; `WT:195-198` (name only, no input) | 3e06f3b |
+| AC-18 | T6, T13 | done | `ci/export-service.ts:221-230`; `st/ci-export-service.test.ts:103,114`, `WT:163` | 9da96c6, 3e06f3b |
+| AC-19 | T4, T6 | done | `ci/manifest.ts:41-61`; `st/ci-manifest.test.ts:59` (round trip) | f3af17f |
+| AC-20 | T4, T6, T8 | done | `ci/manifest.ts:51-55`, before any write; `st/ci-manifest.test.ts:73`, `WT:219` | f3af17f, 9da96c6 |
+| AC-21 | T4 | done | `ci/manifest.ts:42-50` copies 7 named fields; `st/ci-manifest.test.ts:84`. Weak test: its fixture has no secret to leak | f3af17f |
+| AC-22 | T4 | done | `ci/workflow.ts:68,71`; `st/ci-workflow.test.ts:56,75` | f3af17f |
+| AC-23 | T1, T3, T4 | done | `ci/workflow.ts:78`, `ar/index.ts:33`; `st/ci-workflow.test.ts:65`, `ar/run.test.ts:265,280,292` | f3af17f, 9c7d085 |
+| AC-24 | T4 | done | `ci/workflow.ts:44`; `st/ci-workflow.test.ts:19` | f3af17f |
+| AC-25 | T2, T6 | done | `ci/helpers.ts:14-17`; `st/ci-helpers.test.ts:12`, IT `st/ci-export.it.test.ts:41` (1, 1, 2) | 0938452, 9da96c6 |
+| AC-26 | T3, T4 | done | `ci/workflow.ts:72-79`, `ar/context.ts:85,108-115`; `st/ci-workflow.test.ts:65`, `ar/context.test.ts:11` | f3af17f, 9c7d085 |
+| AC-27 | T3 | done | `ar/run.ts:161,193`; `ar/run.test.ts:250,368` (exit 1) | 9c7d085 |
+| AC-28 | T3 | done | `ar/run.test.ts:368` (CRITICAL gives 1), `:376` (WARNING gives 0). No SUGGESTION-only case | 9c7d085 |
+| AC-28a | T14 | done | `AE/_components/CiTab/_components/FailOnSelect/FailOnSelect.tsx:13-21`; `CiTab.test.tsx:103` | 5c3bfcd |
+| AC-28b | T13, T14 | done | `InstallStep.tsx:54-55`, `InstallationsList.tsx:40`, `CiTab.tsx:70`; `WT:196`, `CiTab.test.tsx:82-83`. Install shows it only after the export succeeds | 3e06f3b, 5c3bfcd |
+| AC-29 | T4 | done | `ci/workflow.ts:36`; `st/ci-workflow.test.ts:37` | f3af17f |
+| AC-30 | T4 | done | `ci/workflow.ts:43,63-64`; `st/ci-workflow.test.ts:27` | f3af17f |
+| AC-31 | T4 | done | `ci/workflow.ts:73`; `st/ci-workflow.test.ts:59`, `ar/artifact.test.ts:45`. Real logs wait for AC-61 | f3af17f, 9c7d085 |
+| AC-32 | T4 | done | `ci/constants.ts:25-29`; `st/ci-workflow.test.ts:43`. The coordinator compared the 3 SHAs with their tags through the GitHub API: all match. I did not repeat it | f3af17f |
+| AC-33 | T4 | done | `ci/workflow.ts:71`; `st/ci-workflow.test.ts:51` | f3af17f |
+| AC-34 | T4 | done | `ci/workflow.ts:56`; `st/ci-workflow.test.ts:23` (text only) | f3af17f |
+| AC-35 | T3 | done | Title wrapped in `pr-title`: `ar/run.ts:149`; `ar/run.test.ts:215` asserts title, body and diff blocks plus the guard. The runner never fetches comments (`ar/github.ts`) | 9c7d085, 9d4bdbf |
+| AC-36 | T4 | done | `ci/workflow.ts:49-51,58`; `st/ci-workflow.test.ts:22,24` | f3af17f |
+| AC-37 | T5, T7 | done | No push route in `ci/routes.ts:30-68`; `st/ci-ingest-service.test.ts:38`, IT `st/ci-ingest.it.test.ts:62` | 36cf6ec, 2b7e518 |
+| AC-38 | T1, T7, T8 | done | `ci/ingest-helpers.ts:53-58`; `st/ci-ingest-helpers.test.ts:46`, IT `st/ci-ingest.it.test.ts:70` (0 rows). The 422 is a code in `rejected[]`; the refresh call returns 200. Fits the pull channel | 6ff26c8, 2b7e518 |
+| AC-39 | T5, T7 | done | `ci/ingest-helpers.ts:70-86`; `st/ci-ingest-helpers.test.ts:41,64`, IT `st/ci-ingest.it.test.ts:70` | 2b7e518 |
+| AC-40 | T1, T3, T7 | done | `ar/artifact.ts:48-71`; `ar/artifact.test.ts:38,45`, `ar/run.test.ts:388` | 9c7d085 |
+| AC-41 | T2, T7 | done | `ci/ingest-service.ts:142`, `ci/runs-repository.ts:124-169`. IT `st/ci-ingest.it.test.ts:80` (one row each, installation, agent, repo, PR, SHA, URL, model, duration, findings), `:106` (failed `ci_runs` insert leaves no agent run and no trace), `:121` (known PR linked). Model, duration and findings count are asserted on `ci_runs`, not on `agent_runs` | 0938452, 2b7e518, 3c33b90 |
+| AC-42 | T2, T7 | done | Unique index `server/src/db/schema/ci.ts:73`, `ci/ingest-service.ts:91,98`; IT `st/ci-ingest.it.test.ts:80,97`. The race branch at `:98` has no test | 0938452, 2b7e518, 3c33b90 |
+| AC-43 | T7 | done | `ci/ingest-helpers.ts:113-137`; `st/ci-ingest-helpers.test.ts:85`. `runner_version` is in code but not asserted | 2b7e518 |
+| AC-44 | T7 | done | `ci/runs-repository.ts:129`; IT `st/ci-ingest.it.test.ts:91,93`: a counts-only artifact is stored with the installation's agent | 2b7e518, 3c33b90 |
+| AC-45 | T2, T7 | done | `ci/ingest-service.ts:140,146`; IT `st/ci-ingest.it.test.ts:80-93`: repo, PR number, SHA and URL stored, `prId` null | 2b7e518, 3c33b90 |
+| AC-46 | T8, T11, T12 | done | `client/src/vendor/ui/nav.ts:26`, `RT/CiRunsTable.tsx:23`; `RT/CiRunsTable.test.tsx:28,48` | c929712, 198abdd |
+| AC-47 | T9, T12 | done | `RV/CiRunsView.tsx:59,80-93`; `RV/CiRunsView.test.tsx:57,63,70,95` | bdcf576, 198abdd |
+| AC-48 | T11, T12 | done | `client/src/components/ci-run-drawer/CiRunDrawer.tsx:39-60`; `RV/CiRunsView.test.tsx:116`, `RT/CiRunsTable.test.tsx:48` | c929712, 198abdd, 5c3bfcd |
+| AC-49 | T7, T11 | done | `RT/helpers.ts:4`; `RT/helpers.test.ts:5`, `RT/CiRunsTable.test.tsx:31`; IT `st/ci-ingest.it.test.ts:90` (null kept) | c929712, 2b7e518 |
+| AC-50 | T8, T9, T12 | done | `ci/runs-repository.ts:177-178`; `RV/CiRunsView.test.tsx:79`, `client/src/lib/hooks/ci.test.tsx:65`. No test runs the SQL filter | bdcf576, 198abdd |
+| AC-51 | T14 | done | `AE/constants.ts:16`, `CiTab.tsx:50-94`, `InstallationsList.tsx:37-52`; `CiTab.test.tsx:77,120`, `AE/helpers.test.ts:12`. Target and date columns not asserted | 5c3bfcd |
+| AC-52 | T14 | done | `CiTab.tsx:50,73`; `CiTab.test.tsx:69` | 5c3bfcd |
+| AC-53 | T6, T13, T14 | done | `ci/helpers.ts:20`; IT `st/ci-export.it.test.ts:66`, `CiTab.test.tsx:95`, `WT:211`. See risk 2 | 9da96c6, 5c3bfcd |
+| AC-54 | T10, T12-T14 | done | No hard-coded UI text seen in the new components; `WT:116` reads a real warning text | 947f07d, 9d4bdbf, 3c33b90 |
+| AC-55 | T2, T6, T8, T9 | done | `st/ci-routes.test.ts:46-81` (404, 422); IT `st/ci-ingest.it.test.ts:135`, `st/ci-export.it.test.ts:60` (other workspace). Preview, export and refresh are scoped in code (`ci/export-service.ts:148,164`, `ci/runs-repository.ts:85`) without their own cross-workspace test | 23eac31, 9da96c6 |
+| AC-56 | T1, T16 | done | `st/vendor-shared-sync.test.ts`: 19 passed. Again after the rebase (AC-58) | 6ff26c8 |
+| AC-57 | all | done | Typecheck and unit tests green in 3 packages at `3c33b90`. The runner sources did not change after the coordinator's build, so `agent-runner/dist/index.js` (14:20:46) is still current | all |
 | AC-58 | T16 | not yet proven | Feature A not merged | - |
 | AC-59 | T15 | not yet proven | Needs a real Actions run. See risk 1 | - |
 | AC-60 | T15 | not yet proven | Gate logic unit-tested (AC-28) | - |
-| AC-61 | T3, T15 | not yet proven | Unit part passes: `ar/artifact.test.ts:45`. Real logs not checked | f8177ec |
-| AC-62 | T12, T15 | not yet proven | UI part tested (AC-46, AC-48) | d54b48b |
+| AC-61 | T3, T15 | not yet proven | Unit part passes: `ar/artifact.test.ts:45`. Real logs not checked | 9c7d085 |
+| AC-62 | T12, T15 | not yet proven | UI part tested (AC-46, AC-48) | 198abdd |
 
 ### Traceability: edge cases
 | EC | Status | Evidence |
@@ -143,16 +146,16 @@ I opened every cited test. Unit and client tests passed in my own run. "IT" test
 | Runner is OpenRouter only | No AC is broken by its text, but it can fail AC-59. See risk 1 |
 
 ### Commands run
-By me at `c5f34b9`:
+By me at `8520f53`:
 - `cd client && pnpm typecheck && pnpm test` -> 103 files, 526 passed
 
-By me at `8d27b11` (no server or runner file changed since):
+By me at `3c33b90` (no server or runner file changed since):
 - `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts'` -> 87 files, 950 passed
 - `cd agent-runner && pnpm typecheck && pnpm test` -> 5 files, 36 passed
 
 By the coordinator:
 - Full `.it.test` suite with Docker and blank keys -> 17 files, 112 passed. I read the log.
-- `cd agent-runner && pnpm build` at `f5a0da2` -> `dist` rebuilt. I checked its time and content.
+- `cd agent-runner && pnpm build` at `9d4bdbf` -> `dist` rebuilt. I checked its time and content.
 - For these I have only the reported results: 10 preview requests (NF-1), 5 page opens (NF-4), the SHA and tag comparison (AC-32), the lint warnings in the browser, and the keyboard run (NF-7).
 
 In the first round I started the two `ci-*.it.test.ts` files without blanking the provider keys, against the instruction. The container never started, so no test body ran.
