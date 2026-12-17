@@ -2,10 +2,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button, Card, SelectInput } from "@devdigest/ui";
-import { useAgents, usePulls, usePullDetail, useRunEstimate, useStartMultiReview } from "../../../../../../lib/hooks";
+import { useAgents, usePulls, usePullDetail, useLatestMultiRun, useRunEstimate, useStartMultiReview } from "../../../../../../lib/hooks";
 import { formatCost } from "../../../../../../components/run-cost-badge/format";
 import { MULTI_AGENT_MAX_AGENTS as MAX_AGENTS } from "@devdigest/shared/contracts/multi-agent";
 import { toggleAgent } from "@/lib/agent-selection";
@@ -30,6 +31,7 @@ export function ConfigureRun({
   const agentIds = selected.filter((id) => agents.data?.some((a) => a.id === id));
   const detail = usePullDetail(prId || null);
   const estimate = useRunEstimate(agentIds);
+  const latest = useLatestMultiRun(prId || null).data?.multi_run;
   const start = useStartMultiReview();
 
   const emptyDiff = !!prId && detail.data?.files.length === 0;
@@ -63,6 +65,12 @@ export function ConfigureRun({
           ]}
         />
       </label>
+
+      {latest && (
+        <Link href={`/repos/${repoId}/multi-agent/${latest.id}`} style={{ color: "var(--accent)" }}>
+          {t("latest", { time: new Date(latest.ran_at).toLocaleString() })}
+        </Link>
+      )}
 
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend style={{ padding: 0, marginBottom: 4 }}>{t("agents", { max: MAX_AGENTS })}</legend>

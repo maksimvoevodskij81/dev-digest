@@ -4,6 +4,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Icon, LiveLogStream } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
 import type { MultiRunRun } from "@devdigest/shared/contracts/multi-agent";
 import { useRunEvents } from "@/lib/hooks/reviews";
 import { useRunTrace } from "@/lib/hooks/trace";
@@ -15,11 +16,12 @@ import { s } from "./styles";
 
 interface Props {
   run: MultiRunRun;
+  findings: FindingRecord[];
   multiRunId: string;
   prNumber?: number;
 }
 
-export function AgentColumn({ run, multiRunId, prNumber }: Props) {
+export function AgentColumn({ run, findings, multiRunId, prNumber }: Props) {
   const t = useTranslations("multiAgentRun");
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
@@ -77,6 +79,7 @@ export function AgentColumn({ run, multiRunId, prNumber }: Props) {
         <RunTraceDrawer
           runId={run.run_id}
           agentName={run.agent_name}
+          findings={findings}
           prNumber={prNumber}
           costUsd={run.cost_usd}
           running={false}

@@ -11,7 +11,7 @@ const srOnly: CSSProperties = { position: "absolute", width: 1, height: 1, overf
 /** Run ids are null when the run was deleted, so the key falls back to the position. */
 const tabKey = (r: MultiRunRun, i: number) => r.run_id ?? `deleted-${i}`;
 
-export function AgentTabs({ multiRun, findings }: { multiRun: MultiRun; findings: AttributedFinding[] }) {
+export function AgentTabs({ multiRun, findings }: { multiRun: MultiRun; /** undefined = not loaded (yet) */ findings?: AttributedFinding[] }) {
   const t = useTranslations("multiAgentFindings");
   const [tab, setTab] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function AgentTabs({ multiRun, findings }: { multiRun: MultiRun; findings
   const run = multiRun.runs[idx];
   if (!run) return null;
 
-  const list = run.run_id ? findings.filter((x) => x.attribution.run_id === run.run_id) : [];
+  const list = run.run_id ? (findings ?? []).filter((x) => x.attribution.run_id === run.run_id) : [];
   const status = run.run_deleted || !run.status ? "deleted" : run.status;
   const selected = list.find((x) => x.finding.id === picked) ?? list[0];
 
@@ -30,7 +30,7 @@ export function AgentTabs({ multiRun, findings }: { multiRun: MultiRun; findings
   if (run.run_deleted) empty = t("runDeleted");
   else if (run.status === "failed" || run.status === "cancelled")
     empty = run.error ? t("failed", { error: run.error }) : t("failedNoError");
-  else if (list.length === 0) empty = run.status === "done" ? t("noFindings") : t("noFindingsYet");
+  else if (list.length === 0) empty = run.status === "done" && findings ? t("noFindings") : t("noFindingsYet");
 
   return (
     <div>

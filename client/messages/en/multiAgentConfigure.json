@@ -1,6 +1,7 @@
 {
   "pr": "Pull request",
   "prPlaceholder": "Select a pull request",
+  "latest": "Open the last multi-agent review of this pull request ({time})",
   "agents": "Agents (max {max})",
   "maxReached": "Maximum of {max} agents reached",
   "noAgents": "No agents yet",

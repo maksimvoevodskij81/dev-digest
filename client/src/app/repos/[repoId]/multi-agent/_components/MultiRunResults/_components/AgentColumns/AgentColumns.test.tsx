@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { MultiRun, MultiRunRun } from "@devdigest/shared/contracts/multi-agent";
+import type { AttributedFinding, MultiRun, MultiRunRun } from "@devdigest/shared/contracts/multi-agent";
 import messages from "../../../../../../../../../messages/en/multiAgentRun.json";
 
 const mocks = vi.hoisted(() => ({ ids: [] as string[][] }));
@@ -16,7 +16,11 @@ vi.mock("@/lib/hooks/trace", () => ({
   useRunTrace: () => ({ data: { log: [{ t: "0", kind: "info", msg: "trace-line" }] } }),
 }));
 vi.mock("@/components/run-trace-drawer", () => ({
-  RunTraceDrawer: (p: { runId: string }) => <div>drawer {p.runId}</div>,
+  RunTraceDrawer: (p: { runId: string; findings: { title: string }[] }) => (
+    <div>
+      drawer {p.runId}: {p.findings.map((f) => f.title).join(",")}
+    </div>
+  ),
 }));
 
 import { AgentColumns } from "./AgentColumns";
@@ -33,11 +37,16 @@ const run = (o: Partial<MultiRunRun>): MultiRunRun => ({
 });
 const mr = (runs: MultiRunRun[]): MultiRun => ({ id: "m1", pr_id: "p1", ran_at: "", status: "running", runs });
 
+const FINDINGS = [
+  { attribution: { run_id: "r1" }, finding: { title: "mine" } },
+  { attribution: { run_id: "r2" }, finding: { title: "other" } },
+] as AttributedFinding[];
+
 function ui(m: MultiRun) {
   const el = (x: MultiRun) => (
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" messages={{ multiAgentRun: messages }}>
-        <AgentColumns multiRun={x} prNumber={7} />
+        <AgentColumns multiRun={x} findings={FINDINGS} prNumber={7} />
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
@@ -75,6 +84,12 @@ describe("AgentColumns", () => {
     expect(mocks.ids.every((ids) => ids.length === 0)).toBe(true);
     expect(screen.getByText("trace-line")).toBeTruthy();
     expect(screen.getByText(/Cost: —/)).toBeTruthy();
+  });
+
+  it("View trace opens the drawer with the findings of that run only", () => {
+    ui(mr([run({ status: "done" })]));
+    fireEvent.click(screen.getByText("View trace"));
+    expect(screen.getByText("drawer r1: mine")).toBeTruthy();
   });
 
   it("running column opens exactly one stream for its run", () => {

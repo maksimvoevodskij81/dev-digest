@@ -88,9 +88,9 @@ export function MultiRunResults({ repoId, multiRunId }: { repoId: string; multiR
       {findingsQ.isError && <ErrorState title={t("results.findingsError")} onRetry={() => void findingsQ.refetch()} />}
       {findingsQ.data && <DisagreeBlock groups={findingsQ.data.groups} runs={multiRun.runs} />}
       {mode === "columns" ? (
-        <AgentColumns multiRun={multiRun} prNumber={pr?.number} />
+        <AgentColumns multiRun={multiRun} findings={findingsQ.data?.findings ?? []} prNumber={pr?.number} />
       ) : (
-        <AgentTabs multiRun={multiRun} findings={findingsQ.data?.findings ?? []} />
+        <AgentTabs multiRun={multiRun} findings={findingsQ.data?.findings} />
       )}
     </div>
   );

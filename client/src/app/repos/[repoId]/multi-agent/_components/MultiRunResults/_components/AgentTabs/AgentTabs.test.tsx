@@ -33,7 +33,7 @@ const finding = (id: string, runId: string, extra: object = {}): AttributedFindi
 
 const mr = (runs: MultiRunRun[]): MultiRun => ({ id: "m1", pr_id: "pr1", ran_at: "2026-12-17T00:00:00Z", status: "done", runs });
 
-const ui = (m: MultiRun, findings: AttributedFinding[]) =>
+const ui = (m: MultiRun, findings?: AttributedFinding[]) =>
   render(
     <NextIntlClientProvider locale="en" messages={{ multiAgentFindings: messages, eval: evalMessages }}>
       <AgentTabs multiRun={m} findings={findings} />
@@ -81,6 +81,14 @@ describe("AgentTabs", () => {
   it("renders model text with <script> as text", () => {
     ui(mr([run("a", "sec", "done")]), [finding("f1", "a", { rationale: "<script>alert(1)</script>" })]);
     expect(document.querySelector("script")).toBeNull();
+  });
+
+  it("does not claim a clean result before the findings are loaded", () => {
+    ui(mr([run("a", "sec", "done")]), undefined);
+    expect(screen.getByText("No findings yet")).toBeTruthy();
+    cleanup();
+    ui(mr([run("a", "sec", "done")]), []);
+    expect(screen.getByText("This agent found no problems.")).toBeTruthy();
   });
 
   it("shows the run deleted state", () => {

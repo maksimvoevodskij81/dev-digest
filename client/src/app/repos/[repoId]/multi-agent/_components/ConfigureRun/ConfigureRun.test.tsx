@@ -20,6 +20,7 @@ vi.mock("../../../../../../lib/hooks", () => ({
   }),
   usePulls: () => ({ data: [{ id: "p1", number: 1, title: "First" }, { id: "p2", number: 2, title: "Second" }] }),
   usePullDetail: () => ({ data: { files: mocks.files } }),
+  useLatestMultiRun: (id: string | null) => ({ data: { multi_run: id === "p2" ? { id: "m1", ran_at: "2026-12-17T10:00:00Z" } : null } }),
   useRunEstimate: () => ({ data: mocks.estimate }),
   useStartMultiReview: () => ({ mutate: mocks.mutate, isPending: false, isError: false }),
 }));
@@ -59,6 +60,13 @@ describe("ConfigureRun", () => {
     // total time comes from the server value (65s, not 20s + 0)
     expect(screen.getByText(/Total: Time: 1m 05s/)).toBeTruthy();
     expect(screen.getByText(/partial/)).toBeTruthy();
+  });
+
+  it("links the last multi-agent review of the chosen PR (AC-42)", () => {
+    ui({ initialPrId: "p1" });
+    expect(screen.queryByRole("link")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Pull request"), { target: { value: "p2" } });
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/repos/r1/multi-agent/m1");
   });
 
   it("warns on an empty diff and disables start", () => {
