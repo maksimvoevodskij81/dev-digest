@@ -17,7 +17,7 @@ Commit `429bdcf` fixes gap 2. The main session reproduced it in the browser: wit
 ### After the rebase onto feature A (T16)
 The branch was rebased onto `origin/main` (`db43b78`) after this report. Commit ids here are the new ones; the verifier checked the same changes before the rebase. The migration is now `0018_bored_pride.sql`, with the same SQL as before.
 
-AC-58 is done. The main session ran all checks after the rebase: server unit 989, server integration 125, client 568 and agent-runner 36 tests pass, and typecheck and the runner build pass. Both migrations apply to a copy of the dev database. The browser menu shows Multi-Agent Review and CI Runs, and both pages open. The verifier has not repeated this. AC-59 to AC-62 still wait for T15. The tables and counts in this report are from before the rebase.
+AC-58 is done. The main session ran all checks after the rebase: server unit 989, server integration 125, client 568 and agent-runner 36 tests pass, and typecheck and the runner build pass. Both migrations apply to a copy of the dev database. The browser menu shows Multi-Agent Review and CI Runs, and both pages open. The verifier has not repeated this. AC-59 to AC-62 were proven later on real GitHub Actions, see `demo.md`; the verifier has not repeated that either. The tables and counts in this report are from before the rebase.
 
 ### Path prefixes
 All paths start at the repo root.
