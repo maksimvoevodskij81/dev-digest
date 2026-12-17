@@ -98,6 +98,13 @@ describe("ExportWizard", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
+  it("event text in a run line shows a readable warning (AC-8)", async () => {
+    renderWizard();
+    await toPreview();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: GOOD_WF + '\n      - run: echo "${{ github.head_ref }}"\n' } });
+    expect(screen.getByRole("alert")).toHaveTextContent("This can allow shell injection.");
+  });
+
   it("last trigger cannot be unticked (AC-9)", async () => {
     renderWizard();
     await toPreview();

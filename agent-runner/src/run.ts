@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LLMProvider, GitHubReviewPayload } from '@devdigest/shared';
 import type { CiResultArtifactV2 } from '@devdigest/shared/contracts/ci-export.js';
-import { reviewPullRequest, toReviewPayload, gateTriggered, countBlockers } from '@devdigest/reviewer-core';
+import { reviewPullRequest, toReviewPayload, gateTriggered, countBlockers, wrapUntrusted } from '@devdigest/reviewer-core';
 import { findManifestPath, loadAgentManifest } from './manifest.js';
 import { loadSkillBodies } from './skills.js';
 import { resolvePrContext, type CiEnv } from './context.js';
@@ -146,7 +146,7 @@ export async function runCi(deps: RunCiDeps): Promise<RunCiResult> {
       strategy: manifest.strategy,
       skills,
       prDescription: ctx.body,
-      task: `Review PR #${ctx.prNumber}: ${ctx.title}`,
+      task: `Review PR #${ctx.prNumber}. Its title:\n${wrapUntrusted('pr-title', ctx.title)}`,
     });
     const durationMs = now() - start;
 

@@ -33,6 +33,9 @@ function readPermissions(lines: string[]): Record<string, string> | null {
   return out;
 }
 
+/** An expression that puts PR-author text (event payload, head branch name) on the line. */
+const EVENT_EXPR = /\$\{\{[^}]*\bgithub\.(?:event|head_ref)\b/;
+
 /** Text-only security lint (AC-8). Names the rules that the text breaks; never blocks. */
 export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
   const lines = text.split("\n");
@@ -58,7 +61,7 @@ export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
 
     if (runIndent !== null) {
       if (l.trim() === "" || indentOf(raw) > runIndent) {
-        if (l.includes("${{ github.event.")) hits.add("eventInRun");
+        if (EVENT_EXPR.test(l)) hits.add("eventInRun");
         continue;
       }
       runIndent = null;
@@ -66,7 +69,7 @@ export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
     const run = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(l);
     if (run) {
       if (/^[|>][+-]?$/.test(run[2]!.trim())) runIndent = indentOf(raw) + (/^\s*-\s/.test(raw) ? 2 : 0);
-      else if (run[2]!.includes("${{ github.event.")) hits.add("eventInRun");
+      else if (EVENT_EXPR.test(run[2]!)) hits.add("eventInRun");
     }
   }
   return [...hits];

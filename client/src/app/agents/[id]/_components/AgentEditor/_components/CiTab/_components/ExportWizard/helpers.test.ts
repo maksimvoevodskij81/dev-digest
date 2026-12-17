@@ -47,6 +47,14 @@ describe("lintWorkflow", () => {
     expect(lintWorkflow(block, "github_review")).toContain("eventInRun");
   });
 
+  it("event text in run: any spacing, functions and head_ref; event_name is safe", () => {
+    const run = (expr: string) => lintWorkflow(good.replace("node .devdigest/runner/index.js", `echo "\${{${expr}}}"`), "github_review");
+    for (const bad of ["github.event.pull_request.title", " github.head_ref ", " toJSON(github.event) "]) {
+      expect(run(bad), bad).toContain("eventInRun");
+    }
+    expect(run(" github.event_name ")).toEqual([]);
+  });
+
   it("secret literal", () => {
     expect(lintWorkflow(good + "# sk-or-v1-abcdefghijklmnop\n", "github_review")).toContain("secretLiteral");
   });
