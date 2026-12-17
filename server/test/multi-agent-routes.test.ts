@@ -1,0 +1,25 @@
+import { describe, it, expect } from 'vitest';
+import { buildApp } from '../src/app.js';
+import { loadConfig } from '../src/platform/config.js';
+
+/** No-DB route smoke: params are validated before any service/DB access. */
+const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
+
+describe('multi-agent routes (no DB)', () => {
+  it.each([
+    '/multi-runs/not-a-uuid',
+    '/multi-runs/not-a-uuid/findings',
+    '/pulls/not-a-uuid/multi-runs/latest',
+    '/multi-runs/estimate',
+    '/multi-runs/estimate?agent_ids=nope',
+  ])('GET %s -> 422 validation_error (route exists, input checked first)', async (url) => {
+    const app = await buildApp({ config });
+    try {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error.code).toBe('validation_error');
+    } finally {
+      await app.close();
+    }
+  });
+});
