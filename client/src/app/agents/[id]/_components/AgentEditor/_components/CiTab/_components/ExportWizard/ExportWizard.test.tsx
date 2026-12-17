@@ -40,7 +40,7 @@ vi.mock("@/lib/hooks/skills", () => ({
 
 import { ExportWizard } from "./ExportWizard";
 
-const agent = { id: "ag", name: "Sec Bot", model: "gpt-x" } as Agent;
+const agent = { provider: "openrouter", id: "ag", name: "Sec Bot", model: "gpt-x" } as Agent;
 
 function renderWizard(props: Partial<React.ComponentProps<typeof ExportWizard>> = {}) {
   return render(
@@ -122,6 +122,12 @@ describe("ExportWizard", () => {
     expect(onClose).not.toHaveBeenCalled();
     click("Back");
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("# mine");
+  });
+
+  it("an agent that does not use OpenRouter is refused with a reason", () => {
+    renderWizard({ agent: { ...agent, provider: "anthropic" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("CI runs work only with OpenRouter. This agent uses anthropic.");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
   it("pull_request_target edit warns and Continue stays enabled (AC-8)", async () => {

@@ -168,6 +168,14 @@ export class CiExportService {
       throw new ValidationError(`"base" must not be the export branch "${CI_BRANCH}"`, { field: 'base' });
     }
 
+    // The CI runner only has an OpenRouter client, so any other agent would fail on every PR.
+    if (agent.provider !== 'openrouter') {
+      throw new ValidationError(
+        `CI runs work only with OpenRouter. This agent uses ${agent.provider}. Change its provider in the Config tab.`,
+        { field: 'provider' },
+      );
+    }
+
     const slug = slugify(agent.name, 'name');
     const wfPath = workflowPath(slug);
     const clash = await this.repo.findOtherByWorkflowPath(workspaceId, agentId, repoRow.fullName, wfPath);

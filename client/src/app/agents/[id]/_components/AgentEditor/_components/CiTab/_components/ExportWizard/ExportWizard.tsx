@@ -51,7 +51,7 @@ export function ExportWizard({ agent, onClose, initialStep = 0, installation }: 
     return () => document.removeEventListener("keydown", onKey, true);
   });
 
-  const canContinue = w.step === 0 ? !!w.repo : w.status === "ready";
+  const canContinue = w.step === 0 ? !!w.repo && agent.provider === "openrouter" : w.status === "ready";
 
   if (typeof document === "undefined") return null;
   return createPortal(

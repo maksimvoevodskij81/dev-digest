@@ -115,6 +115,7 @@
       "skills": "Skills",
       "none": "None"
     },
+    "providerNotSupported": "CI runs work only with OpenRouter. This agent uses {provider}. Change its provider in the Config tab.",
     "preview": {
       "readOnly": "read-only",
       "editedBadge": "edited",

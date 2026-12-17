@@ -7,17 +7,17 @@ import { ConfigError, ExternalServiceError, NotFoundError, ValidationError } fro
 
 const BUNDLE = 'RUNNER_BYTES_'.repeat(1000);
 const agent = {
-  id: 'a1', name: 'Rev Agent', provider: 'openai', model: 'gpt-4o-mini', systemPrompt: 'Review.',
+  id: 'a1', name: 'Rev Agent', provider: 'openrouter', model: 'gpt-4o-mini', systemPrompt: 'Review.',
   strategy: 'single-pass', ciFailOn: 'never',
 };
 
-function build(o: { github?: MockGitHubClient; clash?: boolean; existing?: unknown; skills?: { enabled: boolean; name: string; body: string }[] } = {}) {
+function build(o: { agent?: Partial<typeof agent>; github?: MockGitHubClient; clash?: boolean; existing?: unknown; skills?: { enabled: boolean; name: string; body: string }[] } = {}) {
   const github = o.github ?? new MockGitHubClient();
   const actions = new MockGitHubActionsClient();
   const container = {
     db: {},
     agentsRepo: {
-      getById: async (_w: string, id: string) => (id === 'a1' ? agent : undefined),
+      getById: async (_w: string, id: string) => (id === 'a1' ? { ...agent, ...o.agent } : undefined),
       linkedSkills: async () => (o.skills ?? []).map((skill) => ({ skill, order: 0 })),
     },
     github: async () => github,
@@ -56,6 +56,16 @@ describe('CiExportService.preview', () => {
     await expect(svc.preview('w', 'a1', req({ target: 'circle' }))).rejects.toBeInstanceOf(ValidationError);
     await expect(svc.preview('w', 'nope', req())).rejects.toBeInstanceOf(NotFoundError);
     await expect(svc.preview('w', 'a1', req({ repo: 'x/y' }))).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it.each(['openai', 'anthropic'])('refuses provider %s on preview and export, writes nothing', async (provider) => {
+    // expected: the CI runner calls only OpenRouter, so this agent could never run there
+    const { svc, github, upserts } = build({ agent: { provider } });
+    const refusal = { statusCode: 422, message: expect.stringContaining('OpenRouter'), details: { field: 'provider' } };
+    await expect(svc.preview('w', 'a1', req())).rejects.toMatchObject(refusal);
+    await expect(svc.export('w', 'a1', req({ action: 'open_pr' }))).rejects.toMatchObject(refusal);
+    await expect(svc.export('w', 'a1', req({ action: 'files' }))).rejects.toMatchObject(refusal);
+    expect(github.committed).toHaveLength(0);
+    expect(upserts).toHaveLength(0);
   });
   it('rejects a workflow file clash naming "name"', async () => {
     // expected: EC-15

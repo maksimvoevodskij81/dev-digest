@@ -27,7 +27,7 @@ d('CiExportService (Postgres)', () => {
     await db.insert(t.repos).values({ workspaceId: ws, owner: 'acme', name: 'repo', fullName: 'acme/repo' });
     const [a] = await db
       .insert(t.agents)
-      .values({ workspaceId: ws, name: 'CI Agent', provider: 'openai', model: 'gpt-4o-mini', systemPrompt: 'Review.' })
+      .values({ workspaceId: ws, name: 'CI Agent', provider: 'openrouter', model: 'gpt-4o-mini', systemPrompt: 'Review.' })
       .returning();
     agentId = a!.id;
     const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);

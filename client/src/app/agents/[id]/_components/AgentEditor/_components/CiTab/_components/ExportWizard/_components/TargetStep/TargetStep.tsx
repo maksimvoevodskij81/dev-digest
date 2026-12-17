@@ -33,6 +33,10 @@ export function TargetStep({ agent, w }: { agent: Agent; w: Wizard }) {
         <div>{t("agentSummary.skills")}: {names.length ? names.join(", ") : t("agentSummary.none")}</div>
       </div>
 
+      {agent.provider !== "openrouter" && (
+        <div role="alert" style={s.error}>{t("providerNotSupported", { provider: agent.provider })}</div>
+      )}
+
       <div role="radiogroup" aria-label={t("steps.target")} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         {TARGETS.map((x) => (
           <button
