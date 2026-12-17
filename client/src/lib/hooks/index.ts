@@ -15,3 +15,4 @@ export * from "./project-context";
 export * from "./brief";
 export * from "./eval";
 export * from "./multi-agent";
+export * from "./ci";
