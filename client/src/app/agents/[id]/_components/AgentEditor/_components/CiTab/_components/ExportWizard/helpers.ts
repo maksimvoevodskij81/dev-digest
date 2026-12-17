@@ -1,0 +1,92 @@
+import type { CiPostAs } from "@devdigest/shared/contracts/ci-export";
+
+export type RuleId = "permissions" | "pullRequestTarget" | "unpinnedAction" | "eventInRun" | "secretLiteral";
+
+export const SECRET_NAME = "OPENROUTER_API_KEY";
+export const RUNNER_ENTRY = ".devdigest/runner/index.js";
+
+const SECRET_PATTERNS = [/sk-or-[A-Za-z0-9_-]{10,}/, /ghp_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/, /AKIA[0-9A-Z]{16}/];
+
+const stripComment = (l: string) => l.replace(/\s#.*$/, "").replace(/^\s*#.*$/, "");
+const indentOf = (l: string) => l.length - l.trimStart().length;
+
+/** Top-level `permissions:` as a key -> value map; null = block missing or not a map (e.g. write-all). */
+function readPermissions(lines: string[]): Record<string, string> | null {
+  const i = lines.findIndex((l) => /^permissions:/.test(l));
+  if (i < 0) return null;
+  const inline = stripComment(lines[i]!).replace(/^permissions:\s*/, "").trim();
+  const out: Record<string, string> = {};
+  if (inline) {
+    if (!inline.startsWith("{")) return null;
+    for (const part of inline.replace(/[{}]/g, "").split(",")) {
+      const [k, v] = part.split(":").map((x) => x.trim());
+      if (k && v) out[k] = v;
+    }
+    return out;
+  }
+  for (const l of lines.slice(i + 1)) {
+    if (l.trim() === "") continue;
+    if (indentOf(l) === 0) break;
+    const m = /^\s+([\w-]+):\s*(\S+)/.exec(stripComment(l));
+    if (m) out[m[1]!] = m[2]!;
+  }
+  return out;
+}
+
+/** Text-only security lint (AC-8). Names the rules that the text breaks; never blocks. */
+export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
+  const lines = text.split("\n");
+  const hits = new Set<RuleId>();
+
+  const expected: Record<string, string> = { contents: "read" };
+  if (postAs !== "none") expected["pull-requests"] = "write";
+  const perms = readPermissions(lines);
+  const keys = perms ? Object.keys(perms) : [];
+  if (!perms || keys.length !== Object.keys(expected).length || keys.some((k) => perms[k] !== expected[k])) {
+    hits.add("permissions");
+  }
+
+  let runIndent: number | null = null; // inside a `run: |` block
+  for (const raw of lines) {
+    const l = stripComment(raw);
+    if (SECRET_PATTERNS.some((p) => p.test(raw))) hits.add("secretLiteral");
+    if (/^\s+permissions:/.test(l)) hits.add("permissions"); // a job-level block overrides the top-level one
+    if (/(^|\s)pull_request_target\b/.test(l)) hits.add("pullRequestTarget");
+
+    const uses = /^\s*(?:-\s+)?uses:\s*(\S+)/.exec(l);
+    if (uses && !uses[1]!.startsWith("./") && !/@[0-9a-f]{40}$/.test(uses[1]!)) hits.add("unpinnedAction");
+
+    if (runIndent !== null) {
+      if (l.trim() === "" || indentOf(raw) > runIndent) {
+        if (l.includes("${{ github.event.")) hits.add("eventInRun");
+        continue;
+      }
+      runIndent = null;
+    }
+    const run = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(l);
+    if (run) {
+      if (/^[|>][+-]?$/.test(run[2]!.trim())) runIndent = indentOf(raw) + (/^\s*-\s/.test(raw) ? 2 : 0);
+      else if (run[2]!.includes("${{ github.event.")) hits.add("eventInRun");
+    }
+  }
+  return [...hits];
+}
+
+export function formatBytes(n: number): string {
+  return n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`;
+}
+
+export function zipBlob(base64: string): Blob {
+  const bin = atob(base64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: "application/zip" });
+}
+
+export function downloadZip(base64: string, filename: string): void {
+  const url = URL.createObjectURL(zipBlob(base64));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
