@@ -34,8 +34,15 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
+import type {
+  GitHubActionsClient,
+  RepoRef as ActionsRepoRef,
+  ActionsRun,
+  ActionsArtifact,
+} from '@devdigest/shared/contracts/ci-export.js';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { parseWithRepair } from '../platform/structured.js';
+import { ArtifactTooLargeError } from './github/actions.js';
 import { ExternalServiceError } from '../platform/errors.js';
 
 /**
@@ -388,5 +395,47 @@ export class MockWebFetchClient implements WebFetchClient {
     const page = this.opts.pages?.[url];
     if (page === undefined) throw new Error(`MockWebFetchClient: unknown URL ${url}`);
     return page;
+  }
+}
+
+export class MockGitHubActionsClient implements GitHubActionsClient {
+  repository = { id: 1, fullName: 'acme/repo' };
+  /** Keyed by workflow file name (basename). */
+  runs: Record<string, ActionsRun[]> = {};
+  /** Keyed by run id. */
+  artifacts: Record<number, ActionsArtifact[]> = {};
+  /** Keyed by artifact id. */
+  zips: Record<number, Uint8Array> = {};
+  /** Keyed by PR number. */
+  commits: Record<number, string[]> = {};
+  calls: { method: string; args: unknown[] }[] = [];
+
+  setRuns(workflowFile: string, runs: ActionsRun[]) { this.runs[workflowFile] = runs; }
+  setArtifacts(runId: number, artifacts: ActionsArtifact[]) { this.artifacts[runId] = artifacts; }
+  setZip(artifactId: number, zip: Uint8Array) { this.zips[artifactId] = zip; }
+  setCommits(prNumber: number, shas: string[]) { this.commits[prNumber] = shas; }
+
+  async getRepository(repo: ActionsRepoRef) {
+    this.calls.push({ method: 'getRepository', args: [repo] });
+    return this.repository;
+  }
+  async listWorkflowRuns(repo: ActionsRepoRef, workflowFile: string, perPage: number) {
+    this.calls.push({ method: 'listWorkflowRuns', args: [repo, workflowFile, perPage] });
+    return this.runs[workflowFile.split('/').pop() ?? workflowFile] ?? [];
+  }
+  async listRunArtifacts(repo: ActionsRepoRef, runId: number) {
+    this.calls.push({ method: 'listRunArtifacts', args: [repo, runId] });
+    return this.artifacts[runId] ?? [];
+  }
+  async downloadArtifactZip(repo: ActionsRepoRef, artifactId: number, maxBytes: number) {
+    this.calls.push({ method: 'downloadArtifactZip', args: [repo, artifactId, maxBytes] });
+    const zip = this.zips[artifactId];
+    if (!zip) throw new Error(`MockGitHubActionsClient: no zip for artifact ${artifactId}`);
+    if (zip.byteLength > maxBytes) throw new ArtifactTooLargeError(zip.byteLength, maxBytes);
+    return zip;
+  }
+  async listPullCommitShas(repo: ActionsRepoRef, prNumber: number) {
+    this.calls.push({ method: 'listPullCommitShas', args: [repo, prNumber] });
+    return this.commits[prNumber] ?? [];
   }
 }
