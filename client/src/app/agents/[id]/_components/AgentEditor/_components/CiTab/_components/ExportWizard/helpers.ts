@@ -56,6 +56,7 @@ export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
   const checkouts = code.filter((l) => /\buses:\s*["']?actions\/checkout@/.test(l)).length;
   if (code.filter((l) => BASE_REF.test(l)).length < checkouts) hits.add("headCheckout");
 
+  // Event text is matched on the raw line: inside `run` text a ` #` is shell text, so it hides nothing.
   let runIndent: number | null = null; // inside a `run: |` block
   for (const raw of lines) {
     const l = stripComment(raw);
@@ -71,7 +72,7 @@ export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
 
     if (runIndent !== null) {
       if (l.trim() === "" || indentOf(raw) > runIndent) {
-        if (EVENT_EXPR.test(l)) hits.add("eventInRun");
+        if (EVENT_EXPR.test(raw)) hits.add("eventInRun");
         continue;
       }
       runIndent = null;
@@ -79,7 +80,7 @@ export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
     const run = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(l);
     if (run) {
       if (/^[|>][+-]?$/.test(run[2]!.trim())) runIndent = indentOf(raw) + (/^\s*-\s/.test(raw) ? 2 : 0);
-      else if (EVENT_EXPR.test(run[2]!)) hits.add("eventInRun");
+      else if (EVENT_EXPR.test(raw)) hits.add("eventInRun");
     }
   }
   return [...hits];

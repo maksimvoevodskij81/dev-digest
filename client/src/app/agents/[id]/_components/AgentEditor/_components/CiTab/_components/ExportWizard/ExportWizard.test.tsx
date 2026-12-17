@@ -90,6 +90,21 @@ describe("ExportWizard", () => {
     expect(exportCall).not.toHaveBeenCalled();
   });
 
+  it("keyboard: takes focus, disables the page behind, Esc closes and gives focus back (NF-7)", () => {
+    const opener = document.body.appendChild(document.createElement("button"));
+    opener.focus();
+    const onClose = vi.fn();
+    const { unmount } = renderWizard({ onClose });
+    expect(document.activeElement).toContainElement(screen.getByRole("dialog"));
+    expect(opener).toHaveAttribute("inert");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(opener).not.toHaveAttribute("inert");
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
   it("pull_request_target edit warns and Continue stays enabled (AC-8)", async () => {
     renderWizard();
     await toPreview();

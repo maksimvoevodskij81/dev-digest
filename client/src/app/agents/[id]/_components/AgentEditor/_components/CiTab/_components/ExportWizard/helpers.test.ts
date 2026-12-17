@@ -73,6 +73,13 @@ describe("lintWorkflow", () => {
     expect(run(" github.event_name ")).toEqual([]);
   });
 
+  it("a # inside run text does not hide the expression", () => {
+    const step = "      - run: node .devdigest/runner/index.js";
+    const title = "${{ github.event.pull_request.title }}";
+    expect(lintWorkflow(good.replace(step, `      - run: |\n          echo "PR #1 # ${title}"`), "github_review")).toContain("eventInRun");
+    expect(lintWorkflow(good.replace(step, `      - run: 'echo "PR # ${title}"'`), "github_review")).toContain("eventInRun");
+  });
+
   it("the key must come from secrets, even when the value has an unknown shape", () => {
     expect(lintWorkflow(good.replace("${{ secrets.OPENROUTER_API_KEY }}", "my-plain-key"), "github_review")).toContain("secretLiteral");
   });
