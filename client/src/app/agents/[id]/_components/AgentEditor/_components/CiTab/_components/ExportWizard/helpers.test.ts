@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@${SHA} # v4
+        with:
+          ref: \${{ github.event.pull_request.base.sha }}
       # placeholder: uses: devdigest/review-action@v1
       - run: node .devdigest/runner/index.js
         env:
@@ -36,6 +38,22 @@ describe("lintWorkflow", () => {
     expect(lintWorkflow(good.replace("pull_request:", "pull_request_target:"), "github_review")).toContain("pullRequestTarget");
   });
 
+  it("pull_request_target in list, scalar and quoted form", () => {
+    for (const on of ["on: [push, pull_request_target]", "on: pull_request_target", 'on:\n  "pull_request_target":']) {
+      expect(lintWorkflow(good.replace("on:\n  pull_request:", on), "github_review"), on).toContain("pullRequestTarget");
+    }
+  });
+
+  it("checkout must take the base commit: PR head or no ref warns", () => {
+    const ref = "          ref: ${{ github.event.pull_request.base.sha }}\n";
+    expect(lintWorkflow(good.replace("base.sha", "head.sha"), "github_review")).toContain("headCheckout");
+    expect(lintWorkflow(good.replace(ref, ""), "github_review")).toContain("headCheckout");
+  });
+
+  it("pinned action without a version comment", () => {
+    expect(lintWorkflow(good.replace(`@${SHA} # v4`, `@${SHA}`), "github_review")).toContain("unpinnedAction");
+  });
+
   it("unpinned action, but not local or commented uses", () => {
     expect(lintWorkflow(good.replace(`@${SHA}`, "@v4"), "github_review")).toContain("unpinnedAction");
     expect(lintWorkflow(good.replace(`actions/checkout@${SHA}`, "./local"), "github_review")).toEqual([]);
@@ -49,10 +67,14 @@ describe("lintWorkflow", () => {
 
   it("event text in run: any spacing, functions and head_ref; event_name is safe", () => {
     const run = (expr: string) => lintWorkflow(good.replace("node .devdigest/runner/index.js", `echo "\${{${expr}}}"`), "github_review");
-    for (const bad of ["github.event.pull_request.title", " github.head_ref ", " toJSON(github.event) "]) {
+    for (const bad of ["github.event.pull_request.title", " github.head_ref ", " toJSON(github.event) ", " github.base_ref ", " format('{0}', github.event.pull_request.title) ", " github['event'].number "]) {
       expect(run(bad), bad).toContain("eventInRun");
     }
     expect(run(" github.event_name ")).toEqual([]);
+  });
+
+  it("the key must come from secrets, even when the value has an unknown shape", () => {
+    expect(lintWorkflow(good.replace("${{ secrets.OPENROUTER_API_KEY }}", "my-plain-key"), "github_review")).toContain("secretLiteral");
   });
 
   it("secret literal", () => {

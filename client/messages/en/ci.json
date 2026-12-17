@@ -123,9 +123,10 @@
       "securityWarning": {
         "permissions": "Rule permissions: the workflow permissions differ from the least-privilege set.",
         "pullRequestTarget": "Rule pull_request_target: this trigger runs with secrets on code from forks. Do not use it.",
-        "unpinnedAction": "Rule unpinned action: a uses: line is not pinned to a 40-character commit SHA.",
-        "eventInRun": "Rule event in run: a run: line uses github.event or github.head_ref. This can allow shell injection.",
-        "secretLiteral": "Rule secret literal: the text looks like a real secret value. Use secrets.* instead."
+        "unpinnedAction": "Rule unpinned action: a uses: line is not pinned to a 40-character commit SHA with its version in a comment.",
+        "eventInRun": "Rule event in run: a run: line uses github.event or a branch name. This can allow shell injection.",
+        "secretLiteral": "Rule secret literal: a secret value is written in the text. Use secrets.* instead.",
+        "headCheckout": "Rule checkout: a checkout step does not use the base commit, so code from the pull request could run with the secrets."
       }
     },
     "configure": {

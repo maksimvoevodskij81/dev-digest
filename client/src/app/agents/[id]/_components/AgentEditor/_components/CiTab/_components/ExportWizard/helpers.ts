@@ -1,6 +1,6 @@
 import type { CiPostAs } from "@devdigest/shared/contracts/ci-export";
 
-export type RuleId = "permissions" | "pullRequestTarget" | "unpinnedAction" | "eventInRun" | "secretLiteral";
+export type RuleId = "permissions" | "pullRequestTarget" | "unpinnedAction" | "eventInRun" | "secretLiteral" | "headCheckout";
 
 export const SECRET_NAME = "OPENROUTER_API_KEY";
 export const RUNNER_ENTRY = ".devdigest/runner/index.js";
@@ -33,8 +33,10 @@ function readPermissions(lines: string[]): Record<string, string> | null {
   return out;
 }
 
-/** An expression that puts PR-author text (event payload, head branch name) on the line. */
-const EVENT_EXPR = /\$\{\{[^}]*\bgithub\.(?:event|head_ref)\b/;
+/** An expression that puts event text or a branch name on the line. */
+const EVENT_EXPR = /\$\{\{(?:(?!\}\}).)*\bgithub(?:\.|\[['"])(?:event|head_ref|base_ref)\b/;
+const KEY_FROM_SECRETS = /^\$\{\{\s*secrets\.OPENROUTER_API_KEY\s*\}\}$/;
+const BASE_REF = /^\s*ref:.*\b(?:base\.sha|base\.ref|base_ref)\b/;
 
 /** Text-only security lint (AC-8). Names the rules that the text breaks; never blocks. */
 export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
@@ -49,15 +51,23 @@ export function lintWorkflow(text: string, postAs: CiPostAs): RuleId[] {
     hits.add("permissions");
   }
 
+  // Every checkout needs a base ref: without `ref:` a pull_request job checks out the PR's own code.
+  const code = lines.map(stripComment);
+  const checkouts = code.filter((l) => /\buses:\s*["']?actions\/checkout@/.test(l)).length;
+  if (code.filter((l) => BASE_REF.test(l)).length < checkouts) hits.add("headCheckout");
+
   let runIndent: number | null = null; // inside a `run: |` block
   for (const raw of lines) {
     const l = stripComment(raw);
     if (SECRET_PATTERNS.some((p) => p.test(raw))) hits.add("secretLiteral");
     if (/^\s+permissions:/.test(l)) hits.add("permissions"); // a job-level block overrides the top-level one
-    if (/(^|\s)pull_request_target\b/.test(l)) hits.add("pullRequestTarget");
+    if (/\bpull_request_target\b/.test(l)) hits.add("pullRequestTarget");
+
+    const key = /^\s*OPENROUTER_API_KEY:\s*(.*)$/.exec(l);
+    if (key && !KEY_FROM_SECRETS.test(key[1]!.trim().replace(/^(["'])(.*)\1$/, "$2"))) hits.add("secretLiteral");
 
     const uses = /^\s*(?:-\s+)?uses:\s*(\S+)/.exec(l);
-    if (uses && !uses[1]!.startsWith("./") && !/@[0-9a-f]{40}$/.test(uses[1]!)) hits.add("unpinnedAction");
+    if (uses && !uses[1]!.startsWith("./") && !/@[0-9a-f]{40}\s+#\s*\S/.test(raw)) hits.add("unpinnedAction");
 
     if (runIndent !== null) {
       if (l.trim() === "" || indentOf(raw) > runIndent) {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { zipSync, strToU8 } from 'fflate';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import * as t from '../src/db/schema.js';
@@ -79,7 +79,7 @@ d('CiIngestService (Postgres)', () => {
 
   it('stores a valid run once, with a null PR for an unknown PR and a null cost', async () => {
     gh.setRuns('devdigest-rev.yml', []);
-    feed(7, good(7));
+    feed(7, good(7, { model: 'm1', duration_ms: 1500 }));
     expect((await svc.refresh(ws)).ingested).toBe(1);
     // expect: second refresh is a duplicate, still 1 + 1
     const again = await svc.refresh(ws);
@@ -87,9 +87,35 @@ d('CiIngestService (Postgres)', () => {
     expect(await counts()).toEqual({ ci: 1, ar: 1 });
     const [ci] = await pg.handle.db.select().from(t.ciRuns);
     const [ar] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, ci!.agentRunId!));
-    expect(ci).toMatchObject({ repo: 'o/r', prNumber: 5, commitSha: 'abc', ghRunId: 7, costUsd: null, source: 'ci' });
+    expect(ci).toMatchObject({ repo: 'o/r', prNumber: 5, commitSha: 'abc', ghRunId: 7, costUsd: null, source: 'ci',
+      agentId, githubUrl: 'u', model: 'm1', durationMs: 1500, findingsCount: 2, verdict: 'REQUEST_CHANGES' });
+    expect(ci!.ciInstallationId).not.toBeNull();
     expect(ar).toMatchObject({ prId: null, costUsd: null, blockers: 2, status: 'done', agentId });
     expect((await pg.handle.db.select().from(t.runTraces).where(eq(t.runTraces.runId, ar!.id))).length).toBe(1);
+  });
+
+  it('a re-run (attempt 2) is stored once as a second row', async () => {
+    gh.setRuns('devdigest-rev.yml', []);
+    feed(7, good(7, { run_attempt: 2 }), { runAttempt: 2 });
+    expect((await svc.refresh(ws)).ingested).toBe(1);
+    expect(await svc.refresh(ws)).toMatchObject({ ingested: 0, duplicates: 1 });
+    const rows = await pg.handle.db.select().from(t.ciRuns).where(eq(t.ciRuns.ghRunId, 7));
+    expect(rows.map((r) => r.ghRunAttempt).sort()).toEqual([1, 2]);
+  });
+
+  it('a failing ci_runs insert leaves no agent run behind (one transaction)', async () => {
+    const before = await counts();
+    const traces = async () => (await pg.handle.db.select().from(t.runTraces)).length;
+    const tracesBefore = await traces();
+    await pg.handle.db.execute(sql`alter table ci_runs add constraint test_fail check (gh_run_id <> 9)`);
+    gh.setRuns('devdigest-rev.yml', []);
+    feed(9, good(9));
+    expect((await svc.refresh(ws)).ingested).toBe(0);
+    expect(await counts()).toEqual(before);
+    expect(await traces()).toBe(tracesBefore);
+    // expect: the same run is stored once the failure is gone, so only the constraint blocked it
+    await pg.handle.db.execute(sql`alter table ci_runs drop constraint test_fail`);
+    expect((await svc.refresh(ws)).ingested).toBe(1);
   });
 
   it('links a run to a PR the studio knows', async () => {
@@ -108,7 +134,7 @@ d('CiIngestService (Postgres)', () => {
 
   it('scopes list and get by workspace; pages without repeats', async () => {
     const page = await svc.listRuns(ws, { offset: 0, limit: 50 });
-    expect(page.items).toHaveLength(2);
+    expect(page.items).toHaveLength(4); // runs 7 (two attempts), 9 and 8
     expect(page.next_offset).toBeNull();
     expect((await svc.listRuns(otherWs, { offset: 0, limit: 50 })).items).toHaveLength(0);
     await expect(svc.getRun(otherWs, page.items[0]!.id)).rejects.toMatchObject({ statusCode: 404 });
