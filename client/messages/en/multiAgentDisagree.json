@@ -1,0 +1,13 @@
+{
+  "title": "Where agents disagree",
+  "onlyConflicts": "Show only conflicts",
+  "noConflicts": "No conflicts: the agents agree everywhere.",
+  "needTwo": "Disagreement needs at least two agents with a finished run.",
+  "didNotFlag": "did not flag",
+  "noResult": "no result (failed)",
+  "conflict": "Conflict",
+  "deletedAgent": "deleted agent",
+  "lines": "lines {start}-{end}",
+  "runDeleted": "run deleted",
+  "notFinished": "no result yet"
+}
