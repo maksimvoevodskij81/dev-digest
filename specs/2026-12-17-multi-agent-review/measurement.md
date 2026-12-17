@@ -37,7 +37,8 @@ Multi-run ids: `92457c8e-0ad1-46ac-967b-c02bf214d6d9` (1 agent) and
 | Cost, USD | 0.0005589 | 0.001595718 | 2.86x |
 | Wall-clock, ms | 5230 | 38655 | 7.39x |
 
-Wall-clock is the longest run of the arm. The three agents started at the same time
+Wall-clock is the longest run of the arm. Counted from the multi-run start (`ran_at`) to the
+end of the last run it is the same within 4 ms, because the diff came from the database. The three agents started at the same time
 (`started_at` 12:49:09.542 for all of them), so the slowest one sets the end. The sum of
 the three durations is 75070 ms.
 
