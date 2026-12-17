@@ -1,0 +1,18 @@
+{
+  "title": "Multi-Agent Review",
+  "crumbWorkspace": "Workspace",
+  "loading": "Loading",
+  "loadError": "Could not load the multi-agent review",
+  "notFound": { "title": "Review not found", "body": "This multi-agent review does not exist or was deleted." },
+  "results": {
+    "pr": "PR #{number} {title}",
+    "prFallback": "Pull request",
+    "startedAt": "Started {time}",
+    "status": { "running": "Running", "done": "Done", "failed": "Failed" },
+    "startNew": "Start new review",
+    "modeLabel": "View mode",
+    "columns": "Columns",
+    "tabs": "Tabs + detail",
+    "findingsError": "Could not load findings"
+  }
+}
