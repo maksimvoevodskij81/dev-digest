@@ -16,6 +16,16 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * A CI artifact is bigger than `maxBytes`. Lives here so services and mocks can use it
+ * without importing the GitHub adapter (which pulls in octokit).
+ */
+export class ArtifactTooLargeError extends AppError {
+  constructor(size: number, maxBytes: number) {
+    super('artifact_too_large', `Artifact is ${size} bytes, limit is ${maxBytes}`, 413, { size, maxBytes });
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = 'Not found', details?: unknown) {
     super('not_found', message, 404, details);

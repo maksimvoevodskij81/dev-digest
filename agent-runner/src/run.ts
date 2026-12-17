@@ -1,12 +1,14 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import type { LLMProvider, GitHubReviewPayload, CiResultArtifact } from '@devdigest/shared';
-import { reviewPullRequest, toReviewPayload, gateTriggered, countBlockers } from '@devdigest/reviewer-core';
-import { loadManifest } from './manifest.js';
+import path from 'node:path';
+import type { LLMProvider, GitHubReviewPayload } from '@devdigest/shared';
+import type { CiResultArtifactV2 } from '@devdigest/shared/contracts/ci-export.js';
+import { reviewPullRequest, toReviewPayload, gateTriggered, countBlockers, wrapUntrusted } from '@devdigest/reviewer-core';
+import { findManifestPath, loadAgentManifest } from './manifest.js';
 import { loadSkillBodies } from './skills.js';
 import { resolvePrContext, type CiEnv } from './context.js';
 import { parseUnifiedDiff, stripIgnoredFiles } from './diff.js';
 import { fetchPrDiff, postGithubReview, postPrComment, type FetchLike } from './github.js';
-import { buildResultArtifact } from './artifact.js';
+import { buildResultArtifact, manifestHash } from './artifact.js';
 import { RunnerError } from './errors.js';
 
 /**
@@ -31,6 +33,9 @@ import { RunnerError } from './errors.js';
  * state; the whole point is that a failure anywhere upstream of "we have a
  * grounded review" produces NOTHING (no synthetic review skeleton).
  */
+
+/** Agent slug, as `slugify` produces it on the server; also blocks path traversal. */
+const AGENT_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export type PostAs = 'github_review' | 'pr_comment' | 'none';
 
@@ -62,7 +67,7 @@ export interface RunCiDeps {
 
 export interface RunCiSuccess {
   exitCode: number;
-  artifact: CiResultArtifact;
+  artifact: CiResultArtifactV2;
   posted: { kind: PostAs; payload?: GitHubReviewPayload };
   blockers: number;
   gateTriggered: boolean;
@@ -90,7 +95,25 @@ export async function runCi(deps: RunCiDeps): Promise<RunCiResult> {
 
   try {
     // 1. Load + validate the manifest BEFORE it is used for anything (AC-20).
-    const manifest = loadManifest(deps.devdigestDir, { readFile, readDir });
+    // `DEVDIGEST_AGENT=<slug>` selects `agents/<slug>.yaml` (several agents per repo, EC-15);
+    // unset keeps the single-manifest lookup.
+    const slug = deps.env.DEVDIGEST_AGENT;
+    let manifestPath: string;
+    if (slug === undefined || slug === '') {
+      manifestPath = findManifestPath(deps.devdigestDir, { readDir });
+    } else if (AGENT_SLUG.test(slug)) {
+      manifestPath = path.join(deps.devdigestDir, 'agents', `${slug}.yaml`);
+    } else {
+      throw new RunnerError(`DEVDIGEST_AGENT must match ${AGENT_SLUG} (got: ${JSON.stringify(slug)})`);
+    }
+    // Read the bytes once: the hash and the parsed manifest come from the same content.
+    let manifestRaw: string;
+    try {
+      manifestRaw = readFile(manifestPath, 'utf8') as unknown as string;
+    } catch (err) {
+      throw new RunnerError(`Cannot read agent manifest at ${manifestPath}: ${(err as Error).message}`);
+    }
+    const manifest = loadAgentManifest(manifestPath, { readFile: (() => manifestRaw) as unknown as typeof readFileSync });
     const skills = loadSkillBodies(deps.devdigestDir, manifest.skills, readFile);
 
     // 2. Resolve CI context (PR number/title/body/repo) from env + event payload.
@@ -123,7 +146,7 @@ export async function runCi(deps: RunCiDeps): Promise<RunCiResult> {
       strategy: manifest.strategy,
       skills,
       prDescription: ctx.body,
-      task: `Review PR #${ctx.prNumber}: ${ctx.title}`,
+      task: `Review PR #${ctx.prNumber}. Its title:\n${wrapUntrusted('pr-title', ctx.title)}`,
     });
     const durationMs = now() - start;
 
@@ -145,6 +168,15 @@ export async function runCi(deps: RunCiDeps): Promise<RunCiResult> {
       durationMs,
       agent: manifest.name,
       prNumber: ctx.prNumber,
+      verdict: payload.event,
+      model: manifest.model,
+      manifestVersion: manifestHash(manifestRaw),
+      repository: `${ctx.owner}/${ctx.repo}`,
+      repositoryId: ctx.repositoryId,
+      commitSha: ctx.headSha,
+      runId: ctx.runId,
+      runAttempt: ctx.runAttempt,
+      runUrl: ctx.runUrl,
     });
     writeFile(deps.resultPath, `${JSON.stringify(artifact, null, 2)}\n`);
 

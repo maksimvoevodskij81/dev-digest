@@ -35,3 +35,13 @@ export function githubBlobUrl(
   }
   return url;
 }
+
+/** github_url comes from GitHub data: link only to https URLs (blocks javascript:, http:, data:). */
+export function safeHttpsUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
