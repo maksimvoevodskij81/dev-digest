@@ -1,21 +1,20 @@
 import type { FastifyInstance } from 'fastify';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { db } from './db.js';
-import { orders, customers, orderItems } from './schema.js';
+import { orders, customers } from './schema.js';
 
-/** GET /reports/orders: every order with its customer and items. Called on each dashboard load. */
+/** GET /reports/orders: the 50 newest orders with their customer, one joined query. */
 export async function orderReportRoutes(app: FastifyInstance) {
   app.get('/reports/orders', async () => {
-    const allOrders = await db.select().from(orders);
-    const report = [];
-    for (const order of allOrders) {
-      const [customer] = await db.select().from(customers).where(eq(customers.id, order.customerId));
-      const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-      for (const item of items) {
-        const res = await fetch(`https://prices.example.com/sku/${item.sku}`);
-        report.push({ order, customer, item, price: await res.json() });
-      }
-    }
-    return report;
+    const started = Date.now();
+    // All columns of both tables, although the page shows only id, total and customer name.
+    const rows = await db
+      .select()
+      .from(orders)
+      .innerJoin(customers, eq(customers.id, orders.customerId))
+      .orderBy(desc(orders.createdAt))
+      .limit(50);
+    const regions = await db.select().from(customers).where(eq(customers.region, 'EU')).limit(200);
+    return { rows, regions, ms: Date.now() - started };
   });
 }
