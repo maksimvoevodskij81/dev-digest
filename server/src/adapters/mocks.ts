@@ -42,8 +42,7 @@ import type {
 } from '@devdigest/shared/contracts/ci-export.js';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { parseWithRepair } from '../platform/structured.js';
-import { ArtifactTooLargeError } from './github/actions.js';
-import { ExternalServiceError } from '../platform/errors.js';
+import { ArtifactTooLargeError, ExternalServiceError } from '../platform/errors.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the

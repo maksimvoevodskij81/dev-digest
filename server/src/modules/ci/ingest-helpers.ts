@@ -8,7 +8,7 @@ import {
 } from '@devdigest/shared/contracts/ci-export.js';
 import type { CiRunStatus } from '@devdigest/shared/contracts/eval-ci.js';
 import { RunTrace } from '@devdigest/shared/contracts/trace.js';
-import { AppError, ARTIFACT_TOO_LARGE, ValidationError } from '../../platform/errors.js';
+import { ArtifactTooLargeError, ValidationError } from '../../platform/errors.js';
 import { ARTIFACT_NAME, RESULT_FILE } from './constants.js';
 
 /** Pure ingest rules: no I/O, no Fastify, no Drizzle. */
@@ -16,7 +16,7 @@ import { ARTIFACT_NAME, RESULT_FILE } from './constants.js';
 const MAX_NAME = 200;
 
 export const isArtifactTooLarge = (err: unknown): boolean =>
-  err instanceof AppError && err.code === ARTIFACT_TOO_LARGE;
+  err instanceof ArtifactTooLargeError;
 
 /** Newest non-expired artifact named `devdigest-result` (a re-run can leave several). Highest id = newest. */
 export function pickResultArtifact(list: ActionsArtifact[]): ActionsArtifact | undefined {

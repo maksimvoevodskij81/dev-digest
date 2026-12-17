@@ -16,8 +16,15 @@ export class AppError extends Error {
   }
 }
 
-/** Code of the GitHub Actions adapter's size error; services match on it without importing the adapter. */
-export const ARTIFACT_TOO_LARGE = 'artifact_too_large';
+/**
+ * A CI artifact is bigger than `maxBytes`. Lives here so services and mocks can use it
+ * without importing the GitHub adapter (which pulls in octokit).
+ */
+export class ArtifactTooLargeError extends AppError {
+  constructor(size: number, maxBytes: number) {
+    super('artifact_too_large', `Artifact is ${size} bytes, limit is ${maxBytes}`, 413, { size, maxBytes });
+  }
+}
 
 export class NotFoundError extends AppError {
   constructor(message = 'Not found', details?: unknown) {

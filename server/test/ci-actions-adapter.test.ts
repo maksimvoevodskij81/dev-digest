@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { OctokitGitHubActionsClient, ArtifactTooLargeError } from '../src/adapters/github/actions.js';
+import { OctokitGitHubActionsClient } from '../src/adapters/github/actions.js';
+import { ArtifactTooLargeError } from '../src/platform/errors.js';
 import { loadConfig } from '../src/platform/config.js';
 import type { Db } from '../src/db/client.js';
 import { Container } from '../src/platform/container.js';

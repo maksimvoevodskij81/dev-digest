@@ -6,18 +6,11 @@ import type {
   ActionsArtifact,
 } from '@devdigest/shared/contracts/ci-export.js';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { AppError, ARTIFACT_TOO_LARGE } from '../../platform/errors.js';
+import { ArtifactTooLargeError } from '../../platform/errors.js';
 
 const TIMEOUT = 30_000;
 const DOWNLOAD_TIMEOUT = 120_000;
 const MAX_COMMITS = 250;
-
-/** Artifact is bigger than `maxBytes` (413). */
-export class ArtifactTooLargeError extends AppError {
-  constructor(size: number, maxBytes: number) {
-    super(ARTIFACT_TOO_LARGE, `Artifact is ${size} bytes, limit is ${maxBytes}`, 413, { size, maxBytes });
-  }
-}
 
 /** GitHub Actions API over Octokit (pull ingest). Token is only passed to Octokit, never logged. */
 export class OctokitGitHubActionsClient implements GitHubActionsClient {
