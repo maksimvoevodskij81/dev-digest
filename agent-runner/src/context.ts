@@ -30,6 +30,13 @@ export interface PrContext {
   /** True when the PR head is a fork — informational only; the workflow
    *  itself is responsible for never scheduling this job for fork PRs. */
   isFork: boolean;
+  /** PR head sha (`PR_HEAD_SHA` override, else event `pull_request.head.sha`); never GITHUB_SHA (a merge commit). */
+  headSha?: string;
+  /** Numeric ids/URL of the Actions run; absent in local runs. */
+  repositoryId?: number;
+  runId?: number;
+  runAttempt?: number;
+  runUrl?: string;
 }
 
 interface PullRequestEventPayload {
@@ -37,7 +44,7 @@ interface PullRequestEventPayload {
     number?: number;
     title?: string;
     body?: string | null;
-    head?: { repo?: { fork?: boolean } | null };
+    head?: { sha?: string; repo?: { fork?: boolean } | null };
   };
 }
 
@@ -57,6 +64,17 @@ function readEventPayload(
   } catch {
     return null;
   }
+}
+
+/** Optional positive-integer env var: unset -> undefined, set but not a positive integer -> RunnerError. */
+function envInt(env: CiEnv, name: string): number | undefined {
+  const raw = env[name];
+  if (raw === undefined || raw === '') return undefined;
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) {
+    throw new RunnerError(`${name} must be a positive integer (got: ${JSON.stringify(raw)})`);
+  }
+  return n;
 }
 
 /** Resolve the PR context from env + (best-effort) event payload. */
@@ -83,6 +101,19 @@ export function resolvePrContext(
     );
   }
 
+  const headSha = env.PR_HEAD_SHA || pr?.head?.sha || undefined;
+  if (headSha !== undefined && !/^[0-9a-f]{40}$/i.test(headSha)) {
+    throw new RunnerError(`PR head sha must be 40 hex chars (got: ${JSON.stringify(headSha)})`);
+  }
+  const repositoryId = envInt(env, 'GITHUB_REPOSITORY_ID');
+  const runId = envInt(env, 'GITHUB_RUN_ID');
+  const runAttempt = envInt(env, 'GITHUB_RUN_ATTEMPT');
+  const runUrl =
+    env.DEVDIGEST_RUN_URL ||
+    (runId !== undefined && env.GITHUB_SERVER_URL
+      ? `${env.GITHUB_SERVER_URL}/${repository}/actions/runs/${runId}`
+      : undefined);
+
   return {
     owner,
     repo,
@@ -90,5 +121,10 @@ export function resolvePrContext(
     title: pr?.title ?? '',
     body: pr?.body ?? '',
     isFork: pr?.head?.repo?.fork ?? false,
+    headSha,
+    repositoryId,
+    runId,
+    runAttempt,
+    runUrl,
   };
 }

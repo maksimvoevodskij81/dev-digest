@@ -5,6 +5,8 @@ import path from 'node:path';
 import type { LLMProvider, StructuredResult, Review, CiResultArtifact } from '@devdigest/shared';
 import { CiResultArtifact as CiResultArtifactSchema } from '@devdigest/shared';
 import { reviewPullRequest, toReviewPayload } from '@devdigest/reviewer-core';
+import { CiResultArtifactStrict } from '@devdigest/shared/contracts/ci-export.js';
+import { manifestHash } from './artifact.js';
 import { runCi, type RunCiDeps } from './run.js';
 import type { FetchLike } from './github.js';
 import { parseUnifiedDiff } from './diff.js';
@@ -360,5 +362,90 @@ describe('runCi (T8 agent-runner orchestrator)', () => {
     });
 
     expect(result.posted!.payload).toEqual(directPayload);
+  });
+
+  it('ci_fail_on=critical: CRITICAL finding exits 1', async () => {
+    const result = await runCi(
+      baseDeps({ llm: makeStubLlm(GROUNDED_PLUS_HALLUCINATED_REVIEW).llm, fetchDiff: async () => FIXTURE_DIFF_RAW }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.artifact!.verdict).toBe('REQUEST_CHANGES'); // not the model's 'approve'
+  });
+
+  it('ci_fail_on=critical: WARNING-only exits 0', async () => {
+    const warningOnly: Review = {
+      ...GROUNDED_PLUS_HALLUCINATED_REVIEW,
+      findings: [{ ...GROUNDED_PLUS_HALLUCINATED_REVIEW.findings[0]!, severity: 'WARNING' }],
+    };
+    const result = await runCi(
+      baseDeps({ llm: makeStubLlm(warningOnly).llm, fetchDiff: async () => FIXTURE_DIFF_RAW }),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.artifact!.verdict).toBe('COMMENT');
+  });
+
+  it('artifact carries identity fields from env and the manifest hash of the loaded bytes', async () => {
+    const sha = 'e'.repeat(40);
+    const result = await runCi(
+      baseDeps({
+        llm: makeStubLlm(GROUNDED_PLUS_HALLUCINATED_REVIEW).llm,
+        fetchDiff: async () => FIXTURE_DIFF_RAW,
+        env: {
+          GITHUB_REPOSITORY: 'acme/widgets',
+          GITHUB_EVENT_PATH: path.join(dir, 'event.json'),
+          GITHUB_TOKEN: 'ghp_test_token',
+          PR_HEAD_SHA: sha,
+          GITHUB_REPOSITORY_ID: '77',
+          GITHUB_RUN_ID: '500',
+          GITHUB_RUN_ATTEMPT: '1',
+          DEVDIGEST_RUN_URL: 'https://github.com/acme/widgets/actions/runs/500',
+        },
+      }),
+    );
+    const a = result.artifact!;
+    expect(CiResultArtifactStrict.safeParse(a).success).toBe(true);
+    expect(a.commit_sha).toBe(sha);
+    expect(a.repository).toBe('acme/widgets');
+    expect(a.model).toBe('deepseek/deepseek-v4-flash');
+    expect(a.manifest_version).toBe(manifestHash(VALID_MANIFEST_YAML));
+  });
+
+  it('EC-15: DEVDIGEST_AGENT picks the right manifest when two exist', async () => {
+    writeFileSync(
+      path.join(dir, 'agents', 'second-agent.yaml'),
+      VALID_MANIFEST_YAML.replace('Security Reviewer', 'Second Agent'),
+    );
+    const env = (slug: string) => ({
+      GITHUB_REPOSITORY: 'acme/widgets',
+      GITHUB_EVENT_PATH: path.join(dir, 'event.json'),
+      GITHUB_TOKEN: 't',
+      DEVDIGEST_AGENT: slug,
+    });
+    const llm = makeStubLlm(ALL_HALLUCINATED_REVIEW).llm;
+    const a = await runCi(baseDeps({ llm, env: env('second-agent'), fetchDiff: async () => FIXTURE_DIFF_RAW }));
+    const b = await runCi(baseDeps({ llm, env: env('security-reviewer'), fetchDiff: async () => FIXTURE_DIFF_RAW }));
+    expect(a.artifact!.agent).toBe('Second Agent');
+    expect(b.artifact!.agent).toBe('Security Reviewer');
+  });
+
+  it('a bad DEVDIGEST_AGENT slug hard-fails with no artifact', async () => {
+    const stub = makeStubLlm(GROUNDED_PLUS_HALLUCINATED_REVIEW);
+    const result = await runCi(
+      baseDeps({
+        llm: stub.llm,
+        fetchDiff: async () => FIXTURE_DIFF_RAW,
+        env: {
+          GITHUB_REPOSITORY: 'acme/widgets',
+          GITHUB_EVENT_PATH: path.join(dir, 'event.json'),
+          GITHUB_TOKEN: 't',
+          DEVDIGEST_AGENT: '../evil',
+        },
+      }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.artifact).toBeNull();
+    expect(result.error).toMatch(/DEVDIGEST_AGENT/);
+    expect(stub.capturedMessages).toHaveLength(0);
+    expect(existsSync(resultPath)).toBe(false);
   });
 });

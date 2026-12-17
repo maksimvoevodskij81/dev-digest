@@ -7,7 +7,7 @@ export default defineConfig({
       // Mirror tsconfig.json path aliases — both packages are consumed as raw
       // TypeScript source, never as built artifacts.
       '@devdigest/reviewer-core': path.resolve(__dirname, '../reviewer-core/src/index.ts'),
-      '@devdigest/shared': path.resolve(__dirname, '../server/src/vendor/shared/index.ts'),
+      '@devdigest/shared': path.resolve(__dirname, '../server/src/vendor/shared'),
     },
   },
   test: {
