@@ -104,8 +104,8 @@
     },
     "blockMergeTitle": "Block merge on findings",
     "blockMergeDesc": "Requires a GitHub App — not available with PAT in local mode",
-    "installCardTitle": "Open a PR with these files",
-    "installCardBody": "DevDigest opens a PR in {repo} titled “Add DevDigest CI review” with the {count} generated files.",
+    "installCardTitle": "Files to install",
+    "installCardBody": "{count} generated files for {repo}. Open PR puts them on the branch devdigest/ci; main is not changed.",
     "ownerRepo": "owner/repo",
     "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs.",
     "stepLabel": "Step {current} of {total}: {name}",
@@ -153,7 +153,7 @@
     "nextSteps": {
       "title": "Next steps",
       "reviewPr": "Review the install PR. It does not run the review itself, because the runner is not on the base branch yet.",
-      "addSecret": "Add the secret {key} in Settings > Secrets and variables > Actions. Add only the name here; set the value on GitHub.",
+      "addSecret": "Add the secret {key} in Settings > Secrets and variables > Actions on GitHub. DevDigest never sees its value.",
       "merge": "Merge the PR. The first real review runs on the next pull request after the merge.",
       "requiredCheck": "Optional: mark the check {check} as required in a ruleset or branch protection.",
       "blockNote": "Merge is blocked only when this check is required in a ruleset or branch protection."
