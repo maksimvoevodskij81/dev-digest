@@ -33,7 +33,7 @@ export class MultiAgentRepository {
     return row;
   }
 
-  /** Creation order: ran_at, then id as a stable tiebreaker. */
+  /** Stable order. Runs of one start share ran_at (one transaction), so id decides. */
   runsForMultiRun(workspaceId: string, multiRunId: string): Promise<RunRow[]> {
     return this.db
       .select()

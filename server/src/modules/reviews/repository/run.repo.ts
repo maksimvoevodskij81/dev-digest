@@ -144,11 +144,11 @@ export async function createAgentRun(
 
 /** Leave the queue: set started_at only while still 'running'. False = the run was
  *  cancelled (or finished) while queued, so the caller must not start it. */
-export async function markRunStarted(db: Db, runId: string): Promise<boolean> {
+export async function markRunStarted(db: Db, workspaceId: string, runId: string): Promise<boolean> {
   const rows = await db
     .update(t.agentRuns)
     .set({ startedAt: new Date() })
-    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running')))
+    .where(and(eq(t.agentRuns.workspaceId, workspaceId), eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running')))
     .returning({ id: t.agentRuns.id });
   return rows.length > 0;
 }

@@ -8,7 +8,8 @@ import { Button, Card, SelectInput } from "@devdigest/ui";
 import { useAgents, usePulls, usePullDetail, useRunEstimate, useStartMultiReview } from "../../../../../../lib/hooks";
 import { formatCost } from "../../../../../../components/run-cost-badge/format";
 import { MULTI_AGENT_MAX_AGENTS as MAX_AGENTS } from "@devdigest/shared/contracts/multi-agent";
-import { toggleAgent, formatEstimate } from "./helpers";
+import { toggleAgent } from "@/lib/agent-selection";
+import { formatEstimate } from "./helpers";
 
 export function ConfigureRun({
   repoId,

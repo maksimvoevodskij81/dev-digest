@@ -2,8 +2,8 @@ import type { CSSProperties } from "react";
 
 export const s = {
   col: {
-    flex: "1 1 280px",
-    minWidth: 260,
+    flex: "1 1 260px",
+    minWidth: 240,
     border: "1px solid var(--border)",
     borderRadius: 8,
     background: "var(--bg-elevated)",

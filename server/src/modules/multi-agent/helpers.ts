@@ -37,7 +37,7 @@ export interface RunRowLike {
  * One entry per stored agent id, in order; a run that no longer exists -> `run_deleted`.
  * `agentNames` holds existing agents only. Deleting an agent nulls `agent_runs.agent_id`,
  * so its run is matched by elimination: it takes the slot of an agent that no longer exists
- * (rows in creation order) and reports a null agent (AC-40).
+ * and reports a null agent (AC-40).
  */
 export function toMultiRunRuns(
   agentIds: string[],

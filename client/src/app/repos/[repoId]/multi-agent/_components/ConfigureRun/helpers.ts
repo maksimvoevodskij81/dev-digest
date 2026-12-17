@@ -1,11 +1,4 @@
 /** Pure helpers for ConfigureRun. */
-import { MULTI_AGENT_MAX_AGENTS } from "@devdigest/shared/contracts/multi-agent";
-
-/** Toggle an id in the selection; keeps selection order, ignores adds above the max. */
-export function toggleAgent(ids: string[], id: string, max = MULTI_AGENT_MAX_AGENTS): string[] {
-  if (ids.includes(id)) return ids.filter((x) => x !== id);
-  return ids.length >= max ? ids : [...ids, id];
-}
 
 /** "42s", "1m 05s". Null (no history) -> "-". Never "0s" for unknown. */
 export function formatDuration(ms: number | null | undefined): string {

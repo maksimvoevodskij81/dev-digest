@@ -7,6 +7,7 @@
   "noResult": "no result (failed)",
   "conflict": "Conflict",
   "deletedAgent": "deleted agent",
+  "line": "line {start}",
   "lines": "lines {start}-{end}",
   "runDeleted": "run deleted",
   "notFinished": "no result yet"

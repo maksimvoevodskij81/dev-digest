@@ -151,8 +151,8 @@ export class ReviewRepository {
   }
 
   /** Leave the queue; false when the run is no longer 'running' (cancelled while queued). */
-  markRunStarted(runId: string): Promise<boolean> {
-    return runRepo.markRunStarted(this.db, runId);
+  markRunStarted(workspaceId: string, runId: string): Promise<boolean> {
+    return runRepo.markRunStarted(this.db, workspaceId, runId);
   }
 
   createMultiAgentRun(values: { workspaceId: string; prId: string; agentIds: string[] }): Promise<string> {

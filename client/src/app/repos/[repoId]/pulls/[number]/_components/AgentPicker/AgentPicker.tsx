@@ -10,6 +10,7 @@ import { Button } from "@devdigest/ui";
 import { MULTI_AGENT_MAX_AGENTS } from "@devdigest/shared/contracts/multi-agent";
 import { useAgents } from "../../../../../../../lib/hooks/agents";
 import { useStartMultiReview, useLatestMultiRun } from "../../../../../../../lib/hooks/multi-agent";
+import { toggleAgent } from "../../../../../../../lib/agent-selection";
 import { ApiError } from "../../../../../../../lib/api";
 
 export function AgentPicker({
@@ -35,9 +36,6 @@ export function AgentPicker({
   const [selected, setSelected] = React.useState<string[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const full = selected.length >= MULTI_AGENT_MAX_AGENTS;
-
-  const toggle = (id: string) =>
-    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const run = async () => {
     setError(null);
@@ -88,7 +86,7 @@ export function AgentPicker({
                 type="checkbox"
                 checked={selected.includes(a.id)}
                 disabled={full && !selected.includes(a.id)}
-                onChange={() => toggle(a.id)}
+                onChange={() => setSelected((cur) => toggleAgent(cur, a.id))}
               />
               <span>
                 {a.name}{" "}

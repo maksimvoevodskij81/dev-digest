@@ -56,7 +56,7 @@ function setup(opts: { diffFails?: boolean; cancelled?: string[] } = {}) {
   const started: string[] = [];
   const completed: Record<string, string> = {};
   const repo = {
-    markRunStarted: async (id: string) => {
+    markRunStarted: async (_ws: string, id: string) => {
       started.push(id);
       return !opts.cancelled?.includes(id);
     },

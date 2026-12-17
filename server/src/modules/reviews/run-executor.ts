@@ -132,7 +132,7 @@ export class ReviewRunExecutor {
         queue.add(async () => {
           // False = cancelled while queued (the DB row is already final): never call the
           // LLM. A failed started_at write is logged but does not cost the user the run.
-          const started = await this.repo.markRunStarted(runId).catch((err: Error) => {
+          const started = await this.repo.markRunStarted(workspaceId, runId).catch((err: Error) => {
             logger?.error({ runId, err: err.message }, 'review: could not set started_at');
             return true;
           });

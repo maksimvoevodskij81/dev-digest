@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { Tabs, SeverityBadge } from "@devdigest/ui";
 import type { AttributedFinding, MultiRun, MultiRunRun } from "@devdigest/shared/contracts/multi-agent";
 import { FindingDetail } from "./_components/FindingDetail";
+
+const srOnly: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" };
 
 /** Run ids are null when the run was deleted, so the key falls back to the position. */
 const tabKey = (r: MultiRunRun, i: number) => r.run_id ?? `deleted-${i}`;
@@ -41,14 +43,15 @@ export function AgentTabs({ multiRun, findings }: { multiRun: MultiRun; findings
           label: `${r.agent_name ?? t("deletedAgent")} · ${t(`status.${r.run_deleted || !r.status ? "deleted" : r.status}`)}`,
         }))}
       />
-      <div role="status" style={{ fontSize: 12, padding: "6px 0" }}>
+      {/* The tab label already shows the status; this only announces it (NF-4). */}
+      <div role="status" style={srOnly}>
         {t(`status.${status}`)}
       </div>
       {empty ? (
         <p role={run.status === "failed" ? "alert" : undefined}>{empty}</p>
       ) : (
-        <div style={{ display: "flex", gap: 16 }}>
-          <ul aria-label={t("listLabel")} style={{ listStyle: "none", margin: 0, padding: 0, minWidth: 240 }}>
+        <div style={{ display: "flex", gap: 16, paddingTop: 12 }}>
+          <ul aria-label={t("listLabel")} style={{ listStyle: "none", margin: 0, padding: 0, flex: "0 1 320px", minWidth: 200 }}>
             {list.map((x) => {
               const f = x.finding;
               const state = f.accepted_at ? "accepted" : f.dismissed_at ? "dismissed" : null;
@@ -80,7 +83,7 @@ export function AgentTabs({ multiRun, findings }: { multiRun: MultiRun; findings
               );
             })}
           </ul>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             {selected ? (
               <FindingDetail item={selected} prId={multiRun.pr_id} />
             ) : (
