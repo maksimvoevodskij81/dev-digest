@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { CiTrigger, CiPostAs, type CiInstallationDetail } from '@devdigest/shared/contracts/ci-export.js';
-import type { ciInstallations } from '../../db/schema.js';
+import type { CiInstallationRow } from '../../db/rows.js';
 import { CI_BRANCH } from './constants.js';
-
-export type CiInstallationRow = typeof ciInstallations.$inferSelect;
 
 const DEFAULT_TRIGGERS: CiTrigger[] = ['opened', 'synchronize', 'reopened'];
 

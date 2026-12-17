@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Drawer } from "@devdigest/ui";
 import type { CiRunDetail } from "@devdigest/shared/contracts/ci-export";
 import { useRepos } from "../../lib/hooks/core";
-import { safeHttpsUrl } from "../ci-runs-table";
+import { githubPrUrl, safeHttpsUrl } from "../../lib/github-urls";
 
 export interface CiRunDrawerProps {
   run: CiRunDetail;
@@ -47,7 +47,7 @@ export function CiRunDrawer({ run, onClose }: CiRunDrawerProps) {
           <>
             <span style={{ color: "var(--text-secondary)" }}>{t("noPr")}</span>
             {run.pr_number != null && (
-              <a href={`https://github.com/${run.repo}/pull/${run.pr_number}`} target="_blank" rel="noopener noreferrer">
+              <a href={githubPrUrl(run.repo, run.pr_number)} target="_blank" rel="noopener noreferrer">
                 {t("openPr")}
               </a>
             )}

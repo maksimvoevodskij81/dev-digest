@@ -2,7 +2,8 @@ import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { RunTrace } from '@devdigest/shared/contracts/trace.js';
-import type { CiFailOn, CiRunRow } from './ingest-helpers.js';
+import type { CiFailOn } from '@devdigest/shared';
+import type { CiRunRow } from './ingest-helpers.js';
 
 /** Either the Db or a transaction handle. */
 type Executor = Pick<Db, 'select' | 'insert'>;

@@ -6,14 +6,13 @@ import type {
   ActionsArtifact,
 } from '@devdigest/shared/contracts/ci-export.js';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { AppError } from '../../platform/errors.js';
+import { AppError, ARTIFACT_TOO_LARGE } from '../../platform/errors.js';
 
 const TIMEOUT = 30_000;
 const DOWNLOAD_TIMEOUT = 120_000;
 const MAX_COMMITS = 250;
 
-/** Artifact is bigger than `maxBytes`. Detect with `err instanceof AppError && err.code === 'artifact_too_large'` (413). */
-export const ARTIFACT_TOO_LARGE = 'artifact_too_large';
+/** Artifact is bigger than `maxBytes` (413). */
 export class ArtifactTooLargeError extends AppError {
   constructor(size: number, maxBytes: number) {
     super(ARTIFACT_TOO_LARGE, `Artifact is ${size} bytes, limit is ${maxBytes}`, 413, { size, maxBytes });

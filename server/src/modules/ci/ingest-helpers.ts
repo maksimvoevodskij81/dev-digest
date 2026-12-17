@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate';
+import type { CiFailOn } from '@devdigest/shared';
 import {
   CiResultArtifactStrict,
   type ActionsRun,
@@ -7,16 +8,12 @@ import {
 } from '@devdigest/shared/contracts/ci-export.js';
 import type { CiRunStatus } from '@devdigest/shared/contracts/eval-ci.js';
 import { RunTrace } from '@devdigest/shared/contracts/trace.js';
-import { AppError, ValidationError } from '../../platform/errors.js';
+import { AppError, ARTIFACT_TOO_LARGE, ValidationError } from '../../platform/errors.js';
 import { ARTIFACT_NAME, RESULT_FILE } from './constants.js';
 
 /** Pure ingest rules: no I/O, no Fastify, no Drizzle. */
 
-/** Mirror of the adapter's `ARTIFACT_TOO_LARGE`; modules must not import adapters. */
-const ARTIFACT_TOO_LARGE = 'artifact_too_large';
 const MAX_NAME = 200;
-
-export type CiFailOn = 'never' | 'critical' | 'warning' | 'any';
 
 export const isArtifactTooLarge = (err: unknown): boolean =>
   err instanceof AppError && err.code === ARTIFACT_TOO_LARGE;

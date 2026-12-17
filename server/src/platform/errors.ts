@@ -16,6 +16,9 @@ export class AppError extends Error {
   }
 }
 
+/** Code of the GitHub Actions adapter's size error; services match on it without importing the adapter. */
+export const ARTIFACT_TOO_LARGE = 'artifact_too_large';
+
 export class NotFoundError extends AppError {
   constructor(message = 'Not found', details?: unknown) {
     super('not_found', message, 404, details);

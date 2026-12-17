@@ -1,7 +1,7 @@
 import { and, desc, eq, ne } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { CiInstallationRow } from './helpers.js';
+import type { CiInstallationRow } from '../../db/rows.js';
 
 export interface UpsertInstallation {
   workspaceId: string;

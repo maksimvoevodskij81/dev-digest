@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatCost, formatDuration, safeHttpsUrl, shortSha } from "./helpers";
+import { formatCost, formatDuration, shortSha } from "./helpers";
 
 describe("ci-runs-table helpers", () => {
   it("unknown cost is the label, never $0.00; a real 0 is a cost", () => {
@@ -15,12 +15,5 @@ describe("ci-runs-table helpers", () => {
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(0)).toBe("0s");
     expect(formatDuration(125)).toBe("2m 05s");
-  });
-  it("safeHttpsUrl allows only https", () => {
-    expect(safeHttpsUrl("https://github.com/a/b")).toBe("https://github.com/a/b");
-    expect(safeHttpsUrl("http://github.com")).toBeNull();
-    expect(safeHttpsUrl("javascript:alert(1)")).toBeNull();
-    expect(safeHttpsUrl("nope")).toBeNull();
-    expect(safeHttpsUrl(null)).toBeNull();
   });
 });

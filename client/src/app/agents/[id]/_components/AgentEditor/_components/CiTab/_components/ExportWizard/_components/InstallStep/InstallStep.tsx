@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
-import { safeHttpsUrl } from "@/components/ci-runs-table";
+import { safeHttpsUrl } from "@/lib/github-urls";
 import { SECRET_NAME } from "../../helpers";
 import type { Wizard } from "../../useExportWizard";
 import { s } from "../../styles";

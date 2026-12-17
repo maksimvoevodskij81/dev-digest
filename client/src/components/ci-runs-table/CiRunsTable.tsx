@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import type { CiRunDetail } from "@devdigest/shared/contracts/ci-export";
-import { formatCost, formatDuration, safeHttpsUrl, shortSha } from "./helpers";
+import { safeHttpsUrl } from "../../lib/github-urls";
+import { formatCost, formatDuration, shortSha } from "./helpers";
 
 export interface CiRunsTableProps {
   runs: readonly CiRunDetail[];

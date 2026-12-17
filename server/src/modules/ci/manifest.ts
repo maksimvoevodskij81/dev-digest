@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { stringify } from 'yaml';
-import { AgentManifest } from '@devdigest/shared';
+import { AgentManifest, type CiFailOn } from '@devdigest/shared';
 import { ValidationError } from '../../platform/errors.js';
 
 /** Structural subset of the agent row; keeps this file free of DB imports. */
@@ -10,7 +10,7 @@ export interface ManifestAgent {
   model: string;
   systemPrompt: string;
   strategy: 'single-pass' | 'map-reduce' | 'auto';
-  ciFailOn: 'never' | 'critical' | 'warning' | 'any';
+  ciFailOn: CiFailOn;
 }
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

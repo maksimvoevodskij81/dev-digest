@@ -18,13 +18,3 @@ export function formatDuration(seconds: number | null | undefined): string {
   if (s < 60) return `${s}s`;
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 }
-
-/** github_url comes from GitHub data: link only to https URLs (blocks javascript:, http:, data:). */
-export function safeHttpsUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).protocol === "https:" ? url : null;
-  } catch {
-    return null;
-  }
-}

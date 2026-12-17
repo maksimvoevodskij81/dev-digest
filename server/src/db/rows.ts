@@ -17,3 +17,4 @@ export type AgentRunRow = typeof t.agentRuns.$inferSelect;
 export type ReviewRow = typeof t.reviews.$inferSelect;
 export type SkillRow = typeof t.skills.$inferSelect;
 export type SkillVersionRow = typeof t.skillVersions.$inferSelect;
+export type CiInstallationRow = typeof t.ciInstallations.$inferSelect;

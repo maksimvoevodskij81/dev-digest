@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { CiInstallationDetail } from "@devdigest/shared/contracts/ci-export";
-import { safeHttpsUrl } from "@/components/ci-runs-table";
+import { safeHttpsUrl } from "@/lib/github-urls";
 
 const th = { textAlign: "left", padding: "8px 12px", fontWeight: 500 } as const;
 const td = { padding: "8px 12px", verticalAlign: "top" } as const;
