@@ -2,11 +2,10 @@ import { CiTrigger, CiPostAs } from '@devdigest/shared/contracts/ci-export.js';
 import {
   ACTION_PINS,
   ARTIFACT_NAME,
-  DEFAULT_TIMEOUT_MIN,
+  JOB_TIMEOUT_MIN,
   RESULT_FILE,
   RUNNER_PATH,
   checkName,
-  type ActionPins,
 } from './constants.js';
 import { slugify } from './manifest.js';
 
@@ -15,8 +14,6 @@ export interface WorkflowOptions {
   agentName: string;
   triggers: CiTrigger[];
   postAs: CiPostAs;
-  pins?: ActionPins;
-  timeoutMin?: number;
 }
 
 /**
@@ -35,8 +32,7 @@ export function renderWorkflow(opts: WorkflowOptions): string {
   const slug = slugify(opts.slug, 'name'); // re-validate: it lands in group, job id and env
   const triggers = CiTrigger.array().min(1).parse(opts.triggers);
   const postAs = CiPostAs.parse(opts.postAs);
-  const pins = opts.pins ?? ACTION_PINS;
-  const timeout = Math.min(Math.max(Math.trunc(opts.timeoutMin ?? DEFAULT_TIMEOUT_MIN), 1), 15);
+  const pins = ACTION_PINS;
   const perms = postAs === 'none' ? ['contents: read'] : ['contents: read', 'pull-requests: write'];
   const uses = (n: string, p: { sha: string; version: string }) => `${n}@${p.sha} # ${p.version}`;
 
@@ -59,7 +55,7 @@ export function renderWorkflow(opts: WorkflowOptions): string {
     '    # Fork PRs get no secrets, so they are skipped.',
     "    if: github.event.pull_request.head.repo.full_name == github.repository",
     '    runs-on: ubuntu-latest',
-    `    timeout-minutes: ${timeout}`,
+    `    timeout-minutes: ${JOB_TIMEOUT_MIN}`,
     '    steps:',
     '      # Runner and manifest come from the base commit, so a PR cannot change what receives the secret.',
     `      - uses: ${uses('actions/checkout', pins.checkout)}`,

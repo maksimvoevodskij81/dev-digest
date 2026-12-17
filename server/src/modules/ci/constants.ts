@@ -28,10 +28,7 @@ export const ACTION_PINS = {
   uploadArtifact: { sha: 'cf430e030ddbb5b0abf93d22962f4752f3646cd9', version: 'v7.0.2' },
 } as const satisfies Record<string, ActionPin>;
 
-export type ActionPins = Record<keyof typeof ACTION_PINS, ActionPin>;
-
 export const ARTIFACT_NAME = 'devdigest-result';
 export const RESULT_FILE = 'devdigest-result.json';
 export const MAX_ARTIFACT_BYTES = 256 * 1024;
-export const DEFAULT_TIMEOUT_MIN = 10;
-export const GENERATED_TARGETS = ['gha'] as const;
+export const JOB_TIMEOUT_MIN = 10;
