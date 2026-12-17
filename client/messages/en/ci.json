@@ -11,7 +11,9 @@
       "last7Days": "Last 7 days",
       "allAgents": "All agents",
       "allRepos": "All repos",
-      "allStatuses": "All statuses"
+      "allStatuses": "All statuses",
+      "repo": "Filter by repository",
+      "agent": "Filter by agent"
     },
     "table": {
       "timestamp": "Timestamp",
@@ -27,6 +29,37 @@
       "noFindings": "No findings",
       "failed": "Failed",
       "running": "Running"
+    },
+    "columns": {
+      "repo": "Repository",
+      "pr": "PR",
+      "agent": "Agent",
+      "verdict": "Verdict",
+      "findings": "Findings",
+      "cost": "Cost",
+      "duration": "Duration",
+      "sha": "Commit",
+      "actions": "Actions"
+    },
+    "costUnknown": "unknown",
+    "error": "Could not load CI runs.",
+    "retry": "Retry",
+    "loading": "Loading CI runs…",
+    "emptyLink": "Export an agent to CI",
+    "loadMore": "Load more",
+    "openActions": "Open in GitHub Actions",
+    "refreshResult": "{ingested, plural, one {# new run} other {# new runs}}, {duplicates, plural, one {# already known} other {# already known}}, {rejected, plural, one {# rejected} other {# rejected}}",
+    "refreshError": "Refresh failed. Try again.",
+    "rejectedItem": "Run {runId}: {reason}",
+    "detail": {
+      "title": "CI run",
+      "close": "Close",
+      "manifestVersion": "Manifest version",
+      "model": "Model",
+      "agent": "Agent",
+      "openPr": "Open pull request",
+      "openActions": "Open in GitHub Actions",
+      "noPr": "Pull request not known to DevDigest"
     }
   },
   "exportWizard": {
@@ -51,7 +84,8 @@
       "ghaDesc": "Runs on pull_request events",
       "circleDesc": "config.yml job",
       "jenkinsDesc": "Pipeline stage",
-      "cliDesc": "devdigest review --pr"
+      "cliDesc": "devdigest review --pr",
+      "notAvailable": "Not available yet"
     },
     "recommended": "recommended",
     "repoLabel": "Target repository",
@@ -72,7 +106,57 @@
     "installCardTitle": "Open a PR with these files",
     "installCardBody": "DevDigest opens a PR in {repo} titled “Add DevDigest CI review” with the {count} generated files.",
     "ownerRepo": "owner/repo",
-    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs."
+    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs.",
+    "stepLabel": "Step {current} of {total}: {name}",
+    "agentSummary": {
+      "name": "Agent",
+      "model": "Model",
+      "skills": "Skills",
+      "none": "None"
+    },
+    "preview": {
+      "readOnly": "read-only",
+      "editedBadge": "edited",
+      "workflowLabel": "Workflow file",
+      "securityWarningTitle": "Security warning",
+      "securityWarning": {
+        "permissions": "Rule permissions: the workflow permissions differ from the least-privilege set.",
+        "pullRequestTarget": "Rule pull_request_target: this trigger runs with secrets on code from forks. Do not use it.",
+        "unpinnedAction": "Rule unpinned action: a uses: line is not pinned to a 40-character commit SHA.",
+        "eventInRun": "Rule event in run: a run: line uses ${{ github.event.* }}. This can allow shell injection.",
+        "secretLiteral": "Rule secret literal: the text looks like a real secret value. Use secrets.* instead."
+      }
+    },
+    "configure": {
+      "triggers": {
+        "opened": "opened",
+        "synchronize": "synchronize",
+        "reopened": "reopened"
+      },
+      "atLeastOne": "Keep at least one trigger selected.",
+      "overwriteTitle": "Replace your edits?",
+      "overwriteBody": "You edited the workflow by hand. This change will regenerate it and your edits will be lost.",
+      "overwriteConfirm": "Replace edits"
+    },
+    "installStep": {
+      "openPr": "Open PR",
+      "downloadZip": "Download zip",
+      "prOpened": "Pull request opened",
+      "viewPr": "View pull request",
+      "zipReady": "Zip downloaded",
+      "retry": "Retry",
+      "error": "Could not install: {message}. Your edits are kept. Retry or download the zip.",
+      "loading": "Preparing files…",
+      "previewError": "Could not generate the files. Go back and try again."
+    },
+    "nextSteps": {
+      "title": "Next steps",
+      "reviewPr": "Review the install PR. It does not run the review itself, because the runner is not on the base branch yet.",
+      "addSecret": "Add the secret {key} in Settings > Secrets and variables > Actions. Add only the name here; set the value on GitHub.",
+      "merge": "Merge the PR. The first real review runs on the next pull request after the merge.",
+      "requiredCheck": "Optional: mark the check {check} as required in a ruleset or branch protection.",
+      "blockNote": "Merge is blocked only when this check is required in a ruleset or branch protection."
+    }
   },
   "ciTab": {
     "heading": "Continuous Integration",
@@ -82,7 +166,31 @@
     "update": "Update CI",
     "noRepo": "Connect a repository first",
     "empty": "Not deployed to CI yet. Use “Publish to CI” to open a PR that adds the workflow + agent config.",
-    "installed": "installed {date}"
+    "installed": "installed {date}",
+    "installations": "Installations",
+    "columns": {
+      "repo": "Repository",
+      "target": "Target",
+      "installedAt": "Installed",
+      "workflowVersion": "Workflow version",
+      "pr": "PR"
+    },
+    "workflowVersion": "v{version}",
+    "outOfDate": "Out of date",
+    "updateAction": "Update",
+    "addToCi": "Add to CI",
+    "viewPr": "View PR",
+    "noPr": "No PR (zip)",
+    "failOnLabel": "Fail CI on",
+    "failOnSaving": "Saving…",
+    "failOnError": "Could not save. Try again.",
+    "runHistory": "Run history",
+    "runHistoryEmpty": "No CI runs for this agent yet.",
+    "requiredCheck": "Required check name: {check}",
+    "requiredCheckNote": "Merge is blocked only when this check is required in a ruleset or branch protection.",
+    "loading": "Loading CI installations…",
+    "error": "Could not load CI installations.",
+    "retry": "Retry"
   },
   "publishDialog": {
     "title": "Publish to CI",
