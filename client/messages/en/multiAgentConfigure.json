@@ -1,0 +1,18 @@
+{
+  "pr": "Pull request",
+  "prPlaceholder": "Select a pull request",
+  "agents": "Agents (max {max})",
+  "maxReached": "Maximum of {max} agents reached",
+  "noAgents": "No agents yet",
+  "disabled": "disabled",
+  "noHistory": "no history",
+  "basedOn": "based on {count, plural, one {# run} other {# runs}}",
+  "time": "Time: {value}",
+  "cost": "Cost: {value}",
+  "total": "Total",
+  "totalAgents": "{count, plural, one {# agent} other {# agents}}",
+  "partial": "partial",
+  "emptyDiff": "The diff of this pull request is not loaded (no changed files). Sync the pull request before you start a review.",
+  "start": "Run multi-agent review ({count})",
+  "startError": "Could not start the review"
+}
