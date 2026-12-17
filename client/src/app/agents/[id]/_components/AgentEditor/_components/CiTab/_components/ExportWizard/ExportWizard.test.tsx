@@ -105,6 +105,25 @@ describe("ExportWizard", () => {
     opener.remove();
   });
 
+  it("Esc inside the overwrite dialog closes only the dialog and keeps the edit (AC-11)", async () => {
+    const onClose = vi.fn();
+    const listen = vi.spyOn(document, "addEventListener");
+    renderWizard({ onClose });
+    await toPreview();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: GOOD_WF + "# mine\n" } });
+    click("Continue");
+    fireEvent.click(screen.getByRole("checkbox", { name: "reopened" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Replace edits" }), { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Replace edits" })).toBeNull();
+    // jsdom cannot show the browser bug (React re-renders between the two Esc listeners), so check its cause:
+    // the wizard must listen in the capture phase, before the dialog clears pendingChange.
+    expect(listen).toHaveBeenCalledWith("keydown", expect.any(Function), true);
+    listen.mockRestore();
+    expect(onClose).not.toHaveBeenCalled();
+    click("Back");
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain("# mine");
+  });
+
   it("pull_request_target edit warns and Continue stays enabled (AC-8)", async () => {
     renderWizard();
     await toPreview();

@@ -46,8 +46,9 @@ export function ExportWizard({ agent, onClose, initialStep = 0, installation }: 
       if (w.pendingChange) w.cancelChange();
       else onClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // Capture: run before the confirm dialog's own Esc handler, while pendingChange is still set.
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   });
 
   const canContinue = w.step === 0 ? !!w.repo : w.status === "ready";
