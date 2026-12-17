@@ -17,9 +17,9 @@ export default async function multiAgentRoutes(appBase: FastifyInstance) {
   const service = new MultiAgentService(app.container);
 
   app.get('/multi-runs/estimate', { schema: { querystring: EstimateQuery } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
     const ids = req.query.agent_ids.split(',').filter(Boolean);
     if (!ids.every((id) => z.string().uuid().safeParse(id).success)) throw new ValidationError('Invalid agent id');
+    const { workspaceId } = await getContext(app.container, req);
     return service.estimate(workspaceId, ids);
   });
   app.get('/multi-runs/:id', { schema: { params: IdParams } }, async (req) => {

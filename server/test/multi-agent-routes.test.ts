@@ -3,7 +3,12 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 
 /** No-DB route smoke: params are validated before any service/DB access. */
-const config = loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv);
+// Closed port: a route that reads the DB first fails here too, not only in CI.
+const config = loadConfig({
+  ...process.env,
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgres://x:x@127.0.0.1:1/x',
+} as NodeJS.ProcessEnv);
 
 describe('multi-agent routes (no DB)', () => {
   it.each([
