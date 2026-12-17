@@ -15,6 +15,8 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-11-22 · `SeverityBadge` from `@devdigest/ui` already takes a `count` prop and `SEV[level].c` gives the severity color; reuse them for any per-severity UI instead of a new badge · evidence: client/src/vendor/ui/primitives/Badge.tsx:52 (SeverityBadge)
 - 2026-12-09 · Any test that renders `FindingCard` now needs the `eval` messages in its intl provider (the Turn into eval case button); without them next-intl logs MISSING_MESSAGE (noise, not a failure) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/FindingCard.tsx (TurnIntoEvalButton)
 - 2026-12-10 · A kit `Modal` (position fixed, zIndex 50) rendered inside a muted FindingCard (`opacity: 0.6`) shows translucent and UNDER the sticky PR header: opacity < 1 creates a stacking context that traps the fixed child. Render modals opened from inside cards/lists with `createPortal(..., document.body)` · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/_components/TurnIntoEvalButton/TurnIntoEvalButton.tsx
+- 2026-12-17 · The multi-run estimate query keeps agent ids in selection order in its key and URL; do not sort them, because the server sums waves of 3 in that order and the time changes · evidence: client/src/lib/hooks/multi-agent.ts (useRunEstimate)
+- 2026-12-17 · Pass `undefined`, not `[]`, to a list view while its query loads: `data ?? []` made a finished agent tab say "found no problems" before the findings arrived · evidence: client/src/app/repos/[repoId]/multi-agent/_components/MultiRunResults/_components/AgentTabs/AgentTabs.tsx (AgentTabs)
 
 ## Tool & Library Notes
 - 2026-12-08 · `pnpm test -- <path>` does NOT filter in client (the whole suite runs); for one file use `pnpm exec vitest run <path>` · evidence: client/package.json (test script)
@@ -23,6 +25,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · The UI kit has no `--success` CSS variable (it silently resolves to nothing); the green token is `var(--ok)` · evidence: client/src/vendor/ui/styles.css:34
 - 2026-11-22 · `@testing-library/user-event` is not installed in client; component tests use `fireEvent` from `@testing-library/react` (adding user-event means a lockfile change via pnpm) · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.test.tsx:2
 - 2026-12-10 · The kit `Drawer` has zIndex 50, below a kit `Modal` overlay (60): a drawer opened from inside a modal renders under it; wrap it in its own portal layer with `position: relative; zIndex: 70` · evidence: client/src/app/evals/_components/EvalDashboardView/_components/RunAllModal/RunAllModal.tsx
+- 2026-12-17 · `pnpm typecheck` can fail with errors in `.next/types/validator.ts` while `next dev` is running, because the dev server rewrites those files; run it again before chasing the errors · evidence: client/tsconfig.json:33
 
 ## Decisions
 - 2026-12-02 · Agent Skills tab uses `Toggle` (not the design's checkbox): the link saves immediately (switch semantics) and checklist crit 37 says "тоггл"; when the design and the mentor checklist disagree, the checklist wins · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx, docs/lab2/skills-spec.md §10 D3
@@ -46,5 +49,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · L03 Intent card + Smart Diff DiffTab (groups, findings in diff, toggles) via subagents · appended 3 entries (stale data hides errors, reviews-prefix key, --ok token); client tests 217/217
 - 2026-12-09 · L06 Eval Pipeline UI (cases panel, editor, compare, dashboards); ProjectContextView flake noted.
 - 2026-12-10 · L06 fixes (Case Editor portal, sub-cent cost, ProjectContextView mock) + eval parity UI (callout, run dialog, Run all, batch panel, lift panel) · appended 3 entries (portal from muted card, ProjectContextView correction, Drawer under Modal)
+- 2026-12-17 · L07 multi-agent review UI (picker, Configure run, columns, tabs, disagree block) via /run-plan multi · appended 3 entries (estimate order, undefined vs [], .next types race)
 
 ## Open Questions
