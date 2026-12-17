@@ -152,6 +152,9 @@ async function runStep(s) {
   } else if (s.type !== undefined) {
     await retry(locate(s.type, 'click'), t);
     ab(['keyboard', 'type', s.value ?? '']);
+  } else if (s.select !== undefined) {
+    // native <select>: CSS selector + visible option label
+    await retry(['select', s.select, s.value ?? '', '--by', 'label'], t);
   } else if (s.press !== undefined) {
     ab(['press', s.press]);
   } else if (s.upload !== undefined) {
