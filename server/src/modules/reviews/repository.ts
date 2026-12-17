@@ -145,8 +145,18 @@ export class ReviewRepository {
     prId: string;
     provider: string | null;
     model: string | null;
+    multiAgentRunId?: string | null;
   }): Promise<string> {
     return runRepo.createAgentRun(this.db, values);
+  }
+
+  /** Leave the queue; false when the run is no longer 'running' (cancelled while queued). */
+  markRunStarted(runId: string): Promise<boolean> {
+    return runRepo.markRunStarted(this.db, runId);
+  }
+
+  createMultiAgentRun(values: { workspaceId: string; prId: string; agentIds: string[] }): Promise<string> {
+    return runRepo.createMultiAgentRun(this.db, values);
   }
 
   completeAgentRun(

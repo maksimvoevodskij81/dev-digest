@@ -59,6 +59,7 @@ function setup(linked: ReturnType<typeof skill>[]) {
     git: { diff: async () => ({ files: [{ path: 'a.ts', hunks: [] }] }) },
   } as unknown as Container;
   const repo = {
+    markRunStarted: async () => true,
     insertReview: async () => ({ id: 'review-1' }),
     insertFindings: async () => [],
     markReviewed: async () => undefined,

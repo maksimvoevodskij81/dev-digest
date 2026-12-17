@@ -123,6 +123,7 @@ export async function createAgentRun(
     prId: string;
     provider: string | null;
     model: string | null;
+    multiAgentRunId?: string | null;
   },
 ): Promise<string> {
   const [row] = await db
@@ -135,8 +136,32 @@ export async function createAgentRun(
       model: values.model,
       status: 'running',
       source: 'local',
+      multiAgentRunId: values.multiAgentRunId ?? null,
     })
     .returning({ id: t.agentRuns.id });
+  return row!.id;
+}
+
+/** Leave the queue: set started_at only while still 'running'. False = the run was
+ *  cancelled (or finished) while queued, so the caller must not start it. */
+export async function markRunStarted(db: Db, runId: string): Promise<boolean> {
+  const rows = await db
+    .update(t.agentRuns)
+    .set({ startedAt: new Date() })
+    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running')))
+    .returning({ id: t.agentRuns.id });
+  return rows.length > 0;
+}
+
+/** One multi-agent review: the group of runs started together; returns its id. */
+export async function createMultiAgentRun(
+  db: Db,
+  values: { workspaceId: string; prId: string; agentIds: string[] },
+): Promise<string> {
+  const [row] = await db
+    .insert(t.multiAgentRuns)
+    .values({ workspaceId: values.workspaceId, prId: values.prId, agentIds: values.agentIds })
+    .returning({ id: t.multiAgentRuns.id });
   return row!.id;
 }
 
