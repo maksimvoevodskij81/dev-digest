@@ -12,7 +12,6 @@ export function AgentColumns({ multiRun, prNumber }: { multiRun: MultiRun; prNum
           key={run.run_id ?? `deleted-${i}`}
           run={run}
           multiRunId={multiRun.id}
-          prId={multiRun.pr_id}
           prNumber={prNumber}
         />
       ))}

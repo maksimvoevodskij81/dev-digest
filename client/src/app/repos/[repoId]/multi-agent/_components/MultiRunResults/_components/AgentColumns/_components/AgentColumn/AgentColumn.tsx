@@ -16,11 +16,10 @@ import { s } from "./styles";
 interface Props {
   run: MultiRunRun;
   multiRunId: string;
-  prId: string;
   prNumber?: number;
 }
 
-export function AgentColumn({ run, multiRunId, prId, prNumber }: Props) {
+export function AgentColumn({ run, multiRunId, prNumber }: Props) {
   const t = useTranslations("multiAgentRun");
   const qc = useQueryClient();
   const [open, setOpen] = React.useState(false);
@@ -30,16 +29,15 @@ export function AgentColumn({ run, multiRunId, prId, prNumber }: Props) {
   const { events, running: streaming } = useRunEvents(live && run.run_id ? [run.run_id] : []);
   const { data: trace } = useRunTrace(run.run_id, !live && !run.run_deleted);
 
-  // Stream ended -> refresh the multi-run and its findings.
+  // Stream ended -> refresh the multi-run; MultiRunResults refreshes findings on the status change.
   const wasStreaming = React.useRef(false);
   React.useEffect(() => {
     if (streaming) wasStreaming.current = true;
     else if (wasStreaming.current) {
       wasStreaming.current = false;
       void qc.invalidateQueries({ queryKey: ["multi-run", multiRunId] });
-      void qc.invalidateQueries({ queryKey: ["reviews", prId] });
     }
-  }, [streaming, qc, multiRunId, prId]);
+  }, [streaming, qc, multiRunId]);
 
   const name = run.agent_name ?? t("deletedAgent");
   const view = run.status ? STATUS_VIEW[run.status] : null;
