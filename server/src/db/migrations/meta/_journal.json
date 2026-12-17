@@ -127,6 +127,13 @@
       "when": 1797510896938,
       "tag": "0017_luxuriant_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797516205032,
+      "tag": "0018_bored_pride",
+      "breakpoints": true
     }
   ]
 }
