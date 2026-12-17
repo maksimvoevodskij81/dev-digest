@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
-import { formatSeconds, formatTokens } from "../../helpers";
+import { droppedFromLog, formatSeconds, formatTokens } from "../../helpers";
 import { formatCost } from "@/components/run-cost-badge/format";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
@@ -33,6 +33,7 @@ export function TraceBody({
   const t = useTranslations("runs");
   const stats = trace.stats;
   const chips = chipsFor(trace);
+  const dropped = droppedFromLog(trace.log);
   const [openChip, setOpenChip] = React.useState<string | null>(null);
   const openChipText = chips.find((c) => c.path === openChip)?.text ?? null;
   return (
@@ -106,6 +107,19 @@ export function TraceBody({
           <Stat label={t("trace.stat.findings")} val={stats.findings} />
         </div>
       </TraceSection>
+
+      {dropped.length > 0 && (
+        <TraceSection icon="AlertOctagon" title={t("trace.grounding.title")}>
+          <div>{t("trace.grounding.summary", { grounding: stats.grounding })}</div>
+          <ul data-testid="grounding-dropped">
+            {dropped.map((d, i) => (
+              <li key={i}>
+                {t("trace.grounding.dropped", { title: d.title, reason: d.reason })}
+              </li>
+            ))}
+          </ul>
+        </TraceSection>
+      )}
 
       <FindingsSection findings={findings} />
 

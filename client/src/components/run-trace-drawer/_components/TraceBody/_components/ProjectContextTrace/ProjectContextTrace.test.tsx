@@ -3,8 +3,8 @@ import { render, screen, cleanup, fireEvent, within } from "@testing-library/rea
 import { NextIntlClientProvider } from "next-intl";
 import type { RunTrace } from "@devdigest/shared";
 import type { ResolvedProjectDoc } from "@devdigest/shared/contracts/project-context";
-import messages from "../../../../../../../../../../../../messages/en/runs.json";
-import prReview from "../../../../../../../../../../../../messages/en/prReview.json";
+import messages from "../../../../../../../messages/en/runs.json";
+import prReview from "../../../../../../../messages/en/prReview.json";
 import { TraceBody } from "../../TraceBody";
 
 afterEach(cleanup);

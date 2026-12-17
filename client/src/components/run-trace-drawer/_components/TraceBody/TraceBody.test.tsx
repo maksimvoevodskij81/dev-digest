@@ -2,8 +2,8 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { RunTrace } from "@devdigest/shared";
-import messages from "../../../../../../../../../../messages/en/runs.json";
-import prReview from "../../../../../../../../../../messages/en/prReview.json";
+import messages from "../../../../../messages/en/runs.json";
+import prReview from "../../../../../messages/en/prReview.json";
 import { TraceBody } from "./TraceBody";
 
 afterEach(cleanup);
@@ -53,5 +53,24 @@ describe("TraceBody skills block", () => {
     cleanup();
     renderBody("");
     expect(screen.queryByTestId("skills-prompt-block")).toBeNull();
+  });
+});
+
+describe("TraceBody grounding block", () => {
+  it("TraceBody lists dropped findings and kept/total text", () => {
+    const tr = trace(null);
+    tr.stats.grounding = "1/2 passed";
+    tr.log = [
+      { t: "0", kind: "info", msg: 'grounding dropped "Null deref": line not in diff' },
+      { t: "1", kind: "result", msg: "Citation grounding: 1/2 passed" },
+    ];
+    render(
+      <NextIntlClientProvider locale="en" messages={{ runs: messages, prReview }}>
+        <TraceBody trace={tr} findings={[]} />
+      </NextIntlClientProvider>,
+    );
+    const list = screen.getByTestId("grounding-dropped");
+    expect(within(list).getByText('Dropped "Null deref": line not in diff')).toBeInTheDocument();
+    expect(screen.getByText("Citation grounding: 1/2 passed")).toBeInTheDocument();
   });
 });

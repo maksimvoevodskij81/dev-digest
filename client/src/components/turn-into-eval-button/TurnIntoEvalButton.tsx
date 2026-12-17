@@ -14,8 +14,8 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
-import { useEvalDraft } from "../../../../../../../../../lib/hooks/eval";
-import { EvalCaseEditor } from "../../../../../../../../../components/eval-case-editor";
+import { useEvalDraft } from "../../lib/hooks/eval";
+import { EvalCaseEditor } from "../eval-case-editor";
 import { sourceHrefFor } from "./helpers";
 
 function EvalFlow({ findingId, onClose }: { findingId: string; onClose: () => void }) {

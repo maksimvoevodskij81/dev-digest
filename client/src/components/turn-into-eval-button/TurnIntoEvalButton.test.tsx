@@ -3,11 +3,11 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
-import messages from "../../../../../../../../../../messages/en/eval.json";
+import messages from "../../../messages/en/eval.json";
 import { TurnIntoEvalButton } from "./TurnIntoEvalButton";
 
 vi.mock("next/navigation", () => ({ useParams: () => ({ repoId: "r1" }) }));
-vi.mock("../../../../../../../../../lib/hooks/eval", () => ({
+vi.mock("../../lib/hooks/eval", () => ({
   useEvalDraft: () => ({
     data: {
       existing_case: null,
@@ -17,7 +17,7 @@ vi.mock("../../../../../../../../../lib/hooks/eval", () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock("../../../../../../../../../components/eval-case-editor", () => ({
+vi.mock("../eval-case-editor", () => ({
   EvalCaseEditor: () => <div data-testid="case-editor" />,
 }));
 

@@ -26,3 +26,11 @@ export function formatSeconds(ms: number): string {
 export function formatTokens(tokensIn: number, tokensOut: number): string {
   return `${(tokensIn / 1000).toFixed(0)}k→${(tokensOut / 1000).toFixed(1)}k`;
 }
+
+/** Findings dropped by citation grounding, parsed from log lines (format: reviewer-core/src/review/run.ts `grounding dropped "<title>": <reason>`). */
+export function droppedFromLog(log: { msg: string }[]): { title: string; reason: string }[] {
+  return log.flatMap((l) => {
+    const m = /^grounding dropped "(.+)": (.+)$/.exec(l.msg);
+    return m ? [{ title: m[1]!, reason: m[2]! }] : [];
+  });
+}
