@@ -95,7 +95,7 @@ export async function deleteAgentRun(
 export async function cancelRunIfRunning(db: Db, runId: string): Promise<boolean> {
   const rows = await db
     .update(t.agentRuns)
-    .set({ status: 'cancelled' })
+    .set({ status: 'cancelled', error: 'Run cancelled by user' })
     .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running')))
     .returning({ id: t.agentRuns.id });
   return rows.length > 0;
@@ -106,7 +106,7 @@ export async function cancelRunIfRunning(db: Db, runId: string): Promise<boolean
 export async function reapStaleRunningRuns(db: Db): Promise<number> {
   const rows = await db
     .update(t.agentRuns)
-    .set({ status: 'failed' })
+    .set({ status: 'failed', error: 'Interrupted by a server restart' })
     .where(eq(t.agentRuns.status, 'running'))
     .returning({ id: t.agentRuns.id });
   return rows.length;

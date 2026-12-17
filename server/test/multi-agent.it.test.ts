@@ -4,6 +4,7 @@ import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
+import { ReviewRepository } from '../src/modules/reviews/repository.js';
 import * as t from '../src/db/schema.js';
 import type { MultiRun, MultiRunFindings, RunEstimate } from '@devdigest/shared/contracts/multi-agent.js';
 
@@ -159,5 +160,17 @@ d('multi-agent reads (Postgres)', () => {
     expect(f.findings).toHaveLength(2);
     expect(f.findings[0]!.attribution).toMatchObject({ agent_id: null, agent_name: null });
     expect(f.findings[0]!.finding.title).toBe('Finding 1');
+  });
+
+  it('a cancelled or interrupted run keeps a reason the column can show (AC-23)', async () => {
+    const db = pg.handle.db;
+    const add = async () => (await db.insert(t.agentRuns).values({ workspaceId: ws, prId, status: 'running' }).returning())[0]!.id;
+    const errorOf = async (id: string) => (await db.select().from(t.agentRuns).where(eq(t.agentRuns.id, id)))[0];
+    const cancelled = await add();
+    await app.inject({ method: 'POST', url: `/runs/${cancelled}/cancel` });
+    expect(await errorOf(cancelled)).toMatchObject({ status: 'cancelled', error: 'Run cancelled by user' });
+    const orphan = await add();
+    await new ReviewRepository(db).reapStaleRunningRuns();
+    expect(await errorOf(orphan)).toMatchObject({ status: 'failed', error: 'Interrupted by a server restart' });
   });
 });
