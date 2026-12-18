@@ -8,4 +8,10 @@ describe("sidebar", () => {
     expect(item?.href).toBe("/repos/:repoId/multi-agent");
     expect((shell.nav as Record<string, string>)["multi-agent"]).toBe("Multi-Agent Review");
   });
+
+  it("puts Multi-Agent Review and CI Runs in the GLOBAL section (mentor review L07)", () => {
+    const global = NAV.find((g) => g.section === "GLOBAL");
+    // both cross-repo entries live in GLOBAL, not in WORKSPACE
+    expect(global?.items.map((i) => i.key)).toEqual(["multi-agent", "ci-runs"]);
+  });
 });
