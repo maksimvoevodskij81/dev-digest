@@ -18,6 +18,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · The multi-run estimate query keeps agent ids in selection order in its key and URL; do not sort them, because the server sums waves of 3 in that order and the time changes · evidence: client/src/lib/hooks/multi-agent.ts (useRunEstimate)
 - 2026-12-17 · Pass `undefined`, not `[]`, to a list view while its query loads: `data ?? []` made a finished agent tab say "found no problems" before the findings arrived · evidence: client/src/app/repos/[repoId]/multi-agent/_components/MultiRunResults/_components/AgentTabs/AgentTabs.tsx (AgentTabs)
 - 2026-12-17 · React Query `staleTime` is 30 s for the whole app, so server-computed flags that depend on another entity (CI `out_of_date` after an agent edit) stay old when the tab reopens. Set `staleTime: 0` on that query and invalidate it from the mutation · evidence: client/src/lib/providers.tsx:28, client/src/lib/hooks/ci.ts:41
+- 2026-12-18 · Sidebar section titles (`WORKSPACE`, `GLOBAL`, `SKILLS LAB`) are plain strings in `NAV` and render as they are, not through `messages/en`; item labels do go through `shell.json`. Cross-repo pages (Multi-Agent Review, CI Runs) belong in `GLOBAL` (mentor review L07) · evidence: client/src/vendor/ui/nav.ts:21 (NAV), client/src/vendor/ui/shell/Sidebar.tsx:57
 
 ## Tool & Library Notes
 - 2026-12-08 · `pnpm test -- <path>` does NOT filter in client (the whole suite runs); for one file use `pnpm exec vitest run <path>` · evidence: client/package.json (test script)
@@ -54,5 +55,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-10 · L06 fixes (Case Editor portal, sub-cent cost, ProjectContextView mock) + eval parity UI (callout, run dialog, Run all, batch panel, lift panel) · appended 3 entries (portal from muted card, ProjectContextView correction, Drawer under Modal)
 - 2026-12-17 · L07 multi-agent review UI (picker, Configure run, columns, tabs, disagree block) via /run-plan multi · appended 3 entries (estimate order, undefined vs [], .next types race)
 - 2026-12-17 · Export to CI UI (wizard, CI tab, CI Runs page, shared table and drawer) via /run-plan · appended 2 entries (braces in messages, staleTime); client 520/520
+- 2026-12-18 · L07 mentor note: GLOBAL sidebar section (PR #25) · appended 1 entry; client 570/570
 
 ## Open Questions
