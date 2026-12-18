@@ -43,6 +43,12 @@ const EnvSchema = z.object({
   API_ALLOWED_HOSTS: z.string().optional(),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
+  /**
+   * Root for local state (secrets.json + default clone dir). Default ~/.devdigest.
+   * Set it to run a second, isolated instance (e.g. work vs course) with its own
+   * keys and clones.
+   */
+  DEVDIGEST_HOME: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -65,7 +71,7 @@ export type AppConfig = {
   /** Browser origins allowed to call the API (CORS + Origin check). */
   allowedOrigins: string[];
   webPort: number;
-  /** Absolute path where repos are cloned (~/.devdigest/workspace by default). */
+  /** Absolute path where repos are cloned ($DEVDIGEST_HOME/workspace, default ~/.devdigest/workspace). */
   cloneDir: string;
   /** Absolute path to the writable secrets store (BYO keys from the UI). */
   secretsPath: string;
@@ -107,8 +113,14 @@ function parseProjectContextRoots(raw: string | undefined): string[] | null {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = EnvSchema.parse(env);
-  const cloneDirRaw =
-    parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
+  // `||`, not `??`: an empty `DEVDIGEST_HOME=` line must not resolve to the cwd.
+  // A leading `~/` is expanded here: dotenv does not do it.
+  const homeRaw = (parsed.DEVDIGEST_HOME || join(homedir(), '.devdigest')).replace(
+    /^~(?=\/|$)/,
+    homedir(),
+  );
+  const home = isAbsolute(homeRaw) ? homeRaw : resolve(process.cwd(), homeRaw);
+  const cloneDirRaw = parsed.DEVDIGEST_CLONE_DIR ?? join(home, 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
   return {
     databaseUrl: parsed.DATABASE_URL,
@@ -126,7 +138,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     allowedOrigins: [`http://localhost:${parsed.WEB_PORT}`, `http://127.0.0.1:${parsed.WEB_PORT}`],
     webPort: parsed.WEB_PORT,
     cloneDir,
-    secretsPath: join(homedir(), '.devdigest', 'secrets.json'),
+    secretsPath: join(home, 'secrets.json'),
     nodeEnv: parsed.NODE_ENV,
     logLevel: parsed.LOG_LEVEL ?? (parsed.NODE_ENV === 'test' ? 'silent' : 'info'),
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,

@@ -17,8 +17,10 @@ const oaiRes = (content: string) => ({
   choices: [{ message: { content } }],
   usage: { prompt_tokens: 10, completion_tokens: 5 },
 });
+// JSON outputs: the answer comes back as a text block (no tool_use).
 const antRes = (input: unknown) => ({
-  content: [{ type: 'tool_use', id: 't', name: 'Answer', input }],
+  content: [{ type: 'text', text: JSON.stringify(input) }],
+  stop_reason: 'end_turn',
   usage: { input_tokens: 10, output_tokens: 5 },
 });
 const serverError = () => Object.assign(new Error('boom'), { status: 500 });
