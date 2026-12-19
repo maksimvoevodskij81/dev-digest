@@ -8,6 +8,7 @@ import { AppError, ConfigError, ExternalServiceError, NotFoundError, ValidationE
 import { routeOf, routeOfError, type LlmRoute } from '../../platform/llm-routing.js';
 import type { PullRow } from '../../db/rows.js';
 import { MAX_ISSUE_BODY_CHARS } from '../intent/constants.js';
+import { foreignRefSubjects, parseReferences } from '../intent/helpers.js';
 import { BlastService } from '../blast/service.js';
 import { ProjectContextService } from '../project-context/service.js';
 import type { ReviewRepository } from '../reviews/repository.js';
@@ -154,18 +155,8 @@ export class BriefService {
       if (!repoRow) throw new NotFoundError('Repository not found');
       // The linked issue may live in another repo: its owner joins the route context (work wins).
       const issueRef = firstLinkedIssueRef(pull.body, { owner: repoRow.owner, name: repoRow.name });
-      const foreign =
-        issueRef && issueRef.owner.toLowerCase() !== repoRow.owner.toLowerCase()
-          ? [
-              {
-                owner: issueRef.owner,
-                fullName: `${issueRef.owner}/${issueRef.name}`,
-                forkParentOwner: null,
-                // Unknown for a foreign repo: owner match is the only signal we have.
-                forkCheck: 'not_fork' as const,
-              },
-            ]
-          : [];
+      // Every referenced foreign repo joins the route: the cached intent summarises them all and is injected into this prompt.
+      const foreign = foreignRefSubjects(parseReferences(pull.body, { owner: repoRow.owner, name: repoRow.name }), repoRow.owner);
       let llm;
       try {
         llm = await this.container.llm(choice.provider, {

@@ -164,4 +164,15 @@ describe('BriefService work profile routing', () => {
     expect(t.mocks.openrouter.calls).toHaveLength(0);
     expect(res.meta!.profile).toBe('work');
   });
+
+  it('personal PR with "Fixes #3, see <SkillsTown/api issue URL>" -> work route (intent covers all refs)', async () => {
+    const t = setup({ owner: 'me', owners: ['skillstown'], body: 'Fixes #3, see https://github.com/SkillsTown/api/issues/12' });
+    const res = await t.service.generate('ws', 'pr1', t.noLog);
+    // expected: the later foreign ref also joins the route context, not only the first linked issue
+    expect(t.ctxs[0]!.repos.map((r) => r.fullName)).toContain('SkillsTown/api');
+    // expected: the brief goes only to anthropic, never to openrouter
+    expect(t.mocks.anthropic.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
+    expect(t.mocks.openrouter.calls).toHaveLength(0);
+    expect(res.meta!.profile).toBe('work');
+  });
 });

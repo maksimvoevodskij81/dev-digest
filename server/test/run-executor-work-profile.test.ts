@@ -7,7 +7,8 @@ import { ReviewRunExecutor } from '../src/modules/reviews/run-executor.js';
 import type { Container } from '../src/platform/container.js';
 import type { ReviewRepository } from '../src/modules/reviews/repository.js';
 import type { AgentRow, PullRow } from '../src/db/rows.js';
-import type { LlmRoute } from '../src/modules/work-profile/helpers.js';
+import { classifyRepo, combineProfiles, mapRoute, normalizeOwners, type LlmContext, type LlmRoute } from '../src/modules/work-profile/helpers.js';
+import { WORK_MODEL_DEFAULTS } from '@devdigest/shared';
 import type { RunTrace } from '@devdigest/shared';
 
 const seenModels: string[] = [];
@@ -60,14 +61,14 @@ const PERSONAL_REMAP: LlmRoute = {
 
 type Call = { runId: string; v: Record<string, unknown> };
 
-function setup(routes: Record<string, LlmRoute | Error>, agentSpecs: { name: string; provider: string; model: string }[]) {
+function setup(routes: Record<string, LlmRoute | Error>, agentSpecs: { name: string; provider: string; model: string }[], extra: { body?: string | null; llm?: (provider: string, ctx: LlmContext) => Promise<unknown> } = {}) {
   const container = {
     runBus: new RunBus(),
-    llm: async (provider: string) => {
+    llm: extra.llm ?? (async (provider: string) => {
       const r = routes[provider]!;
       if (r instanceof Error) throw r;
       return new RoutedLlmProvider(new MockLLMProvider('anthropic'), r);
-    },
+    }),
     tokenizer: { count: (s: string) => s.length },
     git: { diff: async () => ({ files: [{ path: 'a.ts', hunks: [] }] }) },
   } as unknown as Container;
@@ -94,7 +95,7 @@ function setup(routes: Record<string, LlmRoute | Error>, agentSpecs: { name: str
     agent: { id: a.name, ...a, systemPrompt: 's', strategy: 'single-pass', ciFailOn: 'critical', repoIntel: false, version: 1 } as unknown as AgentRow,
     runId: `run-${a.name}`,
   }));
-  const pull = { id: 'pr-1', repoId: 'r', number: 1, title: 't', base: 'main', headSha: 'h', body: null } as unknown as PullRow;
+  const pull = { id: 'pr-1', repoId: 'r', number: 1, title: 't', base: 'main', headSha: 'h', body: extra.body ?? null } as unknown as PullRow;
   const exec = new ReviewRunExecutor(container, repo, agents, { resolveForAgent: async () => [] });
   const done = exec.executeRuns('ws', pull, { owner: 'o', name: 'n', fullName: 'o/n', forkCheck: 'not_fork' } as never, jobs);
   return { done, completed, traces, reviews, container };
@@ -164,5 +165,36 @@ describe('run executor: work profile routing', () => {
       remapped_from: { provider: 'anthropic', model: 'claude-x' },
     });
     expect(seenModels).toEqual(['o/n#1:an=anthropic/claude-sonnet-5-5']);
+  });
+
+  it('personal PR with a work ref in the body -> agent route is work, openrouter gets no call (intent leak)', async () => {
+    seenModels.length = 0;
+    const ctxs: LlmContext[] = [];
+    const openrouter = new MockLLMProvider('openai');
+    const anthropic = new MockLLMProvider('anthropic');
+    const owners = normalizeOwners(['skillstown']);
+    const t = setup({}, [{ name: 'or', provider: 'openrouter', model: 'gpt-x' }], {
+      body: 'Fixes #3, see https://github.com/SkillsTown/api/issues/12',
+      llm: async (provider, ctx) => {
+        ctxs.push(ctx);
+        const cls = combineProfiles(ctx.repos.map((r) => classifyRepo(r, owners)));
+        const route = mapRoute({
+          profile: cls.profile,
+          configured: { provider: provider as never, model: 'gpt-x' },
+          tier: ctx.tier,
+          workModels: WORK_MODEL_DEFAULTS,
+          reason: cls.reason,
+          enforced: true,
+        });
+        return new RoutedLlmProvider(route.profile === 'work' ? anthropic : openrouter, route);
+      },
+    });
+    await t.done;
+    // expected: the route context carries the foreign ref repo, so the work owner is seen
+    expect(ctxs[0]!.repos.map((r) => r.fullName)).toContain('SkillsTown/api');
+    // expected: the run is on the work profile through anthropic
+    expect(t.completed[0]!.v).toMatchObject({ status: 'done', profile: 'work', provider: 'anthropic' });
+    // expected: nothing was sent to the personal provider
+    expect(openrouter.calls).toHaveLength(0);
   });
 });

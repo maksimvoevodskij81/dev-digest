@@ -7,24 +7,10 @@ import { resolveFeatureModel } from '../settings/feature-models.js';
 import { loadDiff } from '../reviews/diff-loader.js';
 import { ReviewRepository, type PullRow } from '../reviews/repository.js';
 import { classifyIntent } from './classifier.js';
-import { parseReferences, savingsLogLine, toIntentRecord, type ParsedRef } from './helpers.js';
+import { foreignRefSubjects, parseReferences, savingsLogLine, toIntentRecord } from './helpers.js';
 import { resolveReferences, type IntentLog } from './references.js';
 
 type RepoRow = typeof schema.repos.$inferSelect;
-
-/** Repo subjects of github refs that point outside the PR owner (deduped by owner/name). */
-function foreignRefSubjects(parsed: ParsedRef[], prOwner: string) {
-  const seen = new Set<string>();
-  const out: { owner: string; fullName: string; forkParentOwner: null; forkCheck: 'not_fork' }[] = [];
-  for (const r of parsed) {
-    if (r.kind !== 'github' || r.owner.toLowerCase() === prOwner.toLowerCase()) continue;
-    const fullName = `${r.owner}/${r.name}`;
-    if (seen.has(fullName.toLowerCase())) continue;
-    seen.add(fullName.toLowerCase());
-    out.push({ owner: r.owner, fullName, forkParentOwner: null, forkCheck: 'not_fork' });
-  }
-  return out;
-}
 
 /** In-flight computations keyed by PR id: concurrent callers share one LLM call. */
 const inFlight = new Map<string, Promise<Intent>>();

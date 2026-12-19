@@ -14,6 +14,7 @@ import { routeOf, routeOfError } from '../../platform/llm-routing.js';
 import type { LlmRoute } from '../work-profile/helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { IntentService } from '../intent/service.js';
+import { foreignRefSubjects, parseReferences } from '../intent/helpers.js';
 import { ProjectContextService } from '../project-context/service.js';
 import { projectContextLogLine } from '../project-context/helpers.js';
 
@@ -216,6 +217,8 @@ export class ReviewRunExecutor {
                 forkParentOwner: repo.forkParentOwner,
                 forkCheck: repo.forkCheck,
               },
+              // The shared intent summarises foreign refs (maybe work issues); the route must cover them too.
+              ...foreignRefSubjects(parseReferences(pull.body, { owner: repo.owner, name: repo.name }), repo.owner),
             ],
             model: agent.model,
             tier: 'review',
