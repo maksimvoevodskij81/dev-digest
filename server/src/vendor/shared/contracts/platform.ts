@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { Provider } from './knowledge.js';
-import { WorkOwners, WorkModels, WORK_MODEL_DEFAULTS } from './work-profile.js';
+import {
+  WorkOwners,
+  WorkModels,
+  WORK_MODEL_DEFAULTS,
+  PersonalModels,
+  PERSONAL_MODEL_DEFAULTS,
+} from './work-profile.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -97,6 +103,8 @@ export const SettingsKnown = z.object({
   work_owners: WorkOwners.default([]),
   /** Claude defaults used when a work run is remapped to Anthropic. */
   work_models: WorkModels.default(WORK_MODEL_DEFAULTS),
+  /** OpenRouter defaults used when a personal run is remapped while work_owners is non-empty. */
+  personal_models: PersonalModels.default(PERSONAL_MODEL_DEFAULTS),
 });
 export type SettingsKnown = z.infer<typeof SettingsKnown>;
 

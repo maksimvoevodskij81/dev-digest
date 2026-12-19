@@ -33,6 +33,18 @@ export const WORK_MODEL_DEFAULTS: WorkModels = {
   cheap: 'claude-haiku-5-5',
 };
 
+/** Two OpenRouter defaults used when a personal run is remapped while work owners are set. */
+export const PersonalModels = z.object({
+  review: z.string().min(1),
+  cheap: z.string().min(1),
+});
+export type PersonalModels = z.infer<typeof PersonalModels>;
+
+export const PERSONAL_MODEL_DEFAULTS: PersonalModels = {
+  review: 'anthropic/claude-sonnet-5-5',
+  cheap: 'deepseek/deepseek-v4-flash',
+};
+
 /** What the run was configured with before a work-profile remap. */
 export const RemappedFrom = z.object({
   provider: z.string(),
@@ -40,12 +52,12 @@ export const RemappedFrom = z.object({
 });
 export type RemappedFrom = z.infer<typeof RemappedFrom>;
 
-export const WorkProfileErrorCode = z.enum(['WORK_PROFILE_VIOLATION', 'CONFIG']);
+export const WorkProfileErrorCode = z.enum(['WORK_PROFILE_VIOLATION', 'PERSONAL_PROFILE_VIOLATION', 'CONFIG']);
 export type WorkProfileErrorCode = z.infer<typeof WorkProfileErrorCode>;
 
 /** Names the missing secret, never its value. */
 export const WorkProfileErrorDetails = z.object({
-  secret: z.enum(['GITHUB_TOKEN_WORK', 'ANTHROPIC_API_KEY']).optional(),
+  secret: z.enum(['GITHUB_TOKEN_WORK', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']).optional(),
 });
 export type WorkProfileErrorDetails = z.infer<typeof WorkProfileErrorDetails>;
 

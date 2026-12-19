@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   SettingsKnown,
+  SettingsUpdate,
   WorkOwners,
+  PERSONAL_MODEL_DEFAULTS,
+  WorkProfileErrorCode,
+  WorkProfileErrorDetails,
   WORK_MODEL_DEFAULTS,
   RunTrace,
   RunSummary,
@@ -15,6 +19,30 @@ describe('work-profile contracts', () => {
     expect(s.work_owners).toEqual([]);
     expect(s.work_models).toEqual({ review: 'claude-sonnet-5-5', cheap: 'claude-haiku-5-5' });
     expect(WORK_MODEL_DEFAULTS).toEqual(s.work_models);
+  });
+
+  it('personal_models defaults to the spec values and old payloads still parse', () => {
+    // protects AC-30: initial personal defaults; old settings without the key keep working
+    const s = SettingsKnown.parse({ work_owners: ['acme'] });
+    expect(s.personal_models).toEqual({
+      review: 'anthropic/claude-sonnet-5-5',
+      cheap: 'deepseek/deepseek-v4-flash',
+    });
+    expect(PERSONAL_MODEL_DEFAULTS).toEqual(s.personal_models);
+  });
+
+  it('SettingsUpdate accepts personal_models and rejects empty ids', () => {
+    // protects AC-30: editable in Settings; an empty model id is invalid
+    const ok = SettingsUpdate.safeParse({ personal_models: { review: 'a/b', cheap: 'c/d' } });
+    expect(ok.success).toBe(true);
+    expect(SettingsUpdate.safeParse({ personal_models: { review: '', cheap: 'c/d' } }).success).toBe(false);
+    expect(SettingsUpdate.safeParse({}).success).toBe(true);
+  });
+
+  it('error contracts accept PERSONAL_PROFILE_VIOLATION and OPENROUTER_API_KEY', () => {
+    // protects AC-31, AC-32: new code and secret name are valid on the wire
+    expect(WorkProfileErrorCode.safeParse('PERSONAL_PROFILE_VIOLATION').success).toBe(true);
+    expect(WorkProfileErrorDetails.safeParse({ secret: 'OPENROUTER_API_KEY' }).success).toBe(true);
   });
 
   it('WorkOwners trims and drops blank entries', () => {
