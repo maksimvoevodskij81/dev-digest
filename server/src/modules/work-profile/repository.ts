@@ -1,8 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import type { WorkModels } from '@devdigest/shared';
+import type { PersonalModels, WorkModels } from '@devdigest/shared';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import { WORK_MODELS_KEY, WORK_OWNERS_KEY } from './constants.js';
+import { PERSONAL_MODELS_KEY, WORK_MODELS_KEY, WORK_OWNERS_KEY } from './constants.js';
 import { normalizeOwners, parseWorkSettings, type RepoSubject } from './helpers.js';
 
 export class WorkProfileRepository {
@@ -23,19 +23,20 @@ export class WorkProfileRepository {
     return normalizeOwners(all);
   }
 
-  async workSettings(workspaceId: string): Promise<{ owners: string[]; models: WorkModels }> {
+  async workSettings(workspaceId: string): Promise<{ owners: string[]; models: WorkModels; personalModels: PersonalModels }> {
     const rows = await this.db
       .select({ key: t.settings.key, value: t.settings.value })
       .from(t.settings)
       .where(
         and(
           eq(t.settings.workspaceId, workspaceId),
-          inArray(t.settings.key, [WORK_OWNERS_KEY, WORK_MODELS_KEY]),
+          inArray(t.settings.key, [WORK_OWNERS_KEY, WORK_MODELS_KEY, PERSONAL_MODELS_KEY]),
         ),
       );
     return parseWorkSettings({
       owners: rows.find((r) => r.key === WORK_OWNERS_KEY)?.value,
       models: rows.find((r) => r.key === WORK_MODELS_KEY)?.value,
+      personalModels: rows.find((r) => r.key === PERSONAL_MODELS_KEY)?.value,
     });
   }
 

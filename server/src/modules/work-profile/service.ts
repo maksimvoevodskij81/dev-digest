@@ -35,13 +35,15 @@ export class WorkProfileService {
     configured: { provider: Provider; model: string },
     ctx: LlmContext,
   ): Promise<LlmRoute> {
-    const { owners, models } = await this.repo.workSettings(ctx.workspaceId);
+    const { owners, models, personalModels } = await this.repo.workSettings(ctx.workspaceId);
     const c = await this.classifyWith(ctx.workspaceId, ctx.repos, owners);
     return mapRoute({
       profile: c.profile,
       configured,
       tier: ctx.tier,
       workModels: models,
+      personalModels,
+      enforced: owners.length > 0,
       reason: c.reason,
     });
   }

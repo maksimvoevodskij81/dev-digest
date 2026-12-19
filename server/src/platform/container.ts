@@ -26,7 +26,7 @@ import { OpenAIEmbedder } from '../adapters/embedder/openai.js';
 import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
-import { ConfigError, WorkConfigError, WorkProfileViolationError } from './errors.js';
+import { ConfigError, PersonalProfileViolationError, WorkConfigError, WorkProfileViolationError } from './errors.js';
 import { WorkProfileService } from '../modules/work-profile/service.js';
 import {
   NO_REPO_DATA,
@@ -278,6 +278,26 @@ export class Container {
         route,
       );
     }
+    if (route.profile === 'personal' && route.enforced && route.provider !== 'openrouter') {
+      throw withRoute(
+        new PersonalProfileViolationError(
+          `Personal repo data may only go to OpenRouter while work owners are set, not "${route.provider}"${subjectsNote(ctx)}`,
+          { provider: route.provider },
+        ),
+        route,
+      );
+    }
+    if (route.profile === 'personal' && route.enforced && !this.overrides.llm?.openrouter) {
+      if (!(await this.secrets.get('OPENROUTER_API_KEY'))) {
+        throw withRoute(
+          new WorkConfigError(
+            'OPENROUTER_API_KEY',
+            `OPENROUTER_API_KEY is not configured; ${subjectsNote(ctx, false)} is a personal repo`,
+          ),
+          route,
+        );
+      }
+    }
     if (route.profile === 'work' && !this.overrides.llm?.[route.provider]) {
       if (!(await this.secrets.get('ANTHROPIC_API_KEY'))) {
         throw withRoute(
@@ -366,6 +386,16 @@ export class Container {
         throw withRoute(
           new WorkProfileViolationError(
             `Embeddings are not allowed for work repo data${subjectsNote(ctx)}`,
+            { provider: 'openai' },
+          ),
+          route,
+        );
+      }
+      // Mirror guard: embeddings are OpenAI, personal data is OpenRouter-only while owners are set (AC-31).
+      if (route.profile === 'personal' && route.enforced) {
+        throw withRoute(
+          new PersonalProfileViolationError(
+            `Embeddings are not allowed for personal repo data while work owners are set${subjectsNote(ctx)}`,
             { provider: 'openai' },
           ),
           route,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { WORK_MODEL_DEFAULTS } from '@devdigest/shared';
+import { PERSONAL_MODEL_DEFAULTS, WORK_MODEL_DEFAULTS } from '@devdigest/shared';
 import {
   classifyRepo,
   combineProfiles,
@@ -112,13 +112,62 @@ describe('mapRoute', () => {
   });
 });
 
+describe('mapRoute personal (AC-18, AC-28, AC-29)', () => {
+  const base = { profile: 'personal' as const, tier: 'review' as const, workModels: WORK_MODEL_DEFAULTS };
+
+  it('not enforced (owners empty): unchanged for every provider, no remap (AC-18)', () => {
+    // anthropic and openai stay as configured; openrouter too
+    for (const provider of ['anthropic', 'openai', 'openrouter'] as const) {
+      const r = mapRoute({ ...base, configured: { provider, model: 'm' } });
+      expect(r).toMatchObject({ profile: 'personal', provider, model: 'm', remappedFrom: null });
+      expect(r.enforced).toBeUndefined();
+    }
+  });
+
+  it('enforced: openrouter keeps its model (AC-28)', () => {
+    const r = mapRoute({ ...base, enforced: true, configured: { provider: 'openrouter', model: 'x/y' } });
+    expect(r).toMatchObject({ provider: 'openrouter', model: 'x/y', remappedFrom: null, enforced: true });
+  });
+
+  it('enforced: anthropic/openai remap to the personal tier default (AC-28, AC-29)', () => {
+    const rev = mapRoute({ ...base, enforced: true, configured: { provider: 'anthropic', model: 'claude-x' } });
+    expect(rev).toMatchObject({ provider: 'openrouter', model: 'anthropic/claude-sonnet-5-5', enforced: true });
+    expect(rev.remappedFrom).toEqual({ provider: 'anthropic', model: 'claude-x' });
+    const cheap = mapRoute({ ...base, tier: 'cheap', enforced: true, configured: { provider: 'openai', model: 'g' } });
+    expect(cheap).toMatchObject({ provider: 'openrouter', model: 'deepseek/deepseek-v4-flash' });
+  });
+
+  it('enforced: custom personal models are used', () => {
+    const r = mapRoute({
+      ...base,
+      tier: 'cheap',
+      enforced: true,
+      personalModels: { review: 'r1', cheap: 'c1' },
+      configured: { provider: 'openai', model: 'g' },
+    });
+    expect(r.model).toBe('c1');
+  });
+});
+
 describe('parseWorkSettings', () => {
   it('falls back to defaults for missing or bad values', () => {
-    expect(parseWorkSettings({})).toEqual({ owners: [], models: WORK_MODEL_DEFAULTS });
-    expect(parseWorkSettings({ owners: 'nope', models: { review: '' } })).toEqual({ owners: [], models: WORK_MODEL_DEFAULTS });
+    const P = PERSONAL_MODEL_DEFAULTS;
+    expect(parseWorkSettings({})).toEqual({ owners: [], models: WORK_MODEL_DEFAULTS, personalModels: P });
+    expect(parseWorkSettings({ owners: 'nope', models: { review: '' } })).toEqual({
+      owners: [],
+      models: WORK_MODEL_DEFAULTS,
+      personalModels: P,
+    });
     expect(parseWorkSettings({ owners: [' A ', ''], models: { review: 'r', cheap: 'c' } })).toEqual({
       owners: ['a'],
       models: { review: 'r', cheap: 'c' },
+      personalModels: P,
     });
+  });
+
+  it('reads personal models, falls back on bad values (AC-30)', () => {
+    // valid value is kept, empty review is invalid and falls back to the defaults
+    expect(parseWorkSettings({ personalModels: { review: 'p/r', cheap: 'p/c' } }).personalModels).toEqual({ review: 'p/r', cheap: 'p/c' });
+    expect(parseWorkSettings({ personalModels: { review: '', cheap: 'x' } }).personalModels).toEqual(PERSONAL_MODEL_DEFAULTS);
   });
 });

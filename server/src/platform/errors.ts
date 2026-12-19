@@ -64,6 +64,13 @@ export class WorkProfileViolationError extends AppError {
   }
 }
 
+/** 422: personal repo data would leave OpenRouter while work owners are set (mirror guard, AC-31). */
+export class PersonalProfileViolationError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super('PERSONAL_PROFILE_VIOLATION', message, 422, details);
+  }
+}
+
 /** 409: the request is valid but conflicts with the current state (stale preview, active run). */
 export class ConflictError extends AppError {
   constructor(message = 'Conflict', details?: unknown) {

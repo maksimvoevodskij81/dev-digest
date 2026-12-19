@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { WORK_MODEL_DEFAULTS, type WorkModels } from '@devdigest/shared';
+import { PERSONAL_MODEL_DEFAULTS, WORK_MODEL_DEFAULTS, type PersonalModels, type WorkModels } from '@devdigest/shared';
 import { WorkProfileService } from '../src/modules/work-profile/service.js';
 import type { RepoSubject } from '../src/modules/work-profile/helpers.js';
 
-function fake(state: { owners: string[]; models?: WorkModels; repos?: RepoSubject[] }) {
+function fake(state: { owners: string[]; models?: WorkModels; personalModels?: PersonalModels; repos?: RepoSubject[] }) {
   const calls = { forkInfo: 0 };
   const repo = {
     workOwnersAllWorkspaces: async () => state.owners.map((o) => o.toLowerCase()),
-    workSettings: async () => ({ owners: state.owners, models: state.models ?? WORK_MODEL_DEFAULTS }),
+    workSettings: async () => ({
+      owners: state.owners,
+      models: state.models ?? WORK_MODEL_DEFAULTS,
+      personalModels: state.personalModels ?? PERSONAL_MODEL_DEFAULTS,
+    }),
     forkInfo: async (_ws: string, names: string[]) => {
       calls.forkInfo++;
       return (state.repos ?? []).filter((r) => names.includes(r.fullName));
@@ -80,6 +84,28 @@ describe('WorkProfileService', () => {
   it('no repos (manual eval case) is personal', async () => {
     const { svc } = fake({ owners: ['acme'] });
     expect((await svc.resolveRoute(cfg, ctx([]))).profile).toBe('personal');
+  });
+
+  it('owners set: personal repo is enforced and remapped to OpenRouter personal models (AC-28)', async () => {
+    const { svc } = fake({ owners: ['acme'], personalModels: { review: 'p/r', cheap: 'p/c' } });
+    const subj = [{ owner: 'me', fullName: 'me/a', forkCheck: 'not_fork' as const }];
+    const r = await svc.resolveRoute({ provider: 'anthropic', model: 'claude-x' }, ctx(subj, 'cheap'));
+    // expected: personal, locked to openrouter, custom cheap model, remap recorded
+    expect(r).toMatchObject({ profile: 'personal', provider: 'openrouter', model: 'p/c', enforced: true });
+    expect(r.remappedFrom).toEqual({ provider: 'anthropic', model: 'claude-x' });
+  });
+
+  it('owners set: no repos (manual eval case) is personal and enforced', async () => {
+    const { svc } = fake({ owners: ['acme'] });
+    const r = await svc.resolveRoute({ provider: 'openai', model: 'g' }, ctx([]));
+    expect(r).toMatchObject({ profile: 'personal', provider: 'openrouter', model: 'anthropic/claude-sonnet-5-5', enforced: true });
+  });
+
+  it('owners empty: personal stays as configured, not enforced (AC-18)', async () => {
+    const { svc } = fake({ owners: [] });
+    const r = await svc.resolveRoute({ provider: 'anthropic', model: 'claude-x' }, ctx([{ owner: 'me', fullName: 'me/a' }]));
+    expect(r).toMatchObject({ profile: 'personal', provider: 'anthropic', model: 'claude-x', remappedFrom: null });
+    expect(r.enforced).toBeFalsy();
   });
 
   it('reads settings again on every call (AC-3)', async () => {

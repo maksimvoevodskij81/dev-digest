@@ -1,4 +1,6 @@
 import {
+  PERSONAL_MODEL_DEFAULTS,
+  PersonalModels,
   WORK_MODEL_DEFAULTS,
   WorkModels,
   WorkOwners,
@@ -11,6 +13,7 @@ import {
   REASON_FORK_PARENT_MATCH,
   REASON_FORK_PENDING,
   REASON_FORK_UNKNOWN,
+  PERSONAL_PROVIDER,
   REASON_OWNER_MATCH,
   WORK_PROVIDER,
 } from './constants.js';
@@ -40,6 +43,8 @@ export type LlmRoute = {
   model: string;
   remappedFrom: { provider: string; model: string } | null;
   reason: string | null;
+  /** True while `work_owners` is non-empty: personal routes are then locked to OpenRouter (AC-27). */
+  enforced?: boolean;
 };
 
 export type Classification = { profile: WorkProfile; reason: string | null };
@@ -109,12 +114,30 @@ export function mapRoute(input: {
   configured: { provider: Provider; model: string };
   tier: LlmTier;
   workModels: WorkModels;
+  personalModels?: PersonalModels;
+  enforced?: boolean;
   reason?: string | null;
 }): LlmRoute {
   const { profile, configured, tier, workModels } = input;
   const reason = input.reason ?? null;
+  const enforced = input.enforced ?? false;
   if (profile === 'personal') {
-    return { profile, provider: configured.provider, model: configured.model, remappedFrom: null, reason };
+    if (!enforced) {
+      return { profile, provider: configured.provider, model: configured.model, remappedFrom: null, reason };
+    }
+    // AC-28/29: while owners are set, personal runs only on OpenRouter.
+    if (configured.provider === PERSONAL_PROVIDER) {
+      return { profile, provider: PERSONAL_PROVIDER, model: configured.model, remappedFrom: null, reason, enforced };
+    }
+    const personalModels = input.personalModels ?? PERSONAL_MODEL_DEFAULTS;
+    return {
+      profile,
+      provider: PERSONAL_PROVIDER,
+      model: personalModels[tier],
+      remappedFrom: { provider: configured.provider, model: configured.model },
+      reason,
+      enforced,
+    };
   }
   if (configured.provider === WORK_PROVIDER) {
     return { profile, provider: WORK_PROVIDER, model: configured.model, remappedFrom: null, reason };
@@ -129,14 +152,17 @@ export function mapRoute(input: {
 }
 
 /** Parse raw settings values; bad or missing values fall back to defaults (empty owners, Claude models). */
-export function parseWorkSettings(raw: { owners?: unknown; models?: unknown }): {
+export function parseWorkSettings(raw: { owners?: unknown; models?: unknown; personalModels?: unknown }): {
   owners: string[];
   models: WorkModels;
+  personalModels: PersonalModels;
 } {
   const o = WorkOwners.safeParse(raw.owners ?? []);
   const m = WorkModels.safeParse(raw.models);
+  const pm = PersonalModels.safeParse(raw.personalModels);
   return {
     owners: o.success ? normalizeOwners(o.data) : [],
     models: m.success ? m.data : { ...WORK_MODEL_DEFAULTS },
+    personalModels: pm.success ? pm.data : { ...PERSONAL_MODEL_DEFAULTS },
   };
 }
