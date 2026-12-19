@@ -30,6 +30,22 @@
     "liveNote": "Prices are pulled live from OpenRouter — USD per 1M input/output tokens.",
     "noKeyNote": "Add an OpenRouter API key under API Keys to load the model list and prices."
   },
+  "workProfile": {
+    "title": "Work Profile",
+    "body": "Repos owned by the accounts below use the work GitHub token and run only on Anthropic.",
+    "ownersLabel": "Work owners",
+    "ownersHint": "GitHub owner names, one per line. Up to 50, each up to 39 characters.",
+    "ownersPlaceholder": "SkillsTown",
+    "errorTooLong": "\"{owner}\" is longer than 39 characters.",
+    "errorTooMany": "Too many owners. The limit is 50.",
+    "save": "Save owners",
+    "saved": "Saved",
+    "reviewModel": "Work review model",
+    "reviewModelHint": "Claude model used instead of the configured model in work runs.",
+    "cheapModel": "Work cheap model",
+    "cheapModelHint": "Claude model used for cheap tasks such as briefs in work runs.",
+    "emptyNote": "An empty list means no repo is treated as work. Everything works as before."
+  },
   "workspace": {
     "title": "Workspace",
     "body": "Appearance and sync preferences for this workspace.",
