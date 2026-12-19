@@ -52,7 +52,7 @@ export interface SimpleGitClientOptions {
    * Resolves the GitHub token for network operations (clone/fetch). Read on
    * every call so a token saved in Settings applies without a restart.
    */
-  getToken?: () => Promise<string | undefined>;
+  getToken?: (repo: RepoRef) => Promise<string | undefined>;
 }
 
 /** A repo ref whose owner/name is not a plain directory name. */
@@ -139,8 +139,8 @@ export class SimpleGitClient implements GitClient {
    * auth goes in through `GIT_CONFIG_COUNT/KEY/VALUE` — guarded by simple-git
    * and allowed only via ALLOWED_GIT_ENV, for config this class builds itself.
    */
-  private async netGit(baseDir: string): Promise<SimpleGit> {
-    const token = await this.opts.getToken?.();
+  private async netGit(baseDir: string, repo: RepoRef): Promise<SimpleGit> {
+    const token = await this.opts.getToken?.(repo);
     if (!token) return gitAt(baseDir);
     const env: Record<string, string> = {};
     for (const key of PASSTHROUGH_ENV) {
@@ -184,7 +184,7 @@ export class SimpleGitClient implements GitClient {
     if (await this.exists(join(dest, '.git'))) {
       // already cloned → fetch latest
       await this.scrubRemote(dest, repo);
-      await (await this.netGit(dest)).fetch();
+      await (await this.netGit(dest, repo)).fetch();
       return { path: dest };
     }
     // A prior clone may have timed out mid-write, leaving a partial dir without
@@ -199,7 +199,7 @@ export class SimpleGitClient implements GitClient {
     if (opts?.branch) args.push('--branch', opts.branch);
     // `--end-of-options`: the URL and destination can never be read as flags.
     args.push('--end-of-options', url, dest);
-    await (await this.netGit(this.root)).raw(args);
+    await (await this.netGit(this.root, repo)).raw(args);
     return { path: dest };
   }
 
@@ -207,7 +207,7 @@ export class SimpleGitClient implements GitClient {
     // Fetch the PR head ref into a local ref (GitHub exposes pull/<n>/head).
     const dest = this.clonePathFor(repo);
     await this.scrubRemote(dest, repo);
-    await (await this.netGit(dest)).fetch(['origin', `pull/${n}/head:pr-${n}`]);
+    await (await this.netGit(dest, repo)).fetch(['origin', `pull/${n}/head:pr-${n}`]);
   }
 
   async sync(repo: RepoRef, branch: string): Promise<{ head: string }> {
@@ -219,7 +219,7 @@ export class SimpleGitClient implements GitClient {
     // full reindex when it isn't.
     const dest = this.clonePathFor(repo);
     await this.scrubRemote(dest, repo);
-    await (await this.netGit(dest)).fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
+    await (await this.netGit(dest, repo)).fetch(['origin', branch, '--depth', String(RESYNC_FETCH_DEPTH)]);
     const g = this.git(repo);
     await g.reset(['--hard', `origin/${branch}`]);
     return { head: (await g.revparse(['HEAD'])).trim() };

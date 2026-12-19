@@ -176,6 +176,8 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** Result of getRepoFork (default: not a fork). */
+  repoFork?: { fork: boolean; parentOwner: string | null };
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -283,6 +285,10 @@ export class MockGitHubClient implements GitHubClient {
 
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
+  }
+
+  async getRepoFork(_repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null }> {
+    return this.opts.repoFork ?? { fork: false, parentOwner: null };
   }
 
   async currentLogin(): Promise<string> {

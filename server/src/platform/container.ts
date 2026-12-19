@@ -26,7 +26,8 @@ import { OpenAIEmbedder } from '../adapters/embedder/openai.js';
 import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
-import { ConfigError } from './errors.js';
+import { ConfigError, WorkConfigError } from './errors.js';
+import { WorkProfileService } from '../modules/work-profile/service.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
 import { SkillsRepository } from '../modules/skills/repository.js';
@@ -47,6 +48,11 @@ export interface ContainerOverrides {
   auth?: AuthProvider;
   github?: GitHubClient;
   githubActions?: GitHubActionsClient;
+  /** Work-profile service (tests inject a fake; default is built from `db`). */
+  workProfile?: Pick<WorkProfileService, 'tokenClassFor'> & Partial<WorkProfileService>;
+  /** Build a GitHub client for a token (tests record the token it was built with). */
+  githubFactory?: (token: string) => GitHubClient;
+  githubActionsFactory?: (token: string) => GitHubActionsClient;
   git?: GitClient;
   codeIndex?: CodeIndex;
   embedder?: Embedder;
@@ -61,6 +67,8 @@ export interface ContainerOverrides {
   webFetch?: WebFetchClient;
 }
 
+type TokenClass = 'personal' | 'work';
+
 export class Container {
   readonly config: AppConfig;
   readonly db: Db;
@@ -70,8 +78,9 @@ export class Container {
   readonly runBus: RunBus;
 
   private _git?: GitClient;
-  private _github?: GitHubClient;
-  private _githubActions?: GitHubActionsClient;
+  private githubCache = new Map<TokenClass, GitHubClient>();
+  private githubActionsCache = new Map<TokenClass, GitHubActionsClient>();
+  private _workProfile?: WorkProfileService;
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
   private _webFetch?: WebFetchClient;
@@ -100,7 +109,7 @@ export class Container {
   get git(): GitClient {
     if (this.overrides.git) return this.overrides.git;
     this._git ??= new SimpleGitClient(this.config.cloneDir, {
-      getToken: () => this.secrets.get('GITHUB_TOKEN'),
+      getToken: (repo) => this.gitTokenFor(repo.owner),
     });
     return this._git;
   }
@@ -173,22 +182,71 @@ export class Container {
     return this._priceBook;
   }
 
-  async github(): Promise<GitHubClient> {
-    if (this.overrides.github) return this.overrides.github;
-    if (this._github) return this._github;
-    const token = await this.secrets.get('GITHUB_TOKEN');
-    if (!token) throw new ConfigError('GITHUB_TOKEN is not configured');
-    this._github = new OctokitGitHubClient(token);
-    return this._github;
+  /** Work-profile service (owner lists, token class, routes). Built lazily like repoIntel. */
+  get workProfile(): NonNullable<ContainerOverrides['workProfile']> {
+    if (this.overrides.workProfile) return this.overrides.workProfile;
+    this._workProfile ??= new WorkProfileService(this.db);
+    return this._workProfile;
   }
 
-  async githubActions(): Promise<GitHubActionsClient> {
-    if (this.overrides.githubActions) return this.overrides.githubActions;
-    if (this._githubActions) return this._githubActions;
+  /**
+   * GitHub token for a repo owner. Work owner -> GITHUB_TOKEN_WORK, never falling back to the
+   * personal token (AC-11). Everything else (and empty owner list, AC-4) -> GITHUB_TOKEN.
+   * Error messages name the secret, never its value.
+   */
+  async githubTokenFor(owner: string): Promise<string> {
+    const cls = await this.workProfile.tokenClassFor(owner);
+    return this.tokenForClass(cls);
+  }
+
+  /** Same rule for git; personal keeps today's behaviour (no token -> unauthenticated). */
+  async gitTokenFor(owner: string): Promise<string | undefined> {
+    const cls = await this.workProfile.tokenClassFor(owner);
+    if (cls === 'work') return this.tokenForClass('work');
+    return this.secrets.get('GITHUB_TOKEN');
+  }
+
+  private async tokenForClass(cls: TokenClass): Promise<string> {
+    if (cls === 'work') {
+      const work = await this.secrets.get('GITHUB_TOKEN_WORK');
+      if (!work) throw new WorkConfigError('GITHUB_TOKEN_WORK');
+      return work;
+    }
     const token = await this.secrets.get('GITHUB_TOKEN');
     if (!token) throw new ConfigError('GITHUB_TOKEN is not configured');
-    this._githubActions = new OctokitGitHubActionsClient(token);
-    return this._githubActions;
+    return token;
+  }
+
+  private async classFor(owner?: string): Promise<TokenClass> {
+    return owner === undefined ? 'personal' : this.workProfile.tokenClassFor(owner);
+  }
+
+  /** `owner` omitted = today's behaviour (personal token); optional until all call sites pass it. */
+  async github(owner?: string): Promise<GitHubClient> {
+    if (this.overrides.github) return this.overrides.github;
+    return this.githubForClass(await this.classFor(owner));
+  }
+
+  async githubActions(owner?: string): Promise<GitHubActionsClient> {
+    if (this.overrides.githubActions) return this.overrides.githubActions;
+    const cls = await this.classFor(owner);
+    const cached = this.githubActionsCache.get(cls);
+    if (cached) return cached;
+    const token = await this.tokenForClass(cls);
+    const client = this.overrides.githubActionsFactory?.(token) ?? new OctokitGitHubActionsClient(token);
+    this.githubActionsCache.set(cls, client);
+    return client;
+  }
+
+  /** One cached client per token class (AC-9). For Settings test-connection and `github(owner)`. */
+  async githubForClass(cls: TokenClass): Promise<GitHubClient> {
+    if (this.overrides.github) return this.overrides.github;
+    const cached = this.githubCache.get(cls);
+    if (cached) return cached;
+    const token = await this.tokenForClass(cls);
+    const client = this.overrides.githubFactory?.(token) ?? new OctokitGitHubClient(token);
+    this.githubCache.set(cls, client);
+    return client;
   }
 
   /** Resolve an LLM provider by id; constructs from the secret key, cached. */
@@ -265,8 +323,8 @@ export class Container {
    */
   invalidateSecretCaches(): void {
     this.llmCache.clear();
-    this._github = undefined;
-    this._githubActions = undefined;
+    this.githubCache.clear();
+    this.githubActionsCache.clear();
     this._embedder = undefined;
   }
 }

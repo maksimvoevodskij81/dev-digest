@@ -50,6 +50,20 @@ export class ConfigError extends AppError {
   }
 }
 
+/** A work-profile secret is missing. `details.secret` names it; the value is never included. */
+export class WorkConfigError extends ConfigError {
+  constructor(secret: string, message?: string) {
+    super(message ?? `${secret} is not configured`, { secret });
+  }
+}
+
+/** 422: a work repo's data would leave the allowed route (work profile guard). */
+export class WorkProfileViolationError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super('WORK_PROFILE_VIOLATION', message, 422, details);
+  }
+}
+
 /** 409: the request is valid but conflicts with the current state (stale preview, active run). */
 export class ConflictError extends AppError {
   constructor(message = 'Conflict', details?: unknown) {
