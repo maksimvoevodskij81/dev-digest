@@ -58,7 +58,7 @@ export interface ContainerOverrides {
   github?: GitHubClient;
   githubActions?: GitHubActionsClient;
   /** Work-profile service (tests inject a fake; default is built from `db`). */
-  workProfile?: Pick<WorkProfileService, 'tokenClassFor'> & Partial<WorkProfileService>;
+  workProfile?: Pick<WorkProfileService, 'tokenClassFor' | 'classify' | 'resolveRoute'> & Partial<WorkProfileService>;
   /** Build a GitHub client for a token (tests record the token it was built with). */
   githubFactory?: (token: string) => GitHubClient;
   githubActionsFactory?: (token: string) => GitHubActionsClient;
@@ -302,9 +302,7 @@ export class Container {
     configured: { provider: LlmRoute['provider']; model: string },
     ctx: LlmContext,
   ): Promise<LlmRoute> {
-    const resolve = this.workProfile.resolveRoute;
-    if (!resolve) throw new Error('workProfile.resolveRoute is not available');
-    return resolve.call(this.workProfile, configured, ctx);
+    return this.workProfile.resolveRoute(configured, ctx);
   }
 
   private async plainLlm(id: 'openai' | 'anthropic' | 'openrouter'): Promise<LLMProvider> {

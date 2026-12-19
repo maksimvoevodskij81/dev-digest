@@ -448,7 +448,11 @@ export class EvalRunService {
 
       let llm: LLMProvider;
       try {
-        const repos = config.source_repos ?? [];
+        // Runs queued before source_repos was frozen: read the repos from the run's cases (fail safe).
+        const repos =
+          config.source_repos ??
+          (await this.repo.caseSourceRepos?.(ws, { kind: run.ownerKind, id: run.ownerId }, run.caseIds as string[])) ??
+          [];
         llm =
           repos.length > 0
             ? await this.llmFor(config.provider, evalLlmContext(ws, repos, config.model))

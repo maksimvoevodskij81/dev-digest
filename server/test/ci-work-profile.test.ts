@@ -16,7 +16,11 @@ function build(owners: string[]) {
   const container = {
     db: {},
     agentsRepo: { getById: async () => agent, linkedSkills: async () => [] },
-    workProfile: { classify: async (_w: string, subjects: Parameters<typeof classifyRepo>[0][]) => classifyRepo(subjects[0]!, owners) },
+    workProfile: {
+      tokenClassFor: async () => 'personal' as const,
+      classify: async (_w: string, subjects: Parameters<typeof classifyRepo>[0][]) => classifyRepo(subjects[0]!, owners),
+      resolveRoute: async (configured: { provider: never; model: string }) => ({ profile: 'personal' as const, provider: configured.provider, model: configured.model, remappedFrom: null, reason: null }),
+    } as never,
     github: async (o?: string) => { asked.push(`gh:${o}`); return github; },
     githubActions: async (o?: string) => { asked.push(`gha:${o}`); return actions; },
   };

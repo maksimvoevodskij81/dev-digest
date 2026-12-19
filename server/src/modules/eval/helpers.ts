@@ -369,13 +369,27 @@ export interface FreezeConfigInput {
   sourceRepos?: readonly string[] | undefined;
 }
 
-/** Distinct, sorted, non-empty `source.repo` of eval cases (manual cases have none). */
+/**
+ * Stand-in subject for a finding-case whose repo name was not stored (the repo row was gone). It holds a real
+ * PR diff, so it must not count as manual: it matches no owner and is not in the DB, so with a non-empty
+ * work-owner list it classifies as work (fail safe). Not a valid GitHub name, so it never clashes with a repo.
+ */
+export const UNKNOWN_SOURCE_REPO = '(unknown)/(unknown)';
+
+/** The repo a case's source points at; `UNKNOWN_SOURCE_REPO` for a finding case without one; null for manual. */
+export function sourceRepoOf(source: unknown): string | null {
+  if (!isRecord(source)) return null;
+  const repo = source.repo;
+  if (typeof repo === 'string' && repo.trim()) return repo.trim();
+  return source.kind === 'finding' ? UNKNOWN_SOURCE_REPO : null;
+}
+
+/** Distinct, sorted source repos of eval cases (manual cases have none; repo-less finding cases are unknown). */
 export function sourceReposOf(cases: readonly { source: unknown }[]): string[] {
   const out = new Set<string>();
   for (const c of cases) {
-    if (!isRecord(c.source)) continue;
-    const repo = c.source.repo;
-    if (typeof repo === 'string' && repo.trim()) out.add(repo.trim());
+    const repo = sourceRepoOf(c.source);
+    if (repo) out.add(repo);
   }
   return [...out].sort();
 }

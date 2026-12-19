@@ -15,7 +15,11 @@ function setup(owners: string[], secrets: Record<string, string> = { GITHUB_TOKE
   const container = new Container({} as never, {} as never, {
     secrets: secretsProvider,
     auth: {} as never,
-    workProfile: { tokenClassFor: async (o: string) => tokenClassFor(o, owners) },
+    workProfile: {
+      tokenClassFor: async (o: string) => tokenClassFor(o, owners),
+      classify: async () => ({ profile: 'personal' as const, reason: null }),
+      resolveRoute: async (configured: { provider: never; model: string }) => ({ profile: 'personal' as const, provider: configured.provider, model: configured.model, remappedFrom: null, reason: null }),
+    } as never,
     githubFactory: (token): GitHubClient => {
       built.push(token);
       return new MockGitHubClient();

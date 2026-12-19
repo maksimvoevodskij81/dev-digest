@@ -4,6 +4,7 @@ import type { Db, DbExecutor } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { AgentRow, AgentVersionRow, SkillRow } from '../../db/rows.js';
 import type { EvalOwnerKind } from '@devdigest/shared';
+import { sourceReposOf } from './helpers.js';
 
 /**
  * Eval data-access. Infrastructure only: no business rules (no status defaults, no 409/422
@@ -232,13 +233,11 @@ export class EvalRepository {
   /** Distinct non-null `source.repo` (owner/name) of the owner's active cases (work-profile context). */
   async caseSourceRepos(ws: string, owner: OwnerRef, caseIds?: string[]): Promise<string[]> {
     const repo = sql<string | null>`${t.evalCases.source}->>'repo'`;
+    const kind = sql<string | null>`${t.evalCases.source}->>'kind'`;
     const where = [this.ownerCaseWhere(ws, owner), eq(t.evalCases.status, 'active')];
     if (caseIds && caseIds.length > 0) where.push(inArray(t.evalCases.id, caseIds));
-    const rows = await this.db.selectDistinct({ repo }).from(t.evalCases).where(and(...where));
-    return rows
-      .map((r) => r.repo)
-      .filter((r): r is string => typeof r === 'string' && r.trim() !== '')
-      .sort();
+    const rows = await this.db.selectDistinct({ repo, kind }).from(t.evalCases).where(and(...where));
+    return sourceReposOf(rows.map((r) => ({ source: { repo: r.repo, kind: r.kind } })));
   }
 
   private ownerCaseWhere(ws: string, owner: OwnerRef) {

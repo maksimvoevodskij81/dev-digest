@@ -178,7 +178,6 @@ export class CiExportService {
 
     // Work repos never go to OpenRouter CI (AC-20): refuse before the clash read, the bundle read and every write.
     const wp = this.container.workProfile;
-    if (!wp.classify) throw new Error('workProfile.classify is not available');
     const cls = await wp.classify(workspaceId, [
       {
         owner: repoRow.owner,

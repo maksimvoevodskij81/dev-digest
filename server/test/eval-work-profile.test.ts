@@ -4,7 +4,7 @@ import type { Container } from '../src/platform/container.js';
 import { MissingKeyError, WorkConfigError } from '../src/platform/errors.js';
 import { RoutedLlmProvider, withRoute, type LlmContext, type LlmRoute } from '../src/platform/llm-routing.js';
 import { EvalRunService } from '../src/modules/eval/run-service.js';
-import { evalLlmContext, freezeConfig, sourceReposOf } from '../src/modules/eval/helpers.js';
+import { UNKNOWN_SOURCE_REPO, evalLlmContext, freezeConfig, sourceReposOf } from '../src/modules/eval/helpers.js';
 
 /**
  * Eval runs take their work context from the cases' source repos (AC-16, AC-17, AC-19).
@@ -65,7 +65,7 @@ function setup(cases: ReturnType<typeof caseRow>[], opts: { anthropicKey?: boole
   const llm = vi.fn(async (provider: string, ctx?: LlmContext) => {
     calls.push({ provider, ctx });
     // Mimics container.llm: a work repo in ctx routes to anthropic and needs its key.
-    if (ctx && ctx.repos.some((r) => r.owner.toLowerCase() === 'skillstown')) {
+    if (ctx && ctx.repos.some((r) => r.owner.toLowerCase() === 'skillstown' || r.fullName === UNKNOWN_SOURCE_REPO)) {
       if (opts.anthropicKey === false) {
         throw withRoute(new WorkConfigError('ANTHROPIC_API_KEY', 'ANTHROPIC_API_KEY is not configured; SkillsTown/x is a work repo'), WORK_ROUTE);
       }
@@ -181,7 +181,41 @@ describe('eval run: work profile from case source repos', () => {
   });
 });
 
+// A finding case whose repo name was not stored: it holds a real PR diff.
+const unknownRepoFindingCase = (id: string) => ({ ...caseRow(id, 'x/y'), source: { kind: 'finding', repo: null } });
+
+describe('eval run: finding case without a stored repo (fail safe)', () => {
+  it('routes the run to work, not manual', async () => {
+    const t = setup([unknownRepoFindingCase('c1')]);
+    await t.svc.start(WS, AGENT, {});
+    const row = t.inserted[0]!;
+    // expected: the repo-less finding case counts as work, so the run is remapped to anthropic
+    expect(row.provider).toBe('anthropic');
+    expect((row.config as Record<string, unknown>).source_repos).toEqual([UNKNOWN_SOURCE_REPO]);
+    await t.scheduled[0]!();
+    // expected: nothing went to OpenRouter
+    expect(t.openrouter.models).toHaveLength(0);
+    expect(t.anthropic.models).toHaveLength(1);
+  });
+
+  it('execute reads source repos from the cases when the run has no source_repos (queued before deploy)', async () => {
+    const t = setup([caseRow('c1', 'SkillsTown/x')]);
+    await t.svc.start(WS, AGENT, {});
+    // simulate an old queued run: config has no source_repos
+    delete (t.inserted[0]!.config as Record<string, unknown>).source_repos;
+    await t.scheduled[0]!();
+    const last = t.calls[t.calls.length - 1]!;
+    // expected: the repos came from the cases, so the work route was used
+    expect(last.ctx?.repos.map((r) => r.fullName)).toEqual(['SkillsTown/x']);
+    expect(t.openrouter.models).toHaveLength(0);
+  });
+});
+
 describe('eval helpers for the work profile', () => {
+  it('sourceReposOf maps a repo-less finding case to the unknown repo, a manual one to nothing', () => {
+    expect(sourceReposOf([{ source: { kind: 'finding', repo: null } }, { source: { kind: 'manual', repo: null } }])).toEqual([UNKNOWN_SOURCE_REPO]);
+  });
+
   it('sourceReposOf returns distinct sorted non-empty repos', () => {
     // manual / missing sources are ignored
     expect(
