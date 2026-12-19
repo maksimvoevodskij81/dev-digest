@@ -39,12 +39,11 @@ export class CiIngestService {
     const result: CiRefreshResult = { ingested: 0, duplicates: 0, rejected: [] };
     const installations = await this.repo.listGhaInstallations(workspaceId);
     if (installations.length === 0) return result;
-    // A missing GITHUB_TOKEN is a setup error (ConfigError), not a per-installation one: let it surface.
-    const actions = await this.container.githubActions();
-
     const failed: string[] = [];
     for (const inst of installations) {
       try {
+        // A missing token is a setup error (ConfigError), not a per-installation one: let it surface.
+        const actions = await this.container.githubActions(inst.repo.split('/')[0]);
         await this.refreshInstallation(workspaceId, inst, actions, result);
       } catch (err) {
         if (err instanceof ConfigError) throw err;
