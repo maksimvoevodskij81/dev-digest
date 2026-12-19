@@ -702,3 +702,8 @@ export function buildOverview(input: OverviewInput): EvalOwnerOverview {
     history: input.history,
   };
 }
+
+/** Only a work or enforced route changes what runs; with work_owners empty the configured host runs as before. */
+export function isEffectiveRoute(r: { profile: string; enforced?: boolean } | undefined): boolean {
+  return !!r && (r.profile === 'work' || r.enforced === true);
+}

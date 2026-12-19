@@ -28,6 +28,7 @@ import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
 import { ConfigError, PersonalProfileViolationError, WorkConfigError, WorkProfileViolationError } from './errors.js';
 import { WorkProfileService } from '../modules/work-profile/service.js';
+import { PERSONAL_PROVIDER } from '../modules/work-profile/constants.js';
 import {
   NO_REPO_DATA,
   RoutedLlmProvider,
@@ -278,7 +279,7 @@ export class Container {
         route,
       );
     }
-    if (route.profile === 'personal' && route.enforced && route.provider !== 'openrouter') {
+    if (route.profile === 'personal' && route.enforced && route.provider !== PERSONAL_PROVIDER) {
       throw withRoute(
         new PersonalProfileViolationError(
           `Personal repo data may only go to OpenRouter while work owners are set, not "${route.provider}"${subjectsNote(ctx)}`,

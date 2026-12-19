@@ -33,6 +33,7 @@ import {
   evalLlmContext,
   freezeCases,
   freezeConfig,
+  isEffectiveRoute,
   promptVersionLabel,
   sourceReposOf,
   toRunSummary,
@@ -328,7 +329,7 @@ export class EvalRunService {
         throw err;
       });
       const r = routeOf(probed);
-      if (r && (r.profile === 'work' || r.enforced)) {
+      if (r && isEffectiveRoute(r)) {
         route = {
           profile: r.profile,
           provider: r.provider,

@@ -15,7 +15,7 @@ import {
   type RunAllCandidate,
 } from './repository.js';
 import { ESTIMATE_OWNER_RUNS, ESTIMATE_WORKSPACE_RUNS } from './constants.js';
-import { evalLlmContext } from './helpers.js';
+import { evalLlmContext, isEffectiveRoute } from './helpers.js';
 import { buildEstimate, buildRunAllPlan, resolveSkillHost, type HistoryRun } from './estimate.js';
 
 type EstimateRepo = Pick<
@@ -46,7 +46,7 @@ type Host = { id: string; name: string; provider: Provider; model: string };
 
 /** Only a work or enforced route changes what runs; owners empty -> the configured host is priced. */
 const effectiveRoute = (r: LlmRoute | undefined): LlmRoute | undefined =>
-  r && (r.profile === 'work' || r.enforced) ? r : undefined;
+  isEffectiveRoute(r) ? r : undefined;
 const ownerKey = (kind: string, id: string): string => `${kind}:${id}`;
 
 function casesTotalOf(metrics: unknown): number {
