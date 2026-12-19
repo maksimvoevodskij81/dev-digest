@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Badge, Icon, CircularScore, type IconName } from "@devdigest/ui";
 import type { RunSummary, PrCommit } from "@devdigest/shared";
 import { formatCost } from "@/components/run-cost-badge/format";
+import { WorkProfileBadge } from "@/components/work-profile-badge";
 
 /** A run row; cost_usd comes from the cost-aware runs API (absent in older data). */
 type RunRow = RunSummary & { cost_usd?: number | null };
@@ -183,6 +184,21 @@ export function RunHistory({
                 <span className="mono" style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)" }}>
                   {r.provider}/{r.model}
                 </span>
+                {r.profile === "work" && (
+                  <>
+                    {" "}
+                    <WorkProfileBadge
+                      profile={r.profile}
+                      provider={r.provider}
+                      model={r.model}
+                      remappedFrom={
+                        r.remapped_from_provider && r.remapped_from_model
+                          ? { provider: r.remapped_from_provider, model: r.remapped_from_model }
+                          : null
+                      }
+                    />
+                  </>
+                )}
               </div>
               {r.status === "failed" && r.error && (
                 <div

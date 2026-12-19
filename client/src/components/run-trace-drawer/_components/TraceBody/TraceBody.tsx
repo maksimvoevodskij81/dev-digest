@@ -9,6 +9,7 @@ import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
 import { droppedFromLog, formatSeconds, formatTokens } from "../../helpers";
 import { formatCost } from "@/components/run-cost-badge/format";
+import { WorkProfileBadge } from "@/components/work-profile-badge";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
@@ -50,6 +51,16 @@ export function TraceBody({
               {trace.config.provider ?? "—"}
             </span>
           </Row>
+          {trace.config.profile === "work" && (
+            <Row label={t("workProfile.row")}>
+              <WorkProfileBadge
+                profile={trace.config.profile}
+                provider={trace.config.provider}
+                model={trace.config.model}
+                remappedFrom={trace.config.remapped_from}
+              />
+            </Row>
+          )}
           <Row label={t("trace.config.memoryPulled")}>
             <span>{t("trace.config.items", { count: trace.memory_pulled.length })}</span>
           </Row>

@@ -74,3 +74,37 @@ describe("TraceBody grounding block", () => {
     expect(screen.getByText("Citation grounding: 1/2 passed")).toBeInTheDocument();
   });
 });
+
+describe("TraceBody work profile label", () => {
+  function renderWith(config: Partial<RunTrace["config"]>) {
+    const base = trace(null);
+    render(
+      <NextIntlClientProvider locale="en" messages={{ runs: messages, prReview }}>
+        <TraceBody trace={{ ...base, config: { ...base.config, ...config } }} findings={[]} />
+      </NextIntlClientProvider>,
+    );
+  }
+
+  // AC-22/AC-24: work run with remap shows label + configured -> ran.
+  it("shows 'Work profile' and the remap for a remapped work run", () => {
+    renderWith({
+      provider: "anthropic",
+      model: "claude-sonnet-5-5",
+      profile: "work",
+      remapped_from: { provider: "openrouter", model: "deepseek/deepseek-v4-flash" },
+    });
+    expect(screen.getByText("Work profile")).toBeInTheDocument();
+    expect(
+      screen.getByText("configured openrouter/deepseek/deepseek-v4-flash -> ran anthropic/claude-sonnet-5-5"),
+    ).toBeInTheDocument();
+  });
+
+  // AC-23 / EC-18: personal and old traces show nothing.
+  it("shows no label for personal or old traces", () => {
+    renderWith({ profile: "personal" });
+    expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
+    cleanup();
+    renderWith({});
+    expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
+  });
+});

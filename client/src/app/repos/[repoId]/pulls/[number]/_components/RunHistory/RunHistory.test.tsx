@@ -9,6 +9,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { RunSummary } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
+import runsMessages from "../../../../../../../../messages/en/runs.json";
 import { RunHistory } from "./RunHistory";
 
 afterEach(cleanup);
@@ -36,7 +37,7 @@ function run(o: Partial<RunSummary>): RunSummary {
 
 function renderRuns(runs: RunSummary[]) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+    <NextIntlClientProvider locale="en" messages={{ prReview: messages, runs: runsMessages }}>
       <RunHistory runs={runs} onOpenTrace={() => {}} />
     </NextIntlClientProvider>,
   );
@@ -86,5 +87,31 @@ describe("RunHistory — run cost", () => {
     unmount();
     renderRuns([run({ status: "running" })]);
     expect(screen.queryByText(/ tok · /)).not.toBeInTheDocument();
+  });
+});
+
+describe("RunHistory — work profile label", () => {
+  // AC-24: a remapped work run shows the label and "configured X -> ran Y".
+  it("shows 'Work profile' and the remap for a remapped work run", () => {
+    renderRuns([
+      run({
+        provider: "anthropic",
+        model: "claude-sonnet-5-5",
+        profile: "work",
+        remapped_from_provider: "openrouter",
+        remapped_from_model: "deepseek/deepseek-v4-flash",
+      }),
+    ]);
+    expect(screen.getByText("Work profile")).toBeInTheDocument();
+    expect(
+      screen.getByText("configured openrouter/deepseek/deepseek-v4-flash -> ran anthropic/claude-sonnet-5-5"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Work profile run, configured openrouter/)).toBeInTheDocument();
+  });
+
+  // AC-23 / EC-18: personal and old runs look as before.
+  it("shows no label for personal runs or runs without a profile", () => {
+    renderRuns([run({ run_id: "r1", profile: "personal" }), run({ run_id: "r2" })]);
+    expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
   });
 });
