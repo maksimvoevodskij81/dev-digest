@@ -6,7 +6,7 @@ import type {
   EvalRunEstimate,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import type { Container } from '../../platform/container.js';
-import { NO_REPO_DATA, routeOf, routeOfError, type LlmContext, type LlmRoute } from '../../platform/llm-routing.js';
+import { routeOf, routeOfError, type LlmContext, type LlmRoute } from '../../platform/llm-routing.js';
 import { ConfigError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import {
   EvalRepository,
@@ -27,7 +27,7 @@ type EstimateRepo = Pick<
 export interface EvalEstimateServiceDeps {
   repo?: EstimateRepo;
   /** Resolves the provider adapter; a `ConfigError` means "no API key". Never used to call a model. */
-  llm?: (provider: Provider, ctx?: LlmContext) => Promise<LLMProvider>;
+  llm?: (provider: Provider, ctx: LlmContext) => Promise<LLMProvider>;
 }
 
 /** What the run services need from an estimate (SA-2): per-execution totals for the scope. */
@@ -44,6 +44,9 @@ interface Probe {
 
 type Host = { id: string; name: string; provider: Provider; model: string };
 
+/** Only a work or enforced route changes what runs; owners empty -> the configured host is priced. */
+const effectiveRoute = (r: LlmRoute | undefined): LlmRoute | undefined =>
+  r && (r.profile === 'work' || r.enforced) ? r : undefined;
 const ownerKey = (kind: string, id: string): string => `${kind}:${id}`;
 
 function casesTotalOf(metrics: unknown): number {
@@ -75,7 +78,7 @@ export class EvalEstimateService {
 
   constructor(container: Container, deps: EvalEstimateServiceDeps = {}) {
     this.repo = deps.repo ?? new EvalRepository(container.db);
-    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx ?? NO_REPO_DATA));
+    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx));
   }
 
   async estimate(ws: string, owner: OwnerRef, query: EvalEstimateQuery = {}): Promise<EvalRunEstimate> {
@@ -141,7 +144,7 @@ export class EvalEstimateService {
     // ONE key check per provider + profile (work context changes which key is needed).
     const keyCache = new Map<string, Promise<Probe>>();
     const probeFor = (host: Host, repos: string[]): Promise<Probe> => {
-      const k = repos.length === 0 ? host.provider : `${host.provider}|${host.model}|${repos.join(",")}`;
+      const k = `${host.provider}|${host.model}|${repos.join(",")}`;
       let hit = keyCache.get(k);
       if (!hit) {
         hit = this.probe(ws, host, repos);
@@ -245,15 +248,16 @@ export class EvalEstimateService {
 
   /**
    * Key check. With source repos the adapter is resolved in the work context, so the key that is
-   * checked (and the model that is priced) are the effective ones. No repos -> no ctx at all.
+   * checked (and the model that is priced) are the effective ones. No repos -> personal ctx (`repos: []`),
+   * which is remapped to OpenRouter while work owners are set (AC-27).
    */
   private async probe(ws: string, host: { provider: Provider; model: string }, repos: string[]): Promise<Probe> {
-    const ctx = repos.length > 0 ? evalLlmContext(ws, repos, host.model) : undefined;
+    const ctx = evalLlmContext(ws, repos, host.model);
     try {
-      const p = ctx ? await this.llmFor(host.provider, ctx) : await this.llmFor(host.provider);
-      return { hasKey: true, route: ctx ? routeOf(p) : undefined };
+      const p = await this.llmFor(host.provider, ctx);
+      return { hasKey: true, route: effectiveRoute(routeOf(p)) };
     } catch (err) {
-      if (err instanceof ConfigError) return { hasKey: false, route: routeOfError(err) };
+      if (err instanceof ConfigError) return { hasKey: false, route: effectiveRoute(routeOfError(err)) };
       throw err;
     }
   }

@@ -145,13 +145,14 @@ export class IntentService {
       tier: 'cheap',
     });
     const route = routeOf(llm);
-    if (route?.profile === 'work') {
+    // Work route, or a personal route remapped to OpenRouter (AC-29): one profile line. No remap -> silent.
+    if (route && (route.profile === 'work' || route.remappedFrom)) {
       const from = route.remappedFrom
         ? ` (configured ${route.remappedFrom.provider}/${route.remappedFrom.model})`
         : '';
       log?.info(
-        { profile: 'work', provider: route.provider, model: route.model },
-        `intent: profile work - ${route.provider}/${route.model}${from}`,
+        { profile: route.profile, provider: route.provider, model: route.model },
+        `intent: profile ${route.profile} - ${route.provider}/${route.model}${from}`,
       );
     }
     const tokenizer = this.container.tokenizer;

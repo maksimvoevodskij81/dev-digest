@@ -53,7 +53,19 @@ class FakeLlm implements LLMProvider {
   }
 }
 
-function setup(cases: ReturnType<typeof caseRow>[], opts: { anthropicKey?: boolean } = {}) {
+const PERSONAL_REMAP: LlmRoute = {
+  profile: 'personal',
+  provider: 'openrouter',
+  model: 'anthropic/claude-sonnet-5-5',
+  remappedFrom: { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+  reason: null,
+  enforced: true,
+};
+
+function setup(
+  cases: ReturnType<typeof caseRow>[],
+  opts: { anthropicKey?: boolean; enforced?: boolean; agentProvider?: string; agentModel?: string } = {},
+) {
   const openrouter = new FakeLlm('openrouter');
   const anthropic = new FakeLlm('anthropic');
   const inserted: Record<string, unknown>[] = [];
@@ -62,7 +74,7 @@ function setup(cases: ReturnType<typeof caseRow>[], opts: { anthropicKey?: boole
   const scheduled: (() => Promise<void>)[] = [];
   const calls: { provider: string; ctx: LlmContext | undefined }[] = [];
 
-  const llm = vi.fn(async (provider: string, ctx?: LlmContext) => {
+  const llm = vi.fn(async (provider: string, ctx: LlmContext) => {
     calls.push({ provider, ctx });
     // Mimics container.llm: a work repo in ctx routes to anthropic and needs its key.
     if (ctx && ctx.repos.some((r) => r.owner.toLowerCase() === 'skillstown' || r.fullName === UNKNOWN_SOURCE_REPO)) {
@@ -71,6 +83,8 @@ function setup(cases: ReturnType<typeof caseRow>[], opts: { anthropicKey?: boole
       }
       return new RoutedLlmProvider(anthropic, WORK_ROUTE) as LLMProvider;
     }
+    // Owners set: a personal ctx of a non-OpenRouter agent is remapped to OpenRouter (AC-27), never anthropic.
+    if (opts.enforced && provider !== 'openrouter') return new RoutedLlmProvider(openrouter, PERSONAL_REMAP) as LLMProvider;
     return openrouter as LLMProvider;
   });
 
@@ -80,7 +94,7 @@ function setup(cases: ReturnType<typeof caseRow>[], opts: { anthropicKey?: boole
     snapshotForRun: async () => ({
       datasetVersion: 1,
       cases,
-      agent: { id: 'agent-1', name: 'Agent', provider: 'openrouter', model: 'm-1', systemPrompt: 'P', strategy: 'single-pass', version: 3 },
+      agent: { id: 'agent-1', name: 'Agent', provider: opts.agentProvider ?? 'openrouter', model: opts.agentModel ?? 'm-1', systemPrompt: 'P', strategy: 'single-pass', version: 3 },
       agentVersion: { version: 3 },
       linkedSkills: [],
       skill: undefined,
@@ -113,7 +127,7 @@ function setup(cases: ReturnType<typeof caseRow>[], opts: { anthropicKey?: boole
     runInTx: (fn) => fn({} as never),
     schedule: (job) => scheduled.push(job),
     llm: llm as never,
-    agents: { getById: async () => ({ id: 'agent-1', provider: 'openrouter', model: 'm-1' }) as never },
+    agents: { getById: async () => ({ id: 'agent-1', provider: opts.agentProvider ?? 'openrouter', model: opts.agentModel ?? 'm-1' }) as never },
   });
   return { svc, openrouter, anthropic, inserted, finished, scheduled, calls, llm };
 }
@@ -146,7 +160,7 @@ describe('eval run: work profile from case source repos', () => {
     const t = setup([caseRow('c1', null)]);
     await t.svc.start(WS, AGENT, {});
     const row = t.inserted[0]!;
-    // AC-17: personal run, no routing fields in the config, no ctx passed.
+    // AC-17, AC-23: owners empty -> personal run, no routing fields in the config (the ctx is still passed).
     expect(row.provider).toBe('openrouter');
     expect(row.model).toBe('m-1');
     const config = row.config as Record<string, unknown>;
@@ -155,7 +169,25 @@ describe('eval run: work profile from case source repos', () => {
     expect(config).not.toHaveProperty('source_repos');
     await t.scheduled[0]!();
     expect(t.openrouter.models).toEqual(['m-1']);
-    expect(t.calls.every((c) => c.ctx === undefined)).toBe(true);
+    // AC-27: every call carries a ctx; a manual-only run has no repos.
+    expect(t.calls.length).toBeGreaterThan(0);
+    expect(t.calls.every((c) => c.ctx?.repos.length === 0)).toBe(true);
+  });
+
+  it('owners set + manual-only run on an anthropic agent -> frozen personal OpenRouter route (AC-27, EC-23)', async () => {
+    const t = setup([caseRow('c1', null)], { enforced: true, agentProvider: 'anthropic', agentModel: 'claude-sonnet-5-5' });
+    await t.svc.start(WS, AGENT, {});
+    const row = t.inserted[0]!;
+    // expected: effective provider/model on the row, the original ones in remapped_from
+    expect(row.provider).toBe('openrouter');
+    expect(row.model).toBe('anthropic/claude-sonnet-5-5');
+    const config = row.config as Record<string, unknown>;
+    expect(config.profile).toBe('personal');
+    expect(config.remapped_from).toEqual({ provider: 'anthropic', model: 'claude-sonnet-5-5' });
+    await t.scheduled[0]!();
+    // expected: the case ran on OpenRouter with the remapped model, nothing went to anthropic
+    expect(t.anthropic.models).toHaveLength(0);
+    expect(t.openrouter.models).toEqual(['anthropic/claude-sonnet-5-5']);
   });
 
   it('fails the start with the work message when the anthropic key is missing', async () => {

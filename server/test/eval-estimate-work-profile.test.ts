@@ -44,7 +44,16 @@ const hist = (model: string, costUsd: number): EstimateHistoryRow => ({
   modelRank: 1,
 });
 
-function setup(repos: string[], opts: { anthropicKey?: boolean } = {}) {
+// Personal route as the container returns it: with owners set (enforced) an anthropic agent is remapped.
+const PERSONAL_PLAIN: LlmRoute = {
+  profile: 'personal', provider: 'openrouter', model: 'm-1', remappedFrom: null, reason: null,
+};
+const PERSONAL_ENFORCED: LlmRoute = {
+  profile: 'personal', provider: 'openrouter', model: 'anthropic/claude-sonnet-5-5',
+  remappedFrom: { provider: 'openrouter', model: 'm-1' }, reason: null, enforced: true,
+};
+
+function setup(repos: string[], opts: { anthropicKey?: boolean; enforced?: boolean } = {}) {
   const histCalls: string[][] = [];
   const repo = {
     runAllCandidates: vi.fn(async () => [agent]),
@@ -58,8 +67,11 @@ function setup(repos: string[], opts: { anthropicKey?: boolean } = {}) {
     }),
     caseSourceRepos: vi.fn(async () => repos),
   };
-  const llm = vi.fn(async (provider: string, ctx?: LlmContext) => {
-    if (!ctx) return {} as LLMProvider; // personal: no ctx, no routing
+  const llm = vi.fn(async (provider: string, ctx: LlmContext) => {
+    if (ctx.repos.length === 0) {
+      // Personal (manual cases): the ctx is always passed (AC-27).
+      return new RoutedLlmProvider({ id: 'openrouter' } as LLMProvider, opts.enforced ? PERSONAL_ENFORCED : PERSONAL_PLAIN);
+    }
     if (opts.anthropicKey === false) throw withRoute(new WorkConfigError('ANTHROPIC_API_KEY'), WORK_ROUTE);
     void provider;
     return new RoutedLlmProvider({ id: 'anthropic' } as LLMProvider, WORK_ROUTE);
@@ -88,13 +100,22 @@ describe('EvalEstimateService with a work source repo', () => {
     expect(e.blocking?.reason).toBe('missing_api_key');
   });
 
-  it('manual-only cases -> unchanged, no ctx passed', async () => {
+  it('manual-only cases, no owners -> unchanged, personal ctx passed', async () => {
     const { service, llm } = setup([]);
     const e = await service.estimate('ws', { kind: 'agent', id: 'a1' });
-    // Personal behaviour: configured provider/model, probe without a ctx.
+    // Personal behaviour: configured provider/model priced; the probe still carries a ctx with repos [].
     expect(e.provider).toBe('openrouter');
     expect(e.model).toBe('m-1');
-    expect(llm).toHaveBeenCalledWith('openrouter');
+    expect(llm).toHaveBeenCalledWith('openrouter', expect.objectContaining({ repos: [] }));
+  });
+
+  it('manual-only cases, owners set -> prices the effective OpenRouter model (AC-27)', async () => {
+    const { service, histCalls } = setup([], { enforced: true });
+    const e = await service.estimate('ws', { kind: 'agent', id: 'a1' });
+    // Enforced personal route: the remap target is priced, not the configured model.
+    expect(e.provider).toBe('openrouter');
+    expect(e.model).toBe('anthropic/claude-sonnet-5-5');
+    expect(histCalls[0]).toEqual(['anthropic/claude-sonnet-5-5']);
   });
 
   it('planRunAll uses the effective model for a work owner', async () => {

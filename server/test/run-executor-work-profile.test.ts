@@ -49,6 +49,15 @@ const PERSONAL: LlmRoute = {
   reason: null,
 };
 
+const PERSONAL_REMAP: LlmRoute = {
+  profile: 'personal',
+  provider: 'openrouter',
+  model: 'anthropic/claude-sonnet-5-5',
+  remappedFrom: { provider: 'anthropic', model: 'claude-x' },
+  reason: null,
+  enforced: true,
+};
+
 type Call = { runId: string; v: Record<string, unknown> };
 
 function setup(routes: Record<string, LlmRoute | Error>, agentSpecs: { name: string; provider: string; model: string }[]) {
@@ -133,5 +142,27 @@ describe('run executor: work profile routing', () => {
     await t.done;
     expect(t.completed[0]!.v).toMatchObject({ profile: 'personal', provider: 'openrouter', model: 'gpt-x', remappedFromProvider: null });
     expect(t.traces['run-or']!.config).toMatchObject({ profile: 'personal', remapped_from: null, model: 'gpt-x' });
+  });
+
+  it('personal remap (owners set): row and trace show personal + remap (AC-33)', async () => {
+    seenModels.length = 0;
+    const t = setup({ anthropic: PERSONAL_REMAP }, [{ name: 'an', provider: 'anthropic', model: 'claude-x' }]);
+    await t.done;
+    // expected: effective OpenRouter model persisted, configured provider/model kept as remap source
+    expect(t.completed[0]!.v).toMatchObject({
+      status: 'done',
+      profile: 'personal',
+      provider: 'openrouter',
+      model: 'anthropic/claude-sonnet-5-5',
+      remappedFromProvider: 'anthropic',
+      remappedFromModel: 'claude-x',
+    });
+    expect(t.traces['run-an']!.config).toMatchObject({
+      profile: 'personal',
+      provider: 'openrouter',
+      model: 'anthropic/claude-sonnet-5-5',
+      remapped_from: { provider: 'anthropic', model: 'claude-x' },
+    });
+    expect(seenModels).toEqual(['o/n#1:an=anthropic/claude-sonnet-5-5']);
   });
 });

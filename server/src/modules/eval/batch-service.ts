@@ -5,7 +5,7 @@ import type {
   EvalRunAllResult,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import type { Container } from '../../platform/container.js';
-import { NO_REPO_DATA, type LlmContext } from '../../platform/llm-routing.js';
+import { type LlmContext } from '../../platform/llm-routing.js';
 import type { Db, DbExecutor, DbTx } from '../../db/client.js';
 import { AppError, ConfigError, NotFoundError } from '../../platform/errors.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
@@ -67,7 +67,7 @@ export interface EvalBatchServiceDeps {
   /** Runner deadline of one run. Default: `runnerDeadlineMs(executions, EXECUTION_TIMEOUT_MS)`. */
   deadlineMs?: (executions: number) => number;
   /** True when the provider has an API key (no model call). Default: resolves the adapter. */
-  keyCheck?: (provider: Provider, ctx?: LlmContext) => Promise<boolean>;
+  keyCheck?: (provider: Provider, ctx: LlmContext) => Promise<boolean>;
   logger?: EvalLogger;
 }
 
@@ -155,7 +155,7 @@ export class EvalBatchService {
       deps.keyCheck ??
       (async (provider, ctx) => {
         try {
-          await (container.llm(provider, ctx ?? NO_REPO_DATA) as Promise<LLMProvider> | LLMProvider);
+          await (container.llm(provider, ctx) as Promise<LLMProvider> | LLMProvider);
           return true;
         } catch (err) {
           if (err instanceof ConfigError) return false;
@@ -230,12 +230,7 @@ export class EvalBatchService {
       const repos = (await this.repo.caseSourceRepos?.(ws, r.owner)) ?? [];
       const id = keyId(r, repos.length > 0);
       if (map.has(id)) continue;
-      map.set(
-        id,
-        repos.length > 0
-          ? await this.keyCheck(r.host.provider, evalLlmContext(ws, repos, r.cand.model ?? ''))
-          : await this.keyCheck(r.host.provider),
-      );
+      map.set(id, await this.keyCheck(r.host.provider, evalLlmContext(ws, repos, r.cand.model ?? '')));
     }
     return map;
   }

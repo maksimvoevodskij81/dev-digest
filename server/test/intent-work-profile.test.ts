@@ -26,7 +26,7 @@ function setup(opts: { owner: string; owners: string[]; secrets?: Record<string,
     resolveRoute: async (configured: { provider: never; model: string }, c: LlmContext) => {
       ctxs.push(c);
       const cls = combineProfiles(c.repos.map((r) => classifyRepo(r, normalizeOwners(opts.owners))));
-      return mapRoute({ profile: cls.profile, configured, tier: c.tier, workModels: WORK_MODEL_DEFAULTS, reason: cls.reason });
+      return mapRoute({ profile: cls.profile, configured, tier: c.tier, workModels: WORK_MODEL_DEFAULTS, reason: cls.reason, enforced: normalizeOwners(opts.owners).length > 0 });
     },
   };
   const db = { select: () => ({ from: () => ({ where: async () => [] }) }) };
@@ -83,7 +83,8 @@ describe('IntentService work-profile routing', () => {
     // expected: configured provider (openrouter) called, anthropic untouched
     expect(structured(t.mocks.openrouter)).toHaveLength(1);
     expect(structured(t.mocks.anthropic)).toHaveLength(0);
-    expect(t.log.info.mock.calls.some((c) => String(c[1]).startsWith('intent: profile work'))).toBe(false);
+    // expected: openrouter model on an enforced personal route -> no remap, so no profile line of any kind (AC-29)
+    expect(t.log.info.mock.calls.some((c) => String(c[1]).startsWith('intent: profile'))).toBe(false);
   });
 
   it('personal PR referencing a work issue -> work route and work token for that ref (security)', async () => {

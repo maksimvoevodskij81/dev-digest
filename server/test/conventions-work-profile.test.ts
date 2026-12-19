@@ -19,7 +19,7 @@ async function run(owner: string) {
     const mocks = {
       openai: new MockLLMProvider('openai', { structuredBySchema: { ConventionExtraction: EXTRACTION } }),
       anthropic: new MockLLMProvider('anthropic', { structuredBySchema: { ConventionExtraction: EXTRACTION } }),
-      openrouter: new MockLLMProvider('openai'),
+      openrouter: new MockLLMProvider('openai', { structuredBySchema: { ConventionExtraction: EXTRACTION } }),
     };
     const ctxs: LlmContext[] = [];
     const workProfile = {
@@ -27,7 +27,7 @@ async function run(owner: string) {
       resolveRoute: async (configured: { provider: never; model: string }, c: LlmContext) => {
         ctxs.push(c);
         const cls = combineProfiles(c.repos.map((r) => classifyRepo({ ...r, forkCheck: 'not_fork' }, normalizeOwners(['skillstown']))));
-        return mapRoute({ profile: cls.profile, configured, tier: c.tier, workModels: WORK_MODEL_DEFAULTS, reason: cls.reason });
+        return mapRoute({ profile: cls.profile, configured, tier: c.tier, workModels: WORK_MODEL_DEFAULTS, reason: cls.reason, enforced: normalizeOwners(['skillstown']).length > 0 });
       },
     };
     const db = {
@@ -72,11 +72,12 @@ describe('ConventionsService work-profile routing', () => {
     expect(t.scans[0]!.model).toBe('anthropic/claude-sonnet-5-5');
   });
 
-  it('personal repo -> configured provider and model', async () => {
+  it('personal repo with owners set -> remapped to the OpenRouter personal review model (AC-29)', async () => {
     const t = await run('me');
-    // expected: configured model on openai, no anthropic call
-    expect(reqModel(t.mocks.openai)).toBe('gpt-5.4');
+    // expected: configured openai gpt-5.4 is replaced by the personal review default on openrouter, 0 openai calls
+    expect(reqModel(t.mocks.openrouter)).toBe('anthropic/claude-sonnet-5-5');
+    expect(t.mocks.openai.calls).toHaveLength(0);
     expect(t.mocks.anthropic.calls).toHaveLength(0);
-    expect(t.scans[0]!.model).toBe('openai/gpt-5.4');
+    expect(t.scans[0]!.model).toBe('openrouter/anthropic/claude-sonnet-5-5');
   });
 });

@@ -185,7 +185,7 @@ describe('EvalEstimateService.planRunAll', () => {
     expect(plan.active_batch_id).toBe('b1');
   });
 
-  it('50 owners / 3 models / 2 providers -> history called once, llm() twice', async () => {
+  it('50 owners / 3 models / 2 providers -> history called once, llm() once per provider+model pair', async () => {
     const models = ['m1', 'm2', 'm3'];
     const candidates = Array.from({ length: 50 }, (_, i) =>
       agent({
@@ -199,7 +199,8 @@ describe('EvalEstimateService.planRunAll', () => {
     const plan = await service.planRunAll('ws');
     expect(plan.rows).toHaveLength(50);
     expect(repo.estimateHistoryBulk).toHaveBeenCalledTimes(1);
-    expect(llm).toHaveBeenCalledTimes(2);
+    // The probe always carries the model (AC-27: the personal remap depends on it): 2 providers x 3 models.
+    expect(llm).toHaveBeenCalledTimes(6);
   });
 
   it('no write method is called by estimate or plan', async () => {

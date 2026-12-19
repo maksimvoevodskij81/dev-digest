@@ -24,13 +24,9 @@ describe('work profile choke point (static)', () => {
   });
 
   it('NO_REPO_DATA is used only where no repo data is sent', () => {
-    // expected: model listing, test-connection, and the eval services that fall back for runs
-    // without source repos (manual cases, personal behaviour kept)
+    // expected: model listing and test-connection only; eval always passes a routing ctx (AC-27)
     expect(using(/\bNO_REPO_DATA\b/)).toEqual([
       'agents/service.ts',
-      'eval/batch-service.ts',
-      'eval/estimate-service.ts',
-      'eval/run-service.ts',
       'settings/routes.ts',
     ]);
   });

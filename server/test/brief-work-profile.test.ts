@@ -39,7 +39,7 @@ function setup(o: Opts) {
       (async (configured: { provider: never; model: string }, c: LlmContext) => {
         ctxs.push(c);
         const cls = combineProfiles(c.repos.map((r) => classifyRepo(r, normalizeOwners(o.owners ?? []))));
-        return mapRoute({ profile: cls.profile, configured, tier: c.tier, workModels: WORK_MODEL_DEFAULTS, reason: cls.reason });
+        return mapRoute({ profile: cls.profile, configured, tier: c.tier, workModels: WORK_MODEL_DEFAULTS, reason: cls.reason, enforced: normalizeOwners(o.owners ?? []).length > 0 });
       }),
   };
   const githubOwners: (string | undefined)[] = [];

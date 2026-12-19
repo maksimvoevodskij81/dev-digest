@@ -18,7 +18,7 @@ import {
   ValidationError,
   WorkConfigError,
 } from '../../platform/errors.js';
-import { NO_REPO_DATA, routeOf, routeOfError, type LlmContext } from '../../platform/llm-routing.js';
+import { routeOf, routeOfError, type LlmContext } from '../../platform/llm-routing.js';
 import {
   EvalRepository,
   type OwnerRef,
@@ -110,7 +110,7 @@ export interface EvalRunServiceDeps {
   runInTx?: <T>(fn: (tx: DbExecutor) => Promise<T>) => Promise<T>;
   /** Schedules the background execution AFTER the start transaction committed. */
   schedule?: (job: () => Promise<void>) => void;
-  llm?: (provider: Provider, ctx?: LlmContext) => Promise<LLMProvider>;
+  llm?: (provider: Provider, ctx: LlmContext) => Promise<LLMProvider>;
   agents?: Pick<Container['agentsRepo'], 'getById'>;
   logger?: EvalLogger;
   timeoutMs?: number;
@@ -178,7 +178,7 @@ export class EvalRunService {
           job().catch((err) => this.logger?.error({ err: safeErrorMessage(err) }, 'eval: background run crashed'));
         });
       });
-    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx ?? NO_REPO_DATA));
+    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx));
     this.agents = deps.agents ?? container.agentsRepo;
     this.logger = deps.logger;
     this.timeoutMs = deps.timeoutMs ?? EXECUTION_TIMEOUT_MS;
@@ -204,7 +204,7 @@ export class EvalRunService {
     const sourceRepos = (await this.repo.caseSourceRepos?.(workspaceId, owner, caseIds)) ?? [];
     await this.requireKey(
       agentForKey.provider as Provider,
-      sourceRepos.length > 0 ? evalLlmContext(workspaceId, sourceRepos, agentForKey.model) : undefined,
+      evalLlmContext(workspaceId, sourceRepos, agentForKey.model),
     );
 
     let serializationRetries = 0;
@@ -241,9 +241,9 @@ export class EvalRunService {
   }
 
   /** A work-route key failure keeps the guard's message (and names the effective provider). */
-  private async requireKey(provider: Provider, ctx?: LlmContext): Promise<void> {
+  private async requireKey(provider: Provider, ctx: LlmContext): Promise<void> {
     try {
-      await (ctx ? this.llmFor(provider, ctx) : this.llmFor(provider));
+      await this.llmFor(provider, ctx);
     } catch (err) {
       if (err instanceof WorkConfigError) {
         throw new MissingKeyError(routeOfError(err)?.provider ?? provider, err.message);
@@ -312,11 +312,12 @@ export class EvalRunService {
     // agentVersion may be missing for agents inserted directly: the agent row is the source.
     const agentVersion = snap.agentVersion?.version ?? agent.version;
 
-    // Work profile (AC-16/17/19): the cases' source repos decide the route. No source repo -> personal,
-    // nothing is probed and the config stays as before. A key / guard failure keeps its own message.
+    // Work profile (AC-16/17/19, AC-27): the route is always probed, also with only manual cases
+    // (`repos: []` = personal). The route is frozen when it is work or enforced (owners set, personal
+    // locked to OpenRouter); with no owners the config stays as before. A key / guard failure keeps its message.
     const sourceRepos = sourceReposOf(snap.cases);
     let route: Parameters<typeof freezeConfig>[0]['route'];
-    if (sourceRepos.length > 0) {
+    {
       const probed = await this.llmFor(
         agent.provider as Provider,
         evalLlmContext(ws, sourceRepos, agent.model),
@@ -327,7 +328,7 @@ export class EvalRunService {
         throw err;
       });
       const r = routeOf(probed);
-      if (r) {
+      if (r && (r.profile === 'work' || r.enforced)) {
         route = {
           profile: r.profile,
           provider: r.provider,
@@ -453,10 +454,7 @@ export class EvalRunService {
           config.source_repos ??
           (await this.repo.caseSourceRepos?.(ws, { kind: run.ownerKind, id: run.ownerId }, run.caseIds as string[])) ??
           [];
-        llm =
-          repos.length > 0
-            ? await this.llmFor(config.provider, evalLlmContext(ws, repos, config.model))
-            : await this.llmFor(config.provider);
+        llm = await this.llmFor(config.provider, evalLlmContext(ws, repos, config.model));
       } catch (err) {
         // A work-route failure keeps its own message; only a plain missing key is rewritten.
         const msg =
