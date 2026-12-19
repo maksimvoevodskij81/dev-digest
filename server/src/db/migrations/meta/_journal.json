@@ -134,6 +134,13 @@
       "when": 1797516205032,
       "tag": "0018_bored_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797694686229,
+      "tag": "0019_chilly_iron_patriot",
+      "breakpoints": true
     }
   ]
 }
