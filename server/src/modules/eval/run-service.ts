@@ -16,7 +16,9 @@ import {
   MissingKeyError,
   NotFoundError,
   ValidationError,
+  WorkConfigError,
 } from '../../platform/errors.js';
+import { routeOf, routeOfError, type LlmContext } from '../../platform/llm-routing.js';
 import {
   EvalRepository,
   type OwnerRef,
@@ -27,7 +29,15 @@ import {
 import { EXECUTION_TIMEOUT_MS, MAX_EXECUTIONS_PER_RUN, BATCH_WAITING_MESSAGE, TOO_MANY_EXECUTIONS } from './constants.js';
 import { armsFor, executionsFor, shouldStoreQuote } from './estimate.js';
 import { armConfig, buildPairing, type PairedExecution } from './pairing.js';
-import { freezeCases, freezeConfig, promptVersionLabel, toRunSummary, type FrozenCase } from './helpers.js';
+import {
+  evalLlmContext,
+  freezeCases,
+  freezeConfig,
+  promptVersionLabel,
+  sourceReposOf,
+  toRunSummary,
+  type FrozenCase,
+} from './helpers.js';
 import { aggregateRun, type AggregateExecution } from './scoring.js';
 import { runExecution } from './executor.js';
 import { safeErrorMessage } from './redact.js';
@@ -50,7 +60,9 @@ type RunRepo = Pick<
   | 'failInterrupted'
   | 'getRunStatus'
   | 'interruptActiveBatches'
->;
+> &
+  // Optional so stubbed repos without it behave as personal (no source repos).
+  Partial<Pick<EvalRepository, 'caseSourceRepos'>>;
 
 /** Quote stored on a run: what the user saw (SA-2) or a fresh estimate. */
 export interface RunEstimate {
@@ -98,7 +110,7 @@ export interface EvalRunServiceDeps {
   runInTx?: <T>(fn: (tx: DbExecutor) => Promise<T>) => Promise<T>;
   /** Schedules the background execution AFTER the start transaction committed. */
   schedule?: (job: () => Promise<void>) => void;
-  llm?: (provider: Provider) => Promise<LLMProvider>;
+  llm?: (provider: Provider, ctx?: LlmContext) => Promise<LLMProvider>;
   agents?: Pick<Container['agentsRepo'], 'getById'>;
   logger?: EvalLogger;
   timeoutMs?: number;
@@ -166,7 +178,7 @@ export class EvalRunService {
           job().catch((err) => this.logger?.error({ err: safeErrorMessage(err) }, 'eval: background run crashed'));
         });
       });
-    this.llmFor = deps.llm ?? ((p) => container.llm(p));
+    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx));
     this.agents = deps.agents ?? container.agentsRepo;
     this.logger = deps.logger;
     this.timeoutMs = deps.timeoutMs ?? EXECUTION_TIMEOUT_MS;
@@ -188,7 +200,12 @@ export class EvalRunService {
     // Missing key fails before any row or model call (AC-32).
     const agentForKey = await this.agents.getById(workspaceId, owner.kind === 'agent' ? owner.id : hostAgentId!);
     if (!agentForKey) throw new NotFoundError('Agent not found');
-    await this.requireKey(agentForKey.provider as Provider);
+    const caseIds = input.case_ids && input.case_ids.length > 0 ? [...new Set(input.case_ids)] : undefined;
+    const sourceRepos = (await this.repo.caseSourceRepos?.(workspaceId, owner, caseIds)) ?? [];
+    await this.requireKey(
+      agentForKey.provider as Provider,
+      sourceRepos.length > 0 ? evalLlmContext(workspaceId, sourceRepos, agentForKey.model) : undefined,
+    );
 
     let serializationRetries = 0;
     let noWinnerRetried = false;
@@ -223,10 +240,14 @@ export class EvalRunService {
     }
   }
 
-  private async requireKey(provider: Provider): Promise<void> {
+  /** A work-route key failure keeps the guard's message (and names the effective provider). */
+  private async requireKey(provider: Provider, ctx?: LlmContext): Promise<void> {
     try {
-      await this.llmFor(provider);
+      await (ctx ? this.llmFor(provider, ctx) : this.llmFor(provider));
     } catch (err) {
+      if (err instanceof WorkConfigError) {
+        throw new MissingKeyError(routeOfError(err)?.provider ?? provider, err.message);
+      }
       if (err instanceof ConfigError) {
         throw new MissingKeyError(provider, `No API key for ${provider}. Add it in Settings.`);
       }
@@ -290,6 +311,31 @@ export class EvalRunService {
 
     // agentVersion may be missing for agents inserted directly: the agent row is the source.
     const agentVersion = snap.agentVersion?.version ?? agent.version;
+
+    // Work profile (AC-16/17/19): the cases' source repos decide the route. No source repo -> personal,
+    // nothing is probed and the config stays as before. A key / guard failure keeps its own message.
+    const sourceRepos = sourceReposOf(snap.cases);
+    let route: Parameters<typeof freezeConfig>[0]['route'];
+    if (sourceRepos.length > 0) {
+      const probed = await this.llmFor(
+        agent.provider as Provider,
+        evalLlmContext(ws, sourceRepos, agent.model),
+      ).catch((err: unknown) => {
+        if (err instanceof WorkConfigError) {
+          throw new MissingKeyError(routeOfError(err)?.provider ?? agent.provider, err.message);
+        }
+        throw err;
+      });
+      const r = routeOf(probed);
+      if (r) {
+        route = {
+          profile: r.profile,
+          provider: r.provider,
+          model: r.model,
+          remappedFrom: r.remappedFrom,
+        };
+      }
+    }
     const config = freezeConfig({
       agent: {
         id: agent.id,
@@ -302,6 +348,8 @@ export class EvalRunService {
       // Agent run: the agent's enabled linked skills. Skill run: ONLY the skill under test (AC-60).
       linkedSkills: owner.kind === 'skill' ? [{ skill: snap.skill! }] : snap.linkedSkills,
       skill: owner.kind === 'skill' ? { id: snap.skill!.id, version: snap.skill!.version } : undefined,
+      route,
+      sourceRepos,
     });
     const frozen = freezeCases(snap.cases);
     const version = owner.kind === 'skill' ? snap.skill!.version : agentVersion;
@@ -400,9 +448,17 @@ export class EvalRunService {
 
       let llm: LLMProvider;
       try {
-        llm = await this.llmFor(config.provider);
+        const repos = config.source_repos ?? [];
+        llm =
+          repos.length > 0
+            ? await this.llmFor(config.provider, evalLlmContext(ws, repos, config.model))
+            : await this.llmFor(config.provider);
       } catch (err) {
-        const msg = err instanceof ConfigError ? `No API key for ${config.provider}. Add it in Settings.` : safeErrorMessage(err);
+        // A work-route failure keeps its own message; only a plain missing key is rewritten.
+        const msg =
+          err instanceof ConfigError && !(err instanceof WorkConfigError)
+            ? `No API key for ${config.provider}. Add it in Settings.`
+            : safeErrorMessage(err);
         await this.repo.finish(ws, runId, { status: 'failed', error: msg, durationMs: Date.now() - started });
         return;
       }

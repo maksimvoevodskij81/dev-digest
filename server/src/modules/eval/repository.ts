@@ -229,6 +229,18 @@ function ownerFks(owner: OwnerRef): { agentId: string | null; skillId: string | 
 export class EvalRepository {
   constructor(private db: Db) {}
 
+  /** Distinct non-null `source.repo` (owner/name) of the owner's active cases (work-profile context). */
+  async caseSourceRepos(ws: string, owner: OwnerRef, caseIds?: string[]): Promise<string[]> {
+    const repo = sql<string | null>`${t.evalCases.source}->>'repo'`;
+    const where = [this.ownerCaseWhere(ws, owner), eq(t.evalCases.status, 'active')];
+    if (caseIds && caseIds.length > 0) where.push(inArray(t.evalCases.id, caseIds));
+    const rows = await this.db.selectDistinct({ repo }).from(t.evalCases).where(and(...where));
+    return rows
+      .map((r) => r.repo)
+      .filter((r): r is string => typeof r === 'string' && r.trim() !== '')
+      .sort();
+  }
+
   private ownerCaseWhere(ws: string, owner: OwnerRef) {
     return and(
       eq(t.evalCases.workspaceId, ws),
