@@ -26,8 +26,16 @@ import { OpenAIEmbedder } from '../adapters/embedder/openai.js';
 import { OpenRouterProvider } from '@devdigest/reviewer-core';
 import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
-import { ConfigError, WorkConfigError } from './errors.js';
+import { ConfigError, WorkConfigError, WorkProfileViolationError } from './errors.js';
 import { WorkProfileService } from '../modules/work-profile/service.js';
+import {
+  RoutedLlmProvider,
+  isRoutingContext,
+  withRoute,
+  type LlmContext,
+  type LlmRoute,
+  type NoRepoData,
+} from './llm-routing.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
 import { SkillsRepository } from '../modules/skills/repository.js';
@@ -249,8 +257,56 @@ export class Container {
     return client;
   }
 
-  /** Resolve an LLM provider by id; constructs from the secret key, cached. */
-  async llm(id: 'openai' | 'anthropic' | 'openrouter'): Promise<LLMProvider> {
+  /**
+   * Resolve an LLM provider by id. Without `ctx` (or with NO_REPO_DATA) it is the plain,
+   * cached provider. With a repo context the work profile decides the route; the guard
+   * runs before any adapter is built or any override is looked up (AC-16).
+   */
+  async llm(
+    id: 'openai' | 'anthropic' | 'openrouter',
+    ctx?: LlmContext | NoRepoData,
+  ): Promise<LLMProvider> {
+    if (!isRoutingContext(ctx)) return this.plainLlm(id);
+    const route = await this.routeFor({ provider: id, model: ctx.model }, ctx);
+    if (route.profile === 'work' && route.provider !== 'anthropic') {
+      throw withRoute(
+        new WorkProfileViolationError(
+          `Work repo data may only go to Anthropic, not "${route.provider}"${subjectsNote(ctx)}`,
+          { provider: route.provider },
+        ),
+        route,
+      );
+    }
+    if (route.profile === 'work' && !this.overrides.llm?.[route.provider]) {
+      if (!(await this.secrets.get('ANTHROPIC_API_KEY'))) {
+        throw withRoute(
+          new WorkConfigError(
+            'ANTHROPIC_API_KEY',
+            `ANTHROPIC_API_KEY is not configured; ${subjectsNote(ctx, false)} is a work repo`,
+          ),
+          route,
+        );
+      }
+    }
+    let inner: LLMProvider;
+    try {
+      inner = await this.plainLlm(route.provider);
+    } catch (e) {
+      throw withRoute(e, route);
+    }
+    return new RoutedLlmProvider(inner, route);
+  }
+
+  private async routeFor(
+    configured: { provider: LlmRoute['provider']; model: string },
+    ctx: LlmContext,
+  ): Promise<LlmRoute> {
+    const resolve = this.workProfile.resolveRoute;
+    if (!resolve) throw new Error('workProfile.resolveRoute is not available');
+    return resolve.call(this.workProfile, configured, ctx);
+  }
+
+  private async plainLlm(id: 'openai' | 'anthropic' | 'openrouter'): Promise<LLMProvider> {
     const injected = this.overrides.llm?.[id];
     if (injected) return injected;
     const cached = this.llmCache.get(id);
@@ -302,7 +358,21 @@ export class Container {
     return new AnthropicProvider(key);
   }
 
-  async embedder(): Promise<Embedder> {
+  async embedder(ctx?: LlmContext | NoRepoData): Promise<Embedder> {
+    // Embeddings go to OpenAI, which work repo data must never reach (AC-16, EC-13).
+    // Checked before the override lookup so tests cannot bypass the guard.
+    if (isRoutingContext(ctx)) {
+      const route = await this.routeFor({ provider: 'openai', model: ctx.model }, ctx);
+      if (route.profile === 'work') {
+        throw withRoute(
+          new WorkProfileViolationError(
+            `Embeddings are not allowed for work repo data${subjectsNote(ctx)}`,
+            { provider: 'openai' },
+          ),
+          route,
+        );
+      }
+    }
     // Injected embedders (tests) always win. Otherwise embeddings are gated by
     // config: when disabled we throw BEFORE constructing the OpenAI client, so
     // the app makes ZERO OpenAI requests. All callers wrap this in try/catch and
@@ -327,4 +397,10 @@ export class Container {
     this.githubActionsCache.clear();
     this._embedder = undefined;
   }
+}
+
+/** " (owner/name, ...)" for messages; `parens=false` gives the bare list. */
+function subjectsNote(ctx: LlmContext, parens = true): string {
+  const names = ctx.repos.map((r) => r.fullName).join(', ') || 'repo';
+  return parens ? ` (${names})` : names;
 }
