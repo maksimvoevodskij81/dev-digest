@@ -84,6 +84,10 @@ function isSerializationFailure(err: unknown): boolean {
   return false;
 }
 
+function ownerKey(o: OwnerRef): string {
+  return `${o.kind}:${o.id}`;
+}
+
 function keyId(r: Resolved, perOwner: boolean): string {
   return perOwner ? `${r.host!.provider}:${r.owner.kind}:${r.owner.id}` : r.host!.provider;
 }
@@ -218,21 +222,27 @@ export class EvalBatchService {
     });
   }
 
-  /** ONE key check per provider, before the transaction. */
   /**
    * Keys by `keyId`: one check per provider for personal owners, one per owner when its cases come
    * from repos (the work profile can route that owner to another provider).
    */
   private async keyMap(ws: string, resolved: readonly Resolved[]): Promise<Map<string, boolean>> {
-    const map = new Map<string, boolean>();
+    const byKeyId = new Map<string, boolean>();
+    // Result per OWNER: remembers the exact key id the owner was checked with, so one owner's
+    // provider-level entry never decides another owner's outcome.
+    const byOwner = new Map<string, boolean>();
     for (const r of resolved) {
       if (!r.host) continue;
       const repos = (await this.repo.caseSourceRepos?.(ws, r.owner)) ?? [];
       const id = keyId(r, repos.length > 0);
-      if (map.has(id)) continue;
-      map.set(id, await this.keyCheck(r.host.provider, evalLlmContext(ws, repos, r.cand.model ?? '')));
+      let ok = byKeyId.get(id);
+      if (ok === undefined) {
+        ok = await this.keyCheck(r.host.provider, evalLlmContext(ws, repos, r.cand.model ?? ''));
+        byKeyId.set(id, ok);
+      }
+      byOwner.set(ownerKey(r.owner), ok);
     }
-    return map;
+    return byOwner;
   }
 
   private async admit(
@@ -344,7 +354,7 @@ export class EvalBatchService {
     // Same reason order as the estimate (SA-1).
     if (r.cand.kind === 'skill' && !r.host) return skip('no_host_agent');
     if (r.cand.casesActive === 0) return skip('no_active_cases');
-    if (r.host && (keys.get(keyId(r, true)) === false || keys.get(keyId(r, false)) === false)) {
+    if (r.host && keys.get(ownerKey(r.owner)) === false) {
       return skip('missing_api_key');
     }
     if (await this.repo.activeRunFor(ws, r.owner, tx)) return skip('run_active');

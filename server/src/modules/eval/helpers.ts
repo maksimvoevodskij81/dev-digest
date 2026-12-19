@@ -422,7 +422,8 @@ export function freezeConfig(input: FreezeConfigInput): EvalFrozenConfig {
     ...(route
       ? { profile: route.profile, remapped_from: route.remappedFrom }
       : {}),
-    ...(sourceRepos && sourceRepos.length > 0 ? { source_repos: [...sourceRepos] } : {}),
+    // Always frozen when known (also `[]` = manual only), so execute never re-reads live cases.
+    ...(sourceRepos ? { source_repos: [...sourceRepos] } : {}),
   };
 }
 

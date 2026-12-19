@@ -450,11 +450,11 @@ export class EvalRunService {
 
       let llm: LLMProvider;
       try {
-        // Runs queued before source_repos was frozen: read the repos from the run's cases (fail safe).
+        // Frozen repos (also `[]`) are used as is. Only legacy runs without the key read the live cases (fail safe).
         const repos =
-          config.source_repos ??
-          (await this.repo.caseSourceRepos?.(ws, { kind: run.ownerKind, id: run.ownerId }, run.caseIds as string[])) ??
-          [];
+          config.source_repos !== undefined
+            ? config.source_repos
+            : ((await this.repo.caseSourceRepos?.(ws, { kind: run.ownerKind, id: run.ownerId }, run.caseIds as string[])) ?? []);
         llm = await this.llmFor(config.provider, evalLlmContext(ws, repos, config.model));
       } catch (err) {
         // A work-route failure keeps its own message; only a plain missing key is rewritten.

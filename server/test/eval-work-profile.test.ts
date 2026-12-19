@@ -166,7 +166,8 @@ describe('eval run: work profile from case source repos', () => {
     const config = row.config as Record<string, unknown>;
     expect(config).not.toHaveProperty('profile');
     expect(config).not.toHaveProperty('remapped_from');
-    expect(config).not.toHaveProperty('source_repos');
+    // a manual-only run freezes an empty repo list, so execute never re-reads live cases
+    expect(config.source_repos).toEqual([]);
     await t.scheduled[0]!();
     expect(t.openrouter.models).toEqual(['m-1']);
     // AC-27: every call carries a ctx; a manual-only run has no repos.
@@ -243,6 +244,25 @@ describe('eval run: finding case without a stored repo (fail safe)', () => {
   });
 });
 
+describe('eval run: queued run keeps its frozen route', () => {
+  it('a SkillsTown case added after queueing does not re-route a manual-only run', async () => {
+    const cases = [caseRow('c1', null)];
+    const t = setup(cases, { enforced: true, agentProvider: 'anthropic', agentModel: 'claude-sonnet-5-5' });
+    await t.svc.start(WS, AGENT, {});
+    // the run froze an empty repo list (manual only)
+    expect((t.inserted[0]!.config as Record<string, unknown>).source_repos).toEqual([]);
+    // a work case appears while the run waits in the queue
+    cases.push(caseRow('c2', 'SkillsTown/x'));
+    await t.scheduled[0]!();
+    // expected: execute used the frozen (personal) route, not the live cases: OpenRouter only, nothing on anthropic
+    expect(t.anthropic.models).toHaveLength(0);
+    expect(t.openrouter.models).toEqual(['anthropic/claude-sonnet-5-5']);
+    const last = t.calls[t.calls.length - 1]!;
+    // expected: the provider context had no repos
+    expect(last.ctx?.repos).toEqual([]);
+  });
+});
+
 describe('eval helpers for the work profile', () => {
   it('sourceReposOf maps a repo-less finding case to the unknown repo, a manual one to nothing', () => {
     expect(sourceReposOf([{ source: { kind: 'finding', repo: null } }, { source: { kind: 'manual', repo: null } }])).toEqual([UNKNOWN_SOURCE_REPO]);
@@ -272,6 +292,10 @@ describe('eval helpers for the work profile', () => {
     const personal = freezeConfig(base);
     expect(personal.provider).toBe('openrouter');
     expect(personal).not.toHaveProperty('profile');
+    // legacy callers that pass no source repos get no source_repos key
+    expect(personal).not.toHaveProperty('source_repos');
+    // an empty list is frozen as [] (manual only)
+    expect(freezeConfig({ ...base, sourceRepos: [] }).source_repos).toEqual([]);
     const work = freezeConfig({
       ...base,
       route: { profile: 'work', provider: 'anthropic', model: 'claude-sonnet-5-5', remappedFrom: { provider: 'openrouter', model: 'm-1' } },
