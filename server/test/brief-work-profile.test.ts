@@ -131,4 +131,37 @@ describe('BriefService work profile routing', () => {
     // expected: github() got the owner of the referenced issue, not the PR repo owner
     expect(t.githubOwners).toEqual(['SkillsTown']);
   });
+
+  it('personal PR linking a work issue -> work route, anthropic only, work token (security)', async () => {
+    const t = setup({
+      owner: 'me',
+      owners: ['skillstown'],
+      body: 'See https://github.com/SkillsTown/secret/issues/12',
+    });
+    const res = await t.service.generate('ws', 'pr1', t.noLog);
+    // expected: github() got the work owner, so the work token fetched the issue
+    expect(t.githubOwners).toEqual(['SkillsTown']);
+    // expected: the issue body went only to anthropic (work route), never to the personal provider
+    expect(t.mocks.anthropic.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
+    expect(t.mocks.openrouter.calls).toHaveLength(0);
+    expect(t.mocks.openai.calls).toHaveLength(0);
+    // expected: the route context carried the issue repo, and the run is marked work
+    expect(t.ctxs[0]!.repos.map((r) => r.fullName)).toContain('SkillsTown/secret');
+    expect(res.meta!.profile).toBe('work');
+  });
+
+  it('work PR linking a personal issue -> personal token for the issue, still work route', async () => {
+    const t = setup({
+      owner: 'SkillsTown',
+      owners: ['skillstown'],
+      body: 'See https://github.com/me/notes/issues/3',
+    });
+    const res = await t.service.generate('ws', 'pr1', t.noLog);
+    // expected: github() got the personal owner for the personal issue
+    expect(t.githubOwners).toEqual(['me']);
+    // expected: the work PR still goes only to anthropic
+    expect(t.mocks.anthropic.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
+    expect(t.mocks.openrouter.calls).toHaveLength(0);
+    expect(res.meta!.profile).toBe('work');
+  });
 });

@@ -13,6 +13,7 @@ const DIFF = { files: [{ path: 'a.ts', hunks: [] }], raw: '@@ -1 +1 @@\n+x\n' } 
 const pull = { id: 'pr-1', repoId: 'r1', number: 1, title: 'Add cache', base: 'main', headSha: 'h', body: null } as unknown as PullRow;
 
 function setup(opts: { owner: string; owners: string[]; secrets?: Record<string, string> }) {
+  const issues: string[] = [];
   const mocks = {
     openai: new MockLLMProvider('openai'),
     openrouter: new MockLLMProvider('openai', { structuredBySchema: { Intent: INTENT } }),
@@ -39,13 +40,18 @@ function setup(opts: { owner: string; owners: string[]; secrets?: Record<string,
   });
   vi.spyOn(container, 'github').mockImplementation(async (o?: string) => {
     githubOwners.push(o ?? '');
-    return {} as never;
+    return {
+      getIssue: async (r: { owner: string; name: string }, n: number) => {
+        issues.push(`${r.owner}/${r.name}#${n}@${o ?? ''}`);
+        return { number: n, title: 'Ref issue', body: 'ref body' };
+      },
+    } as never;
   });
   const repoRow = { id: 'r1', owner: opts.owner, name: 'api', fullName: `${opts.owner}/api`, forkCheck: 'not_fork', forkParentOwner: null };
   const repo = { getIntent: async () => undefined, upsertIntent: async () => undefined } as unknown as ReviewRepository;
   const service = new IntentService(container, repo);
   const log = { info: vi.fn(), warn: vi.fn() };
-  return { service, mocks, githubOwners, ctxs, repoRow: repoRow as never, log };
+  return { service, mocks, githubOwners, issues, ctxs, repoRow: repoRow as never, log };
 }
 
 const structured = (m: MockLLMProvider) => m.calls.filter((c) => c.method === 'completeStructured');
@@ -78,5 +84,29 @@ describe('IntentService work-profile routing', () => {
     expect(structured(t.mocks.openrouter)).toHaveLength(1);
     expect(structured(t.mocks.anthropic)).toHaveLength(0);
     expect(t.log.info.mock.calls.some((c) => String(c[1]).startsWith('intent: profile work'))).toBe(false);
+  });
+
+  it('personal PR referencing a work issue -> work route and work token for that ref (security)', async () => {
+    const t = setup({ owner: 'me', owners: ['skillstown'] });
+    const p = { ...pull, body: 'Fixes https://github.com/SkillsTown/secret/issues/12' } as PullRow;
+    await t.service.ensureForRun('ws', p, t.repoRow, DIFF, t.log);
+    // expected: the work issue was fetched with the work owner's client
+    expect(t.issues).toEqual(['SkillsTown/secret#12@SkillsTown']);
+    // expected: its content went only to anthropic, never to the personal providers
+    expect(structured(t.mocks.anthropic)).toHaveLength(1);
+    expect(structured(t.mocks.openrouter)).toHaveLength(0);
+    expect(structured(t.mocks.openai)).toHaveLength(0);
+  });
+
+  it('work PR referencing a personal issue -> personal owner token for that ref', async () => {
+    const t = setup({ owner: 'SkillsTown', owners: ['skillstown'] });
+    const p = { ...pull, body: 'See https://github.com/me/notes/issues/3' } as PullRow;
+    await t.service.ensureForRun('ws', p, t.repoRow, DIFF, t.log);
+    // expected: github() was called for the work PR owner and for the personal ref owner
+    expect(t.githubOwners).toEqual(['SkillsTown', 'me']);
+    // expected: the personal issue was fetched with the personal client
+    expect(t.issues).toEqual(['me/notes#3@me']);
+    // expected: the work PR stays on anthropic
+    expect(structured(t.mocks.openrouter)).toHaveLength(0);
   });
 });

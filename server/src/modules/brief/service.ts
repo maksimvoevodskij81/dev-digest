@@ -21,7 +21,7 @@ import {
   LOG_PREFIX,
   NO_FILES_MESSAGE,
 } from './constants.js';
-import { blastFact, buildFileFacts, buildGroundingIndex, firstLinkedIssueRef, missingSources } from './facts.js';
+import { blastFact, buildFileFacts, buildGroundingIndex, firstLinkedIssueRef, type LinkedIssueRef, missingSources } from './facts.js';
 import { groundBrief } from './grounding.js';
 import {
   assembleBrief,
@@ -152,6 +152,20 @@ export class BriefService {
       // The repo is loaded first: its owner decides the route (work profile).
       const repoRow = await this.deps.reviewRepo.getRepo(pull.repoId);
       if (!repoRow) throw new NotFoundError('Repository not found');
+      // The linked issue may live in another repo: its owner joins the route context (work wins).
+      const issueRef = firstLinkedIssueRef(pull.body, { owner: repoRow.owner, name: repoRow.name });
+      const foreign =
+        issueRef && issueRef.owner.toLowerCase() !== repoRow.owner.toLowerCase()
+          ? [
+              {
+                owner: issueRef.owner,
+                fullName: `${issueRef.owner}/${issueRef.name}`,
+                forkParentOwner: null,
+                // Unknown for a foreign repo: owner match is the only signal we have.
+                forkCheck: 'not_fork' as const,
+              },
+            ]
+          : [];
       let llm;
       try {
         llm = await this.container.llm(choice.provider, {
@@ -163,6 +177,7 @@ export class BriefService {
               forkParentOwner: repoRow.forkParentOwner ?? null,
               forkCheck: repoRow.forkCheck,
             },
+            ...foreign,
           ],
           model: choice.model,
           tier: 'cheap',
@@ -197,7 +212,7 @@ export class BriefService {
       );
       const blast: BriefBlastFact | null = blastFact(blastResp);
       const usableBlast = blast ? blastResp : null;
-      const linkedIssue = await this.fetchLinkedIssue(pull.body, repoRow.owner, repoRow.name, log);
+      const linkedIssue = await this.fetchLinkedIssue(issueRef, log);
       const specs = await this.collectSpecs(ws, repoRow, log);
       const attached = specs.filter((d) => d.status === 'attached' && d.text !== null);
       const description = pull.body ?? null;
@@ -352,12 +367,9 @@ export class BriefService {
 
   /** AC-38 / D11: first linked issue by position; the body is capped. Any failure = no linked issue. */
   private async fetchLinkedIssue(
-    body: string | null,
-    owner: string,
-    name: string,
+    ref: LinkedIssueRef | null,
     log: BriefServiceLog,
   ): Promise<BriefLinkedIssue | null> {
-    const ref = firstLinkedIssueRef(body, { owner, name });
     if (!ref) return null;
     return this.safe<BriefLinkedIssue | null>(
       async () => {

@@ -1,4 +1,4 @@
-import type { Intent, PrIntentRecord, UnifiedDiff } from '@devdigest/shared';
+import type { GitHubClient, Intent, PrIntentRecord, UnifiedDiff } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { routeOf } from '../../platform/llm-routing.js';
@@ -7,10 +7,24 @@ import { resolveFeatureModel } from '../settings/feature-models.js';
 import { loadDiff } from '../reviews/diff-loader.js';
 import { ReviewRepository, type PullRow } from '../reviews/repository.js';
 import { classifyIntent } from './classifier.js';
-import { parseReferences, savingsLogLine, toIntentRecord } from './helpers.js';
+import { parseReferences, savingsLogLine, toIntentRecord, type ParsedRef } from './helpers.js';
 import { resolveReferences, type IntentLog } from './references.js';
 
 type RepoRow = typeof schema.repos.$inferSelect;
+
+/** Repo subjects of github refs that point outside the PR owner (deduped by owner/name). */
+function foreignRefSubjects(parsed: ParsedRef[], prOwner: string) {
+  const seen = new Set<string>();
+  const out: { owner: string; fullName: string; forkParentOwner: null; forkCheck: 'not_fork' }[] = [];
+  for (const r of parsed) {
+    if (r.kind !== 'github' || r.owner.toLowerCase() === prOwner.toLowerCase()) continue;
+    const fullName = `${r.owner}/${r.name}`;
+    if (seen.has(fullName.toLowerCase())) continue;
+    seen.add(fullName.toLowerCase());
+    out.push({ owner: r.owner, fullName, forkParentOwner: null, forkCheck: 'not_fork' });
+  }
+  return out;
+}
 
 /** In-flight computations keyed by PR id: concurrent callers share one LLM call. */
 const inFlight = new Map<string, Promise<Intent>>();
@@ -91,11 +105,24 @@ export class IntentService {
 
     const parsed = parseReferences(pull.body, repoRef);
     const github = await this.container.github(repoRow.owner).catch(() => null);
+    // Each ref is fetched with the token of ITS owner (a work issue must never use the personal token, and vice versa).
+    const clients = new Map<string, Promise<GitHubClient | null>>();
+    const githubFor = (owner: string): Promise<GitHubClient | null> => {
+      if (owner.toLowerCase() === repoRow.owner.toLowerCase()) return Promise.resolve(github);
+      const key = owner.toLowerCase();
+      let c = clients.get(key);
+      if (!c) {
+        c = this.container.github(owner).catch(() => null);
+        clients.set(key, c);
+      }
+      return c;
+    };
     const webFetch = this.container.config.externalFetchEnabled ? this.container.webFetch : null;
     const { refs } = await resolveReferences(parsed, {
       repo: repoRef,
       git: this.container.git,
       github,
+      githubFor,
       webFetch,
       ...(log ? { log } : {}),
     });
@@ -111,6 +138,8 @@ export class IntentService {
           forkParentOwner: repoRow.forkParentOwner,
           forkCheck: repoRow.forkCheck,
         },
+        // Foreign refs send their content to this model too: their owners can make the route work.
+        ...foreignRefSubjects(parsed, repoRow.owner),
       ],
       model: choice.model,
       tier: 'cheap',
