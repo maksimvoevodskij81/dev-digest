@@ -1,6 +1,7 @@
 import type { Intent, PrIntentRecord, UnifiedDiff } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
 import { NotFoundError } from '../../platform/errors.js';
+import { routeOf } from '../../platform/llm-routing.js';
 import type * as schema from '../../db/schema.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
 import { loadDiff } from '../reviews/diff-loader.js';
@@ -89,7 +90,7 @@ export class IntentService {
     const diff = diffIn ?? (await loadDiff(this.container, this.repo, workspaceId, pull, repoRow));
 
     const parsed = parseReferences(pull.body, repoRef);
-    const github = await this.container.github().catch(() => null);
+    const github = await this.container.github(repoRow.owner).catch(() => null);
     const webFetch = this.container.config.externalFetchEnabled ? this.container.webFetch : null;
     const { refs } = await resolveReferences(parsed, {
       repo: repoRef,
@@ -100,7 +101,30 @@ export class IntentService {
     });
 
     const choice = await resolveFeatureModel(this.container, workspaceId, 'review_intent');
-    const llm = await this.container.llm(choice.provider);
+    // Intent is a cheap-tier call; a work repo remaps it to the work cheap model (AC-14).
+    const llm = await this.container.llm(choice.provider, {
+      workspaceId,
+      repos: [
+        {
+          owner: repoRow.owner,
+          fullName: repoRow.fullName,
+          forkParentOwner: repoRow.forkParentOwner,
+          forkCheck: repoRow.forkCheck,
+        },
+      ],
+      model: choice.model,
+      tier: 'cheap',
+    });
+    const route = routeOf(llm);
+    if (route?.profile === 'work') {
+      const from = route.remappedFrom
+        ? ` (configured ${route.remappedFrom.provider}/${route.remappedFrom.model})`
+        : '';
+      log?.info(
+        { profile: 'work', provider: route.provider, model: route.model },
+        `intent: profile work - ${route.provider}/${route.model}${from}`,
+      );
+    }
     const tokenizer = this.container.tokenizer;
     const { intent, savings } = await classifyIntent({
       title: pull.title,
@@ -108,7 +132,7 @@ export class IntentService {
       references: refs,
       diff,
       llm,
-      model: choice.model,
+      model: route?.model ?? choice.model,
       countTokens: (s) => tokenizer.count(s),
     });
 
