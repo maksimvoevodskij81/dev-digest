@@ -2,8 +2,54 @@
  * Pure helpers for the review service (side-effect free; operate purely on
  * their arguments — no DB / network / `this`).
  */
-import type { Finding } from '@devdigest/shared';
+import type { Finding, WorkProfile } from '@devdigest/shared';
+import type { LlmRoute } from '../work-profile/helpers.js';
 import type { FindingRow, PullRow, ReviewRow } from './repository.js';
+
+/** Provider/model/profile fields of a run, from the route the LLM was resolved with. */
+export function routeRunFields(route: LlmRoute): {
+  provider: string;
+  model: string;
+  profile: WorkProfile;
+  remappedFromProvider: string | null;
+  remappedFromModel: string | null;
+} {
+  return {
+    provider: route.provider,
+    model: route.model,
+    profile: route.profile,
+    remappedFromProvider: route.remappedFrom?.provider ?? null,
+    remappedFromModel: route.remappedFrom?.model ?? null,
+  };
+}
+
+/** Trace `config` routing fields: effective provider/model (+ profile/remap when the route is known). */
+export function routeTraceConfig(
+  agent: { provider: string; model: string },
+  route?: LlmRoute,
+): {
+  provider: string;
+  model: string;
+  profile?: WorkProfile;
+  remapped_from?: { provider: string; model: string } | null;
+} {
+  if (!route) return { provider: agent.provider, model: agent.model };
+  return {
+    provider: route.provider,
+    model: route.model,
+    profile: route.profile,
+    remapped_from: route.remappedFrom ? { ...route.remappedFrom } : null,
+  };
+}
+
+/** Live Log line for the resolved route (AC-12/AC-13). */
+export function routeLogLine(route: LlmRoute, agent: { provider: string; model: string }): string {
+  const effective = `${route.provider}/${route.model}`;
+  const base = route.remappedFrom
+    ? `profile: ${route.profile} - ${effective} (configured ${agent.provider}/${agent.model})`
+    : `profile: ${route.profile} - ${effective}`;
+  return route.reason ? `${base}; ${route.reason}` : base;
+}
 
 // reduceReviews + sliceDiff live in @devdigest/reviewer-core (pure engine logic
 // shared with the CI runner); re-exported here for backward-compatible imports.
