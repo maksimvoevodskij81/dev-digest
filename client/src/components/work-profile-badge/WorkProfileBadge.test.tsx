@@ -41,8 +41,27 @@ describe("WorkProfileBadge", () => {
     ).toBeInTheDocument();
   });
 
-  // AC-23 / EC-18: personal and missing profile render nothing.
-  it("renders nothing for personal or missing profile", () => {
+  // AC-33: remapped personal run shows label, remap text and aria label.
+  it("shows the personal label and remap for a remapped personal run", () => {
+    renderBadge({
+      profile: "personal",
+      provider: "openrouter",
+      model: "anthropic/claude-sonnet-5-5",
+      remappedFrom: { provider: "anthropic", model: "claude-sonnet-5-5" },
+    });
+    expect(screen.getByText("Personal profile")).toBeInTheDocument();
+    expect(
+      screen.getByText("configured anthropic/claude-sonnet-5-5 -> ran openrouter/anthropic/claude-sonnet-5-5"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(
+        "Personal profile run, configured anthropic/claude-sonnet-5-5, ran openrouter/anthropic/claude-sonnet-5-5",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  // AC-23 / EC-18: personal without remap and missing profile render nothing.
+  it("renders nothing for personal without remap or missing profile", () => {
     const a = renderBadge({ profile: "personal", provider: "openai", model: "gpt" });
     expect(a.container).toBeEmptyDOMElement();
     const b = renderBadge({});

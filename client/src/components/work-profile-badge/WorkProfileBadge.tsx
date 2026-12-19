@@ -1,5 +1,5 @@
-/* WorkProfileBadge — visible "Work profile" label (+ remap) for work runs.
-   Renders nothing for personal runs and runs created before the feature. */
+/* WorkProfileBadge — visible "Work profile" label (+ remap) for work runs and remapped personal runs.
+   Renders nothing for personal runs without remap and runs created before the feature. */
 "use client";
 
 import React from "react";
@@ -21,17 +21,19 @@ const box: React.CSSProperties = {
 
 export function WorkProfileBadge(run: WorkProfileRun) {
   const t = useTranslations("runs");
-  if (run.profile !== "work") return null;
   const remap = remapText(run);
+  // Personal runs show the badge only when a remap happened (AC-23, AC-33).
+  if (run.profile !== "work" && !(run.profile === "personal" && remap)) return null;
+  const area = run.profile === "personal" ? "personalProfile" : "workProfile";
   const label = remap
-    ? t("workProfile.ariaRemap", { configured: remap.configured, ran: remap.ran })
-    : t("workProfile.aria");
+    ? t(`${area}.ariaRemap`, { configured: remap.configured, ran: remap.ran })
+    : t(`${area}.aria`);
   return (
     <span role="note" aria-label={label} style={box} data-testid="work-profile-badge">
-      <strong>{t("workProfile.label")}</strong>
+      <strong>{t(`${area}.label`)}</strong>
       {remap && (
         <span className="mono">
-          {t("workProfile.remap", { configured: remap.configured, ran: remap.ran })}
+          {t(`${area}.remap`, { configured: remap.configured, ran: remap.ran })}
         </span>
       )}
     </span>

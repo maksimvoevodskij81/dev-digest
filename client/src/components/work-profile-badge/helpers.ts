@@ -7,9 +7,9 @@ export interface WorkProfileRun {
   remappedFrom?: { provider: string; model: string } | null;
 }
 
-/** "provider/model" pair for a remap, or null when the run was not remapped. */
+/** "provider/model" pair for a remap (work or personal), or null when the run was not remapped. */
 export function remapText(run: WorkProfileRun): { configured: string; ran: string } | null {
-  if (run.profile !== "work" || !run.remappedFrom) return null;
+  if (!run.profile || !run.remappedFrom) return null;
   return {
     configured: `${run.remappedFrom.provider}/${run.remappedFrom.model}`,
     ran: `${run.provider ?? "?"}/${run.model ?? "?"}`,

@@ -7,6 +7,8 @@ export const s = {
   error: { marginTop: 6, fontSize: 13, color: "var(--danger, #e5484d)" } satisfies CSSProperties,
   actions: { display: "flex", alignItems: "center", gap: 12, marginTop: 10 } satisfies CSSProperties,
   saved: { fontSize: 13, color: "var(--ok)" } satisfies CSSProperties,
+  groupTitle: { margin: "24px 0 4px", fontSize: 15, fontWeight: 600 } satisfies CSSProperties,
+  groupNote: { marginBottom: 12, fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
   note: {
     display: "flex",
     gap: 10,

@@ -9,10 +9,18 @@ describe("remapText", () => {
     ).toEqual({ configured: "openrouter/m1", ran: "anthropic/m2" });
   });
 
-  // No remap, personal, or old run -> null.
-  it("returns null without a remap or outside the work profile", () => {
+  // AC-33: a personal run with a remap gives the remap pair.
+  it("returns the pair for a remapped personal run", () => {
+    expect(
+      remapText({ profile: "personal", provider: "openrouter", model: "anthropic/m", remappedFrom: { provider: "anthropic", model: "m" } }),
+    ).toEqual({ configured: "anthropic/m", ran: "openrouter/anthropic/m" });
+  });
+
+  // No remap or old run -> null.
+  it("returns null without a remap or without a profile", () => {
     expect(remapText({ profile: "work", provider: "a", model: "b" })).toBeNull();
-    expect(remapText({ profile: "personal", remappedFrom: { provider: "x", model: "y" } })).toBeNull();
+    expect(remapText({ profile: "personal", provider: "a", model: "b" })).toBeNull();
+    expect(remapText({ remappedFrom: { provider: "x", model: "y" } })).toBeNull();
     expect(remapText({})).toBeNull();
   });
 });

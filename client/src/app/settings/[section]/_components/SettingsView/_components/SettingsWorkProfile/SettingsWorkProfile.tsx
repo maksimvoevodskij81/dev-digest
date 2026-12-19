@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, FormField, SearchableSelect, Textarea, Icon } from "@devdigest/ui";
-import { WORK_MODEL_DEFAULTS } from "@devdigest/shared";
+import { WORK_MODEL_DEFAULTS, PERSONAL_MODEL_DEFAULTS } from "@devdigest/shared";
 import { useSettings, useUpdateSettings } from "../../../../../../../lib/hooks";
 import { useProviderModels } from "../../../../../../../lib/hooks/agents";
 import { toModelOptions } from "../../../../../../../lib/model-label";
@@ -23,6 +23,7 @@ export function SettingsWorkProfile() {
   const { data: settings } = useSettings();
   const update = useUpdateSettings();
   const { data: models } = useProviderModels("anthropic");
+  const { data: orModels } = useProviderModels("openrouter");
 
   const savedOwners = ((settings?.work_owners ?? []) as string[]).join("\n");
   const [text, setText] = React.useState<string | null>(null);
@@ -32,6 +33,8 @@ export function SettingsWorkProfile() {
 
   const workModels = { ...WORK_MODEL_DEFAULTS, ...(settings?.work_models ?? {}) };
   const baseOptions = toModelOptions(models);
+  const personalModels = { ...PERSONAL_MODEL_DEFAULTS, ...(settings?.personal_models ?? {}) };
+  const personalBase = toModelOptions(orModels);
 
   const save = () => {
     if (parsed.error) return;
@@ -41,6 +44,14 @@ export function SettingsWorkProfile() {
 
   const setModel = (key: ModelKey, model: string) =>
     update.mutate({ work_models: { ...workModels, [key]: model } });
+
+  const setPersonalModel = (key: ModelKey, model: string) =>
+    update.mutate({ personal_models: { ...personalModels, [key]: model } });
+
+  const personalPickers: { key: ModelKey; label: string; hint: string }[] = [
+    { key: "review", label: t("workProfile.personalReviewModel"), hint: t("workProfile.personalReviewModelHint") },
+    { key: "cheap", label: t("workProfile.personalCheapModel"), hint: t("workProfile.personalCheapModelHint") },
+  ];
 
   const pickers: { key: ModelKey; label: string; hint: string }[] = [
     { key: "review", label: t("workProfile.reviewModel"), hint: t("workProfile.reviewModelHint") },
@@ -93,6 +104,27 @@ export function SettingsWorkProfile() {
               <SearchableSelect
                 value={current}
                 onChange={(m) => setModel(p.key, m)}
+                options={options}
+                placeholder={t("models.search")}
+              />
+            </FormField>
+          </div>
+        );
+      })}
+
+      <h3 style={s.groupTitle}>{t("workProfile.personalTitle")}</h3>
+      <div style={s.groupNote}>{t("workProfile.personalNote")}</div>
+      {personalPickers.map((p) => {
+        const current = personalModels[p.key];
+        const options = personalBase.some((o) => (typeof o === "string" ? o : o.value) === current)
+          ? personalBase
+          : [current, ...personalBase];
+        return (
+          <div key={p.key} style={s.row}>
+            <FormField label={p.label} hint={p.hint}>
+              <SearchableSelect
+                value={current}
+                onChange={(m) => setPersonalModel(p.key, m)}
                 options={options}
                 placeholder={t("models.search")}
               />

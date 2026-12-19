@@ -44,6 +44,12 @@
     "reviewModelHint": "Claude model used instead of the configured model in work runs.",
     "cheapModel": "Work cheap model",
     "cheapModelHint": "Claude model used for cheap tasks such as briefs in work runs.",
+    "personalTitle": "Personal defaults (OpenRouter)",
+    "personalNote": "Personal repos run only on OpenRouter. These models apply only while work owners are set.",
+    "personalReviewModel": "Personal review model",
+    "personalReviewModelHint": "OpenRouter model used instead of the configured model in personal runs.",
+    "personalCheapModel": "Personal cheap model",
+    "personalCheapModelHint": "OpenRouter model used for cheap tasks such as briefs in personal runs.",
     "emptyNote": "An empty list means no repo is treated as work. Everything works as before."
   },
   "workspace": {
