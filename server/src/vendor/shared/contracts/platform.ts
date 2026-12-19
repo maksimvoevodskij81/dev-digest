@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Provider } from './knowledge.js';
+import { WorkOwners, WorkModels, WORK_MODEL_DEFAULTS } from './work-profile.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -92,6 +93,10 @@ export const SettingsKnown = z.object({
   automatic_reviews: z.boolean().default(false),
   /** Per-feature model overrides (provider+model), keyed by FeatureModelId. */
   feature_models: z.record(FeatureModelId, FeatureModelChoice).default({}),
+  /** GitHub owners treated as work repos (work profile); empty = feature off. */
+  work_owners: WorkOwners.default([]),
+  /** Claude defaults used when a work run is remapped to Anthropic. */
+  work_models: WorkModels.default(WORK_MODEL_DEFAULTS),
 });
 export type SettingsKnown = z.infer<typeof SettingsKnown>;
 
@@ -103,7 +108,7 @@ export const SettingsUpdate = Settings.partial();
 export type SettingsUpdate = z.infer<typeof SettingsUpdate>;
 
 // ---- Connection test ----
-export const ConnTestProvider = z.enum(['openai', 'anthropic', 'openrouter', 'github']);
+export const ConnTestProvider = z.enum(['openai', 'anthropic', 'openrouter', 'github', 'github_work']);
 export type ConnTestProvider = z.infer<typeof ConnTestProvider>;
 
 export const ConnTestRequest = z.object({
@@ -128,6 +133,7 @@ export const SecretsStatus = z.object({
   anthropic: z.boolean(),
   openrouter: z.boolean(),
   github: z.boolean(),
+  github_work: z.boolean().optional(),
 });
 export type SecretsStatus = z.infer<typeof SecretsStatus>;
 

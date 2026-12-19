@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PrBrief, Risk, ReviewFocusItem } from './brief.js';
 import { BlastDegradedReason } from './blast.js';
 import { ResolvedProjectDoc } from './project-context.js';
+import { WorkProfile, RemappedFrom } from './work-profile.js';
 
 /** PR Brief API: cached payload, response and the model output schema. */
 
@@ -32,6 +33,9 @@ export const BriefMeta = z.object({
   specs_used: z.array(BriefSpecUsed),
   truncated: z.array(z.string()),
   dropped: BriefDropped,
+  /** Work profile of the generation; absent on briefs cached before the feature. */
+  profile: WorkProfile.optional(),
+  remapped_from: RemappedFrom.nullable().optional(),
 });
 export type BriefMeta = z.infer<typeof BriefMeta>;
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Severity, FindingCategory } from './findings.js';
 import { EvalCase, EvalOwnerKind, Provider, ReviewStrategy } from './knowledge.js';
 import { EvalTrendPoint } from './eval-ci.js';
+import { WorkProfile, RemappedFrom } from './work-profile.js';
 
 /**
  * Eval pipeline contracts (L06). Additive: extends `knowledge.ts` / `eval-ci.ts`
@@ -123,6 +124,11 @@ export const EvalFrozenConfig = z.object({
     }),
   ),
   skill_under_test: z.object({ skill_id: z.string(), version: z.number().int() }).nullable(),
+  /** Work profile of the run (provider/model above are the effective ones). */
+  profile: WorkProfile.optional(),
+  remapped_from: RemappedFrom.nullable().optional(),
+  /** Distinct source repos (owner/name) of the cases; drives the work context. */
+  source_repos: z.array(z.string()).optional(),
 });
 export type EvalFrozenConfig = z.infer<typeof EvalFrozenConfig>;
 

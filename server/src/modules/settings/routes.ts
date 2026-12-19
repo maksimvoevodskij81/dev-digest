@@ -81,7 +81,7 @@ export default async function settingsRoutes(appBase: FastifyInstance) {
     }
     let message: string;
     try {
-      if (provider === GITHUB_PROVIDER) {
+      if (provider === GITHUB_PROVIDER || provider === 'github_work') {
         const gh = key ? container.githubWithToken(key) : await container.github();
         const login = await gh.currentLogin();
         message = `Connected as @${login}`;
