@@ -184,7 +184,7 @@ export function RunHistory({
                 <span className="mono" style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)" }}>
                   {r.provider}/{r.model}
                 </span>
-                {r.profile === "work" && (
+                {r.profile && (
                   <>
                     {" "}
                     <WorkProfileBadge

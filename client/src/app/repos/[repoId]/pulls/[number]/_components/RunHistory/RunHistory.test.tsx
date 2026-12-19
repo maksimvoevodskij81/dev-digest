@@ -109,9 +109,30 @@ describe("RunHistory — work profile label", () => {
     expect(screen.getByLabelText(/Work profile run, configured openrouter/)).toBeInTheDocument();
   });
 
+  // AC-33: a personal run remapped to OpenRouter shows the personal label and the remap.
+  it("shows 'Personal profile' and the remap for a remapped personal run", () => {
+    renderRuns([
+      run({
+        provider: "openrouter",
+        model: "anthropic/claude-sonnet-5-5",
+        profile: "personal",
+        remapped_from_provider: "anthropic",
+        remapped_from_model: "claude-sonnet-5-5",
+      }),
+    ]);
+    // expected: personal label plus "configured X -> ran Y"; never the work label
+    expect(screen.getByText("Personal profile")).toBeInTheDocument();
+    expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("configured anthropic/claude-sonnet-5-5 -> ran openrouter/anthropic/claude-sonnet-5-5"),
+    ).toBeInTheDocument();
+  });
+
   // AC-23 / EC-18: personal and old runs look as before.
   it("shows no label for personal runs or runs without a profile", () => {
     renderRuns([run({ run_id: "r1", profile: "personal" }), run({ run_id: "r2" })]);
+    // expected: no badge of either kind
     expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
+    expect(screen.queryByText("Personal profile")).not.toBeInTheDocument();
   });
 });

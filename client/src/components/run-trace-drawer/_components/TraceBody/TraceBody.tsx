@@ -51,7 +51,8 @@ export function TraceBody({
               {trace.config.provider ?? "—"}
             </span>
           </Row>
-          {trace.config.profile === "work" && (
+          {(trace.config.profile === "work" ||
+            (trace.config.profile === "personal" && trace.config.remapped_from)) && (
             <Row label={t("workProfile.row")}>
               <WorkProfileBadge
                 profile={trace.config.profile}

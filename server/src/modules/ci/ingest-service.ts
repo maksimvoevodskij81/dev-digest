@@ -1,6 +1,6 @@
 import type { Container } from '../../platform/container.js';
 import type { CiRefreshResult, CiRunDetail, CiRunsPage, CiRunsQuery, RepoRef } from '@devdigest/shared/contracts/ci-export.js';
-import { ConfigError, ExternalServiceError, NotFoundError, ValidationError } from '../../platform/errors.js';
+import { ConfigError, ExternalServiceError, NotFoundError, ValidationError, WorkConfigError } from '../../platform/errors.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
 import { MAX_ARTIFACT_BYTES } from './constants.js';
 import { CiRunsRepository, type GhaInstallation } from './runs-repository.js';
@@ -42,11 +42,12 @@ export class CiIngestService {
     const failed: string[] = [];
     for (const inst of installations) {
       try {
-        // A missing token is a setup error (ConfigError), not a per-installation one: let it surface.
+        // A missing personal token is a setup error (ConfigError): let it surface.
         const actions = await this.container.githubActions(inst.repo.split('/')[0] ?? '');
         await this.refreshInstallation(workspaceId, inst, actions, result);
       } catch (err) {
-        if (err instanceof ConfigError) throw err;
+        // A missing work token only breaks work installations: skip them, keep refreshing personal ones.
+        if (err instanceof ConfigError && !(err instanceof WorkConfigError)) throw err;
         // Does not fit `rejected` (needs a run id): log without secrets and go on.
         this.log.warn({ repo: inst.repo, status: statusOf(err) }, 'CI refresh skipped an installation');
         failed.push(`${inst.repo} (${statusOf(err) ?? 'no response'})`);

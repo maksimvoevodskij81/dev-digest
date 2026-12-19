@@ -3,6 +3,7 @@ import { CiExportRequest } from '@devdigest/shared/contracts/ci-export.js';
 import { CiExportService } from '../src/modules/ci/export-service.js';
 import { CiIngestService } from '../src/modules/ci/ingest-service.js';
 import { CiRunsRepository } from '../src/modules/ci/runs-repository.js';
+import { ConfigError, WorkConfigError } from '../src/platform/errors.js';
 import { MockGitHubClient, MockGitHubActionsClient } from '../src/adapters/mocks.js';
 import { classifyRepo } from '../src/modules/work-profile/helpers.js';
 
@@ -68,5 +69,36 @@ describe('CI ingest token by owner', () => {
     const svc = new CiIngestService(container as never, { warn: vi.fn() });
     await svc.refresh('w').catch(() => undefined);
     expect(asked).toEqual(['SkillsTown']);
+  });
+
+  const inst = (repo: string) => ({ id: repo, agentId: 'a1', repo, repositoryId: null, workflowPath: '.github/workflows/x.yml', ciFailOn: 'critical', provider: 'openrouter', model: 'm' });
+
+  it('skips a work installation without a work token and still refreshes personal ones', async () => {
+    // expected: WorkConfigError for SkillsTown is a per-installation failure; the personal repo is still asked
+    vi.spyOn(CiRunsRepository.prototype, 'listGhaInstallations').mockResolvedValue([inst('SkillsTown/app'), inst('me/app')] as never);
+    const asked: (string | undefined)[] = [];
+    const warn = vi.fn();
+    const container = {
+      db: {},
+      githubActions: async (o?: string) => {
+        asked.push(o);
+        if (o === 'SkillsTown') throw new WorkConfigError('GITHUB_TOKEN_WORK');
+        return new MockGitHubActionsClient();
+      },
+    };
+    const svc = new CiIngestService(container as never, { warn });
+    // expected: no throw (one installation did not fail), both owners were asked
+    await expect(svc.refresh('w')).resolves.toBeDefined();
+    expect(asked).toEqual(['SkillsTown', 'me']);
+    // expected: logged without the secret name or value
+    expect(warn).toHaveBeenCalledWith({ repo: 'SkillsTown/app', status: undefined }, 'CI refresh skipped an installation');
+  });
+
+  it('still rethrows a plain personal ConfigError', async () => {
+    // expected: a missing personal token is a setup error and surfaces
+    vi.spyOn(CiRunsRepository.prototype, 'listGhaInstallations').mockResolvedValue([inst('me/app')] as never);
+    const container = { db: {}, githubActions: async () => { throw new ConfigError('GITHUB_TOKEN missing'); } };
+    const svc = new CiIngestService(container as never, { warn: vi.fn() });
+    await expect(svc.refresh('w')).rejects.toBeInstanceOf(ConfigError);
   });
 });

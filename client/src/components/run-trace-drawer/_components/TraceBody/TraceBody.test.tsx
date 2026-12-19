@@ -99,6 +99,30 @@ describe("TraceBody work profile label", () => {
     ).toBeInTheDocument();
   });
 
+  // AC-33: a personal run remapped to OpenRouter shows the personal label and the remap.
+  it("shows 'Personal profile' and the remap for a remapped personal run", () => {
+    renderWith({
+      provider: "openrouter",
+      model: "anthropic/claude-sonnet-5-5",
+      profile: "personal",
+      remapped_from: { provider: "anthropic", model: "claude-sonnet-5-5" },
+    });
+    // expected: personal label plus "configured X -> ran Y"; never the work label
+    expect(screen.getByText("Personal profile")).toBeInTheDocument();
+    expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("configured anthropic/claude-sonnet-5-5 -> ran openrouter/anthropic/claude-sonnet-5-5"),
+    ).toBeInTheDocument();
+  });
+
+  // AC-23: personal without remap shows nothing (no label, no row).
+  it("shows nothing for a personal run without remap", () => {
+    renderWith({ provider: "anthropic", model: "claude-sonnet-5-5", profile: "personal", remapped_from: null });
+    // expected: neither label is rendered
+    expect(screen.queryByText("Personal profile")).not.toBeInTheDocument();
+    expect(screen.queryByText("Work profile")).not.toBeInTheDocument();
+  });
+
   // AC-23 / EC-18: personal and old traces show nothing.
   it("shows no label for personal or old traces", () => {
     renderWith({ profile: "personal" });
