@@ -606,3 +606,209 @@ Single-agent order: T1, T2, T3, C1, C3, T4a, C2, T4b, T5, T11, T6, T7, T8, T9, T
 - Do-not-touch respected: no edit of existing migrations (T2 only generates `0019_*`); no lock files, `.env`,
   `server/clones/`; shared contracts changed in both copies in T1 (adapters.ts server-only, allowed drift).
 - Measurable: every task has a runnable command; no "clean/fast" wording without a check.
+
+---
+
+## Amendment 2026-12-19
+Spec: specs/2026-12-19-per-owner-routing/spec.md (amended in e78bb94: AC-27..AC-35 new, AC-18 and AC-23
+amended). Base: T1..T13, C1..C3 are done on `feat/per-owner-routing` (plus review fixes e7d622b, 51d9a60).
+Mode: multi-agent recommended (4 tasks, at most 2 at once); single-agent order P1, P2, P4, P3.
+
+### What the amendment changes (short)
+While `work_owners` is non-empty, a **personal** context must also be locked: only `openrouter`. A
+non-OpenRouter choice is remapped to `personal_models` (`review: anthropic/claude-sonnet-5-5`, `cheap:
+deepseek/deepseek-v4-flash`); a remaining non-OpenRouter resolution throws `PERSONAL_PROFILE_VIOLATION`; a missing
+`OPENROUTER_API_KEY` is a config error that names it. With `work_owners` empty nothing changes (AC-18, AC-4).
+`NO_REPO_DATA` paths stay unrouted (AC-34; already true, `server/src/platform/container.ts:270`).
+
+### Requirements added or amended (copied from the spec by id)
+- AC-18 (amended 2026-12-19) While `work_owners` is empty, the studio shall resolve provider and model for every repo exactly as configured today (agent setting, feature-model setting, built-in defaults), with no remap in either direction; while `work_owners` is non-empty, personal repos follow AC-27..AC-31. (US-7, US-8)
+- AC-23 (amended 2026-12-19) While a run is personal, its trace and run row shall show `personal` (or no profile field on runs created before this feature or while `work_owners` is empty) and the remap only when AC-28/AC-29 mapped it (AC-33). (US-5)
+- AC-27 While `work_owners` is non-empty and an operation is in a personal context, the studio shall send every LLM call of that operation (review agents incl. multi-agent, intent, brief, conventions, eval run, eval batch, run-cost estimate) only through `openrouter`. (US-8)
+- AC-28 When a review agent runs in a personal context while `work_owners` is non-empty, the studio shall keep the agent's model if its provider is `openrouter`, and otherwise run it on `openrouter` with the personal review default model (initial value `anthropic/claude-sonnet-5-5`). (US-8)
+- AC-29 When a system feature runs in a personal context while `work_owners` is non-empty, the studio shall keep the feature's configured model if its provider is `openrouter`, and otherwise use `openrouter` with the personal cheap default (initial value `deepseek/deepseek-v4-flash`, the intent default today); conventions extraction uses the personal review default instead. (US-8)
+- AC-30 The studio shall store two personal model defaults (`review` and `cheap`, each an OpenRouter model id) as non-secret settings with the initial values from AC-28 and AC-29, editable in Settings -> Work Profile next to the work defaults, offering only OpenRouter models. (US-8)
+- AC-31 If, while `work_owners` is non-empty, any code path in a personal context resolves an LLM provider other than `openrouter` (`anthropic`, `openai`, including the embeddings provider), then the studio shall throw a distinct personal-profile violation error before any request is sent, and the run or feature shall end as failed with that error visible to the user. (US-8)
+- AC-32 If an LLM call is needed in a personal context while `work_owners` is non-empty and `OPENROUTER_API_KEY` is not set, then the studio shall fail with a configuration error that names `OPENROUTER_API_KEY` and says the repo is personal, and shall not fall back to `ANTHROPIC_API_KEY` or any other provider. (US-8)
+- AC-33 When a personal-context run finishes or fails after a mapping by AC-28 or AC-29, its trace config, its run-history row and the PR page / trace view label shall show profile `personal`, the effective provider and model, and the originally configured provider and model (remap "configured X -> ran Y"), with the same text and a11y rules as AC-24. (US-5, US-8)
+- AC-34 The studio shall leave operations that carry no repo data (Settings "Test connection", listing provider models, price-book model list) unaffected by both profiles: they use the provider the user picked, with no remap and no guard. (US-7)
+- AC-35 The personal mapping (AC-28, AC-29), the personal guard (AC-31) and the missing-OpenRouter-key error (AC-32) shall each be covered by unit tests that run without real keys or network, including a test that `work_owners` empty gives no remap in either direction (AC-18). (US-8)
+
+### Current code the amendment builds on (read)
+- `server/src/modules/work-profile/helpers.ts:107` `mapRoute`: personal returns the configured provider/model
+  unchanged; `:37` `LlmRoute` has no flag that tells "owners non-empty".
+- `server/src/modules/work-profile/service.ts:38` `resolveRoute` reads `{owners, models}` from
+  `repository.workSettings` (`repository.ts:26`), which reads only `work_owners` and `work_models`.
+- `server/src/platform/container.ts:266-299` `llm()`: work guard + `ANTHROPIC_API_KEY` check only;
+  `:360-374` `embedder()`: blocks only work.
+- `server/src/platform/llm-routing.ts:61` `RoutedLlmProvider.model()` already uses the route model when
+  `remappedFrom` is set, so a personal remap needs no change there.
+- **Gap for AC-27 / EC-23:** eval runs and estimates with only manual cases call the provider with NO context
+  (`server/src/modules/eval/run-service.ts:207,246,319,457-459`, `estimate-service.ts:251-253`) and the
+  default `llmFor` turns that into `NO_REPO_DATA` (`run-service.ts:181`, `estimate-service.ts:78`,
+  `batch-service.ts:158`). So today they bypass routing; with owners set they must route as personal.
+- Writers are already profile-generic: run rows/traces (`reviews/helpers.ts:14-48`), brief meta
+  (`brief/service.ts:298`). Only the intent log line is work-only (`intent/service.ts:148`).
+- Client: `WorkProfileBadge.tsx:24` and `helpers.ts` `remapText` return nothing for `personal`;
+  `SettingsWorkProfile.tsx:25` loads only `useProviderModels("anthropic")`.
+
+### P1 Contracts: personal model defaults and personal error codes
+- Action: in `contracts/work-profile.ts` (both copies, identical): `PersonalModels` (same shape as
+  `WorkModels`, OpenRouter ids), `PERSONAL_MODEL_DEFAULTS = { review: 'anthropic/claude-sonnet-5-5', cheap:
+  'deepseek/deepseek-v4-flash' }`; `WorkProfileErrorCode` + `'PERSONAL_PROFILE_VIOLATION'`;
+  `WorkProfileErrorDetails.secret` + `'OPENROUTER_API_KEY'`. In `contracts/platform.ts` (both copies):
+  `SettingsKnown.personal_models` (default `PERSONAL_MODEL_DEFAULTS`). Additive only. Extend the contract test.
+- Package / Type: server + client / backend (contracts)
+- Skills: zod, typescript-expert
+- Owned paths: `server/src/vendor/shared/contracts/work-profile.ts`, `client/src/vendor/shared/contracts/work-profile.ts`, `server/src/vendor/shared/contracts/platform.ts`, `client/src/vendor/shared/contracts/platform.ts`, `server/test/work-profile-contract.test.ts` (additive cases)
+- Covers: AC-30, AC-31, AC-32
+- Depends-on: - (T1 done)
+- Acceptance: contract test: `SettingsUpdate` accepts `personal_models`, defaults equal the spec values, old
+  payloads without `personal_models` still parse; sync test green; both packages typecheck - verify with
+  `cd server && pnpm typecheck && pnpm exec vitest run test/work-profile-contract.test.ts test/vendor-shared-sync.test.ts` and `cd client && pnpm typecheck`
+- Gotchas: use Write/Edit for vendor/shared, the guard blocks Bash on that path (`server/INSIGHTS.md:37`).
+
+### P2 Server: personal mapping, mirror guard, OpenRouter key error
+- Action:
+  - `work-profile/constants.ts`: `PERSONAL_PROVIDER = 'openrouter'`, `PERSONAL_MODELS_KEY = 'personal_models'`.
+  - `helpers.ts`: `LlmRoute.enforced?: boolean` (true while `work_owners` is non-empty; optional so existing
+    route stubs in tests still compile); `mapRoute` gets optional `enforced` (default `false`) and
+    `personalModels` (default `PERSONAL_MODEL_DEFAULTS`). Personal + enforced: keep `openrouter` + model, else
+    `openrouter` + `personalModels[tier]` with `remappedFrom` (AC-28/29). Personal + not enforced: unchanged
+    (AC-18). `parseWorkSettings` also returns `personalModels` with fallback.
+  - `repository.ts` `workSettings`: also read `personal_models`. `service.ts` `resolveRoute`: pass
+    `enforced: owners.length > 0` and `personalModels` (also for `repos: []`, manual cases).
+  - `platform/errors.ts`: `PersonalProfileViolationError` (code `'PERSONAL_PROFILE_VIOLATION'`, 422).
+  - `container.ts` `llm()`: after the work guard, `route.profile==='personal' && route.enforced &&
+    route.provider!=='openrouter'` -> `PersonalProfileViolationError` before any adapter (AC-31); personal +
+    enforced + no `overrides.llm.openrouter` + no `OPENROUTER_API_KEY` -> `WorkConfigError('OPENROUTER_API_KEY',
+    "OPENROUTER_API_KEY is not configured; <repo> is a personal repo")`, never trying Anthropic (AC-32).
+    `embedder()`: personal + enforced -> `PersonalProfileViolationError` (embeddings are OpenAI). `NO_REPO_DATA`
+    path untouched (AC-34).
+  - Tests: update the fake `resolveRoute` in `work-profile-llm-guard.test.ts:29-33` to pass
+    `enforced: owners non-empty`; add cases for AC-28, AC-29 (cheap + conventions review tier), AC-31 (forced
+    `anthropic` personal route, and `embedder`), AC-32, AC-34 (`llm('anthropic', NO_REPO_DATA)` with owners set
+    returns the plain anthropic mock), AC-18 (owners empty: anthropic and openai personal stay as configured).
+- Package / Type: server / backend
+- Skills: onion-architecture, typescript-expert, security
+- Owned paths: `server/src/modules/work-profile/constants.ts`, `server/src/modules/work-profile/helpers.ts`, `server/src/modules/work-profile/repository.ts`, `server/src/modules/work-profile/service.ts`, `server/src/platform/errors.ts`, `server/src/platform/container.ts`, `server/test/work-profile-helpers.test.ts`, `server/test/work-profile-service.test.ts`, `server/test/work-profile-llm-guard.test.ts`
+- Covers: AC-18, AC-27, AC-28, AC-29, AC-30, AC-31, AC-32, AC-34, AC-35
+- Depends-on: P1
+- Acceptance: with owners `['skillstown']` and repo `me/api`: `anthropic` agent -> openrouter mock called with
+  `anthropic/claude-sonnet-5-5`, 0 anthropic/openai calls (NF-8, EC-21); cheap tier openai -> `deepseek/deepseek-v4-flash`;
+  openrouter agent keeps its model, no remap; forced personal `anthropic` route -> `PersonalProfileViolationError`,
+  0 calls on all mocks; `embedder(personalCtx)` -> violation; no `OPENROUTER_API_KEY` -> message names it and says
+  "personal repo", 0 anthropic calls (EC-22); owners empty -> no remap either way (EC-25); custom `personal_models`
+  used; work cases still pass - verify with
+  `cd server && pnpm typecheck && pnpm exec vitest run test/work-profile-helpers.test.ts test/work-profile-service.test.ts test/work-profile-llm-guard.test.ts test/work-profile-github-routing.test.ts`
+- Gotchas: keep the guard before the override lookup, as for work (T4b). `WorkConfigError` keeps code `CONFIG`
+  and `details.secret`; eval and brief already keep its message (`eval/run-service.ts:248`, T8).
+  Personal cheap default `deepseek/deepseek-v4-flash` is a reasoning model: a capped brief call may need a repair
+  attempt (`server/INSIGHTS.md:9`) - this is the spec default, see Risk A2.
+
+### P3 Server call sites: eval always routed, intent personal log, test fakes
+- Action:
+  - Eval: always pass a routing context, also for runs/estimates with only manual cases
+    (`evalLlmContext(ws, [], model)` -> personal). Make `ctx` required in the eval deps types
+    (`run-service.ts:113`, `estimate-service.ts:30`, `batch-service.ts:70`) and drop the `ctx ?? NO_REPO_DATA`
+    defaults (`run-service.ts:181`, `estimate-service.ts:78`, `batch-service.ts:158`). In `prepareRun` and
+    `estimate`/`planRunAll`, probe with that context and freeze/price the effective route when the route is work
+    or `enforced` (owners empty: config stays as before, no `profile`, AC-23). `execute` likewise.
+  - `intent/service.ts:148`: write the profile log line also for a personal remap
+    (`intent: profile personal - openrouter/<model> (configured <p>/<m>)`), nothing when there is no remap.
+  - `work-profile-choke-point.test.ts:29`: the `NO_REPO_DATA` allowlist shrinks to `agents/service.ts` and
+    `settings/routes.ts`.
+  - Update the fake `resolveRoute` in `intent-work-profile.test.ts:26-30`, `brief-work-profile.test.ts:38-43`,
+    `conventions-work-profile.test.ts:27-31` to pass `enforced` like the real service; add a personal-remap case to
+    `run-executor-work-profile.test.ts` (row and trace show `personal` + remap, AC-33).
+- Package / Type: server / backend + test
+- Skills: onion-architecture, typescript-expert
+- Owned paths: `server/src/modules/eval/run-service.ts`, `server/src/modules/eval/batch-service.ts`, `server/src/modules/eval/estimate-service.ts`, `server/src/modules/eval/helpers.ts`, `server/src/modules/intent/service.ts`, `server/test/eval-work-profile.test.ts`, `server/test/eval-estimate-work-profile.test.ts`, `server/test/intent-work-profile.test.ts`, `server/test/brief-work-profile.test.ts`, `server/test/conventions-work-profile.test.ts`, `server/test/run-executor-work-profile.test.ts`, `server/test/work-profile-choke-point.test.ts`
+- Covers: AC-23, AC-27, AC-28, AC-29, AC-33, AC-35
+- Depends-on: P2
+- Acceptance: owners set + manual-only eval run on an `anthropic` agent -> frozen `provider:'openrouter'`,
+  `model:'anthropic/claude-sonnet-5-5'`, `profile:'personal'`, `remapped_from` = configured, 0 anthropic calls (EC-23);
+  estimate prices the effective OpenRouter model; owners empty + manual-only -> config without `profile`, as before;
+  conventions on a personal repo with default `openai/gpt-5.4` -> openrouter `anthropic/claude-sonnet-5-5`; brief and
+  intent on a personal repo with an openrouter model -> unchanged, no remap; full unit suite green - verify with
+  `cd server && pnpm typecheck && pnpm exec vitest run --exclude '**/*.it.test.ts'`
+- Gotchas: existing eval tests use `{} as Container` with injected `llm` stubs that ignore the 2nd argument
+  (`server/test/eval-run-service.test.ts:154`, `eval-estimate-service.test.ts:79`); they stay green. Do not touch
+  server code while a live eval run is running (`server/INSIGHTS.md:15`).
+
+### P4 Client: personal defaults in Settings, badge for personal remap
+- Action:
+  - `SettingsWorkProfile`: a "Personal defaults (OpenRouter)" group next to the work defaults: two
+    `SearchableSelect`s for `personal_models.review/cheap` fed only by `useProviderModels("openrouter")`,
+    defaults from `PERSONAL_MODEL_DEFAULTS`, save with `useUpdateSettings({ personal_models })` (AC-30). Short note:
+    these apply only while work owners are set.
+  - `work-profile-badge`: `remapText` and `WorkProfileBadge` also render for `profile: 'personal'` WITH a remap:
+    label "Personal profile" + "configured X -> ran Y", aria text from messages (AC-33, NF-6). Personal without
+    remap and old runs still render nothing (AC-23). No change needed in `RunHistory.tsx` / `TraceBody.tsx`
+    (they already pass `profile`, provider, model and remap, `RunHistory.tsx:190`, `TraceBody.tsx:56`).
+  - Messages: `runs.json` `personalProfile.*`; `settings.json` personal model labels.
+- Package / Type: client / ui
+- Skills: react-best-practices, react-testing-library, frontend-architecture
+- Owned paths: `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsWorkProfile/` (`SettingsWorkProfile.tsx`, `SettingsWorkProfile.test.tsx`, `styles.ts`), `client/src/components/work-profile-badge/` (`WorkProfileBadge.tsx`, `helpers.ts`, `helpers.test.ts`, `WorkProfileBadge.test.tsx`), `client/messages/en/runs.json`, `client/messages/en/settings.json`
+- Covers: AC-30, AC-33
+- Depends-on: P1
+- Acceptance: Settings test: personal pickers list only the mocked OpenRouter models; picking one sends
+  `PUT /settings {personal_models:{...}}`. Badge tests: personal run remapped from `anthropic/claude-sonnet-5-5` shows
+  "Personal profile" and "configured anthropic/claude-sonnet-5-5 -> ran openrouter/anthropic/claude-sonnet-5-5"
+  (by text and by label); personal without remap and old runs show nothing - verify with
+  `cd client && pnpm typecheck && pnpm exec vitest run src/components/work-profile-badge "src/app/settings/[section]/_components/SettingsView/_components/SettingsWorkProfile" "src/app/repos/[repoId]/pulls/[number]/_components/RunHistory" src/components/run-trace-drawer`
+- Gotchas: the Settings test now needs two `useProviderModels` responses (anthropic and openrouter); mock by
+  provider. `pnpm test -- <path>` does not filter (`client/INSIGHTS.md:24`). No `${{ }}` in messages
+  (`client/INSIGHTS.md:31`).
+
+### Parallel groups (amendment)
+[P1] -> [P2, P4] -> [P3]
+
+### Existing tests whose expectations change (intended, only while `work_owners` is non-empty)
+| Test | Today | After | Task |
+|---|---|---|---|
+| `server/test/work-profile-llm-guard.test.ts:69` "personal keeps provider and model" (owners `skillstown`, `openai`) | openai, configured model | openrouter + `anthropic/claude-sonnet-5-5`, remap set | P2 |
+| `server/test/conventions-work-profile.test.ts:75` personal repo (default `openai/gpt-5.4`) | openai `gpt-5.4`, scan `openai/gpt-5.4` | openrouter `anthropic/claude-sonnet-5-5`, scan `openrouter/anthropic/claude-sonnet-5-5`, 0 openai calls | P3 |
+| `server/test/eval-work-profile.test.ts:145` "only manual cases ... no ctx passed" | no ctx | ctx with `repos: []`; with owners set the config freezes `profile:'personal'` + remap for a non-OpenRouter agent | P3 |
+| `server/test/eval-estimate-work-profile.test.ts:91` "manual-only ... no ctx passed" | no ctx | ctx with `repos: []` | P3 |
+| `server/test/work-profile-choke-point.test.ts:29` `NO_REPO_DATA` allowlist | 5 files incl. 3 eval services | `agents/service.ts`, `settings/routes.ts` | P3 |
+| `client/src/components/work-profile-badge/helpers.test.ts:15` personal with remap -> `null` | null | remap text | P4 |
+
+Unchanged (configured provider is already `openrouter`, or owners are empty), but their fakes gain
+`enforced`: `intent-work-profile.test.ts:80`, `brief-work-profile.test.ts:118`, `work-profile-helpers.test.ts:84`,
+`work-profile-service.test.ts:28,80`, `run-executor-work-profile.test.ts:131` (stubbed route).
+`WorkProfileBadge.test.tsx:45`, `RunHistory.test.tsx:113`, `TraceBody.test.tsx:103` stay as they are (personal
+without remap). NF-4 still holds: with `work_owners` empty no existing test changes.
+
+### Risks (amendment)
+- A1 With owners set, personal repos whose `fork_check` is still `pending`/`failed` are work (fail safe, R1) and go
+  to Anthropic; only checked personal repos get the OpenRouter lock. Poll each repo once.
+- A2 The personal cheap default `deepseek/deepseek-v4-flash` is a reasoning model. Risk Brief (default
+  `openai/gpt-4.1`) on a personal repo now remaps to it and may need a repair attempt
+  (`server/INSIGHTS.md:9`). The owner can pick another model in Settings -> Work Profile.
+- A3 Conventions default `openai/gpt-5.4` now runs as `openrouter/anthropic/claude-sonnet-5-5` on personal repos;
+  the cost moves to OpenRouter billing and is priced by the price book.
+- A4 `LlmRoute.enforced` is optional so route stubs keep compiling; only `WorkProfileService.resolveRoute` sets it,
+  so a missing flag can only come from a test stub.
+
+### Traceability (amendment)
+| AC | Tasks | Tests |
+|---|---|---|
+| AC-18 (amended) | P2 | work-profile-llm-guard.test.ts (owners empty: no remap either way); work-profile-helpers.test.ts |
+| AC-23 (amended) | P3, P4 | eval-work-profile.test.ts (owners empty: no profile); WorkProfileBadge.test.tsx (personal without remap) |
+| AC-27 | P2, P3 | work-profile-llm-guard.test.ts; eval-work-profile.test.ts; eval-estimate-work-profile.test.ts; conventions-work-profile.test.ts |
+| AC-28 | P2, P3 | work-profile-helpers.test.ts; work-profile-llm-guard.test.ts; run-executor-work-profile.test.ts |
+| AC-29 | P2, P3 | work-profile-helpers.test.ts; conventions-work-profile.test.ts; intent-work-profile.test.ts |
+| AC-30 | P1, P2, P4 | work-profile-contract.test.ts; work-profile-service.test.ts; SettingsWorkProfile.test.tsx |
+| AC-31 | P1, P2 | work-profile-llm-guard.test.ts (forced personal anthropic, embedder) |
+| AC-32 | P1, P2 | work-profile-llm-guard.test.ts (no OPENROUTER_API_KEY) |
+| AC-33 | P3, P4 | run-executor-work-profile.test.ts (personal remap); WorkProfileBadge.test.tsx; helpers.test.ts |
+| AC-34 | P2 | work-profile-llm-guard.test.ts (NO_REPO_DATA with owners set); work-profile-choke-point.test.ts |
+| AC-35 | P2, P3 | all of the above run without keys or network |
+
+### Red-flags check (amendment)
+- DAG ok: P1 -> P2 -> P3; P4 needs only P1.
+- Owned paths disjoint inside a group: P2 (work-profile module, errors, container, 3 work-profile tests) and P4
+  (client only) share nothing. P3 runs alone after P2.
+- AC covered: 11/11 amended or new (AC-18, AC-23, AC-27..AC-35); whole spec 36/36.
+- Do-not-touch respected: no DB change, no migration (settings are key/value rows); contracts changed in both copies in P1.
