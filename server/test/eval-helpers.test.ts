@@ -21,6 +21,7 @@ import {
   toRunSummary,
   type CompareRun,
   costPartial,
+  isEffectiveRoute,
 } from '../src/modules/eval/helpers.js';
 
 const metrics = (o: Partial<EvalMetrics> = {}): EvalMetrics => ({
@@ -613,5 +614,18 @@ describe('costPartial (lower bound when some executions reported no cost)', () =
     expect(costPartial({ ...base, costKnownUsd: null, costUnknownExecutions: 3 })).toBeNull();
     // nothing unknown (e.g. a failed run with no executions): null
     expect(costPartial({ ...base, status: 'failed', costKnownUsd: null, costUnknownExecutions: 0 })).toBeNull();
+  });
+});
+
+describe('isEffectiveRoute (per-owner routing)', () => {
+  it('is true only for a work route or an enforced personal route', () => {
+    // expected: a work route changes what runs
+    expect(isEffectiveRoute({ profile: 'work' })).toBe(true);
+    // expected: an enforced personal route (work_owners set) changes what runs
+    expect(isEffectiveRoute({ profile: 'personal', enforced: true })).toBe(true);
+    // expected: with work_owners empty the configured host runs as before
+    expect(isEffectiveRoute({ profile: 'personal', enforced: false })).toBe(false);
+    // expected: no route (plain provider) keeps the old behaviour
+    expect(isEffectiveRoute(undefined)).toBe(false);
   });
 });

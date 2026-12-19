@@ -22,6 +22,11 @@ function build(o: { agent?: Partial<typeof agent>; github?: MockGitHubClient; cl
     },
     github: async () => github,
     githubActions: async () => actions,
+    workProfile: {
+      tokenClassFor: async () => 'personal' as const,
+      classify: async () => ({ profile: 'personal', reason: null }),
+      resolveRoute: async (configured: { provider: never; model: string }) => ({ profile: 'personal' as const, provider: configured.provider, model: configured.model, remappedFrom: null, reason: null }),
+    } as never,
   };
   const svc = new CiExportService(container as never, async () => BUNDLE);
   const upserts: Record<string, unknown>[] = [];

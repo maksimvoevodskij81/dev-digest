@@ -278,3 +278,17 @@ export function toIntentRecord(prId: string, intent: Intent): PrIntentRecord {
     out_of_scope: intent.out_of_scope,
   };
 }
+
+/** Repo subjects of github refs that point outside the PR owner (deduped by owner/name). */
+export function foreignRefSubjects(parsed: ParsedRef[], prOwner: string) {
+  const seen = new Set<string>();
+  const out: { owner: string; fullName: string; forkParentOwner: null; forkCheck: 'not_fork' }[] = [];
+  for (const r of parsed) {
+    if (r.kind !== 'github' || r.owner.toLowerCase() === prOwner.toLowerCase()) continue;
+    const fullName = `${r.owner}/${r.name}`;
+    if (seen.has(fullName.toLowerCase())) continue;
+    seen.add(fullName.toLowerCase());
+    out.push({ owner: r.owner, fullName, forkParentOwner: null, forkCheck: 'not_fork' });
+  }
+  return out;
+}

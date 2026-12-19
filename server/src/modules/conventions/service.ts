@@ -14,6 +14,7 @@ import type { Container } from '../../platform/container.js';
 import { AppError, ExternalServiceError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
+import { routeOf } from '../../platform/llm-routing.js';
 import { resolveFeatureModel } from '../settings/feature-models.js';
 import { nextVersion, toSkillDto } from '../skills/helpers.js';
 import { INITIAL_SKILL_VERSION } from '../skills/constants.js';
@@ -97,14 +98,22 @@ export class ConventionsService {
   ): Promise<ConventionList> {
     const { repo, files } = await this.sampleFiles(workspaceId, repoId);
     const choice = await resolveFeatureModel(this.container, workspaceId, 'conventions');
-    const modelLabel = `${choice.provider}/${choice.model}`;
 
-    // Provider resolution (missing key, unknown provider) keeps its own error/status.
-    const llm = await this.container.llm(choice.provider);
+    // Provider resolution (missing key, unknown provider, work-profile guard) keeps its own error/status.
+    // Review tier: a work repo gets the work review model (AC-14 owner decision).
+    const llm = await this.container.llm(choice.provider, {
+      workspaceId,
+      repos: [{ owner: repo.owner, fullName: repo.fullName }],
+      model: choice.model,
+      tier: 'review',
+    });
+    const route = routeOf(llm);
+    const model = route?.model ?? choice.model;
+    const modelLabel = `${route?.provider ?? choice.provider}/${model}`;
     let candidates: ConventionExtraction['candidates'];
     try {
       const res = await llm.completeStructured({
-        model: choice.model,
+        model,
         schema: ConventionExtraction,
         schemaName: EXTRACTION_SCHEMA_NAME,
         messages: buildExtractionMessages(repo.fullName, files),

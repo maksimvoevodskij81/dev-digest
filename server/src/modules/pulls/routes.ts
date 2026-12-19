@@ -9,6 +9,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { deriveReviewStatus } from './status.js';
+import { RepoService } from '../repos/service.js';
 
 /**
  * F1 — pulls module. PR import via Octokit (list + per-PR detail).
@@ -34,7 +35,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
 
     let gh: GitHubClient | null = null;
     try {
-      gh = await container.github();
+      gh = await container.github(repo.owner);
     } catch (err) {
       app.log.warn({ err }, 'GitHub client unavailable (no token / offline); serving persisted PRs');
     }
@@ -42,6 +43,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
     // Local-first: sync from GitHub when a token is configured, but never
     // fail the read — already-imported/seeded PRs stay viewable offline.
     if (gh) {
+      await new RepoService(container).syncForkInfoIfNeeded(repo);
       try {
         const pulls = await gh.listPullRequests({ owner: repo.owner, name: repo.name });
         for (const pr of pulls) {
@@ -201,7 +203,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
     // otherwise serve the persisted files/commits/body (seeded or previously
     // imported) so PR detail works offline.
     try {
-      const gh = await container.github();
+      const gh = await container.github(repo.owner);
       const detail = await gh.getPullRequest({ owner: repo.owner, name: repo.name }, pr.number);
 
       await container.db.delete(t.prFiles).where(eq(t.prFiles.prId, pr.id));
@@ -299,7 +301,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       const { pr, repo } = await resolvePrAndRepo(req.params.id, workspaceId);
       let gh: GitHubClient;
       try {
-        gh = await container.github();
+        gh = await container.github(repo.owner);
       } catch (err) {
         app.log.warn({ err }, 'GitHub client unavailable; serving no PR comments');
         return [];
@@ -322,7 +324,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       const input = req.body;
       let gh: GitHubClient;
       try {
-        gh = await container.github();
+        gh = await container.github(repo.owner);
       } catch {
         throw new AppError(
           'github_unavailable',

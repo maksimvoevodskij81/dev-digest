@@ -25,6 +25,7 @@ import type {
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import { buildSkillCompare, caseEffectsFromResults } from './pairing.js';
 import { caseOutcome } from './scoring.js';
+import type { LlmContext } from '../../platform/llm-routing.js';
 
 type OwnerKind = 'agent' | 'skill';
 type Provider = EvalFrozenConfig['provider'];
@@ -354,19 +355,75 @@ export interface FreezeConfigInput {
   linkedSkills: readonly { skill: { id: string; name: string; version: number; body: string } }[];
   /** Skill under test (skill owner only). */
   skill?: { id: string; version: number } | undefined;
+  /**
+   * Work-profile result (T9). Absent = personal run, config unchanged. `provider` / `model` are the
+   * EFFECTIVE ones and replace the agent's; `remappedFrom` is what the agent was configured with.
+   */
+  route?: {
+    profile: 'work' | 'personal';
+    provider: Provider;
+    model: string;
+    remappedFrom: { provider: string; model: string } | null;
+  } | undefined;
+  /** Distinct `owner/name` source repos of the frozen cases. */
+  sourceRepos?: readonly string[] | undefined;
+}
+
+/**
+ * Stand-in subject for a finding-case whose repo name was not stored (the repo row was gone). It holds a real
+ * PR diff, so it must not count as manual: it matches no owner and is not in the DB, so with a non-empty
+ * work-owner list it classifies as work (fail safe). Not a valid GitHub name, so it never clashes with a repo.
+ */
+export const UNKNOWN_SOURCE_REPO = '(unknown)/(unknown)';
+
+/** The repo a case's source points at; `UNKNOWN_SOURCE_REPO` for a finding case without one; null for manual. */
+export function sourceRepoOf(source: unknown): string | null {
+  if (!isRecord(source)) return null;
+  const repo = source.repo;
+  if (typeof repo === 'string' && repo.trim()) return repo.trim();
+  return source.kind === 'finding' ? UNKNOWN_SOURCE_REPO : null;
+}
+
+/** Distinct, sorted source repos of eval cases (manual cases have none; repo-less finding cases are unknown). */
+export function sourceReposOf(cases: readonly { source: unknown }[]): string[] {
+  const out = new Set<string>();
+  for (const c of cases) {
+    const repo = sourceRepoOf(c.source);
+    if (repo) out.add(repo);
+  }
+  return [...out].sort();
+}
+
+/** Work-profile context for an eval run. `[]` repos = personal (manual cases). Owner = text before `/`. */
+export function evalLlmContext(
+  workspaceId: string,
+  repos: readonly string[],
+  model: string,
+): LlmContext {
+  return {
+    workspaceId,
+    repos: repos.map((fullName) => ({ owner: fullName.split('/')[0] ?? '', fullName })),
+    model,
+    tier: 'review',
+  };
 }
 
 export function freezeConfig(input: FreezeConfigInput): EvalFrozenConfig {
-  const { agent, linkedSkills, skill } = input;
+  const { agent, linkedSkills, skill, route, sourceRepos } = input;
   return {
     agent_id: agent.id,
     agent_version: agent.version,
-    provider: agent.provider,
-    model: agent.model,
+    provider: route?.provider ?? agent.provider,
+    model: route?.model ?? agent.model,
     system_prompt: agent.systemPrompt,
     strategy: agent.strategy,
     skills: linkedSkills.map(({ skill: s }) => ({ skill_id: s.id, name: s.name, version: s.version, body: s.body })),
     skill_under_test: skill ? { skill_id: skill.id, version: skill.version } : null,
+    ...(route
+      ? { profile: route.profile, remapped_from: route.remappedFrom }
+      : {}),
+    // Always frozen when known (also `[]` = manual only), so execute never re-reads live cases.
+    ...(sourceRepos ? { source_repos: [...sourceRepos] } : {}),
   };
 }
 
@@ -645,4 +702,9 @@ export function buildOverview(input: OverviewInput): EvalOwnerOverview {
     trend: input.trend,
     history: input.history,
   };
+}
+
+/** Only a work or enforced route changes what runs; with work_owners empty the configured host runs as before. */
+export function isEffectiveRoute(r: { profile: string; enforced?: boolean } | undefined): boolean {
+  return !!r && (r.profile === 'work' || r.enforced === true);
 }

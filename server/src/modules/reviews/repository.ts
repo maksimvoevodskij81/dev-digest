@@ -176,6 +176,12 @@ export class ReviewRepository {
       costUsd?: number | null;
       /** Failure reason (status='failed') / cancellation note. Null clears it. */
       error?: string | null;
+      /** Effective route (work-profile remap); omitted = keep the queue-time values. */
+      provider?: string;
+      model?: string;
+      profile?: 'work' | 'personal';
+      remappedFromProvider?: string | null;
+      remappedFromModel?: string | null;
     },
   ): Promise<void> {
     return runRepo.completeAgentRun(this.db, runId, values);

@@ -11,6 +11,7 @@ import * as t from '../../db/schema.js';
 import { getContext } from '../_shared/context.js';
 import { GITHUB_PROVIDER, SECRET_KEY_BY_PROVIDER } from './constants.js';
 import { rowsToSettings } from './helpers.js';
+import { NO_REPO_DATA } from '../../platform/llm-routing.js';
 
 /**
  * F1 — settings module.
@@ -81,12 +82,15 @@ export default async function settingsRoutes(appBase: FastifyInstance) {
     }
     let message: string;
     try {
-      if (provider === GITHUB_PROVIDER) {
-        const gh = key ? container.githubWithToken(key) : await container.github();
+      if (provider === GITHUB_PROVIDER || provider === 'github_work') {
+        // Without a candidate key, test the saved token of the matching class.
+        const gh = key
+          ? container.githubWithToken(key)
+          : await container.githubForClass(provider === 'github_work' ? 'work' : 'personal');
         const login = await gh.currentLogin();
         message = `Connected as @${login}`;
       } else {
-        const llm = key ? await container.llmWithKey(provider, key) : await container.llm(provider);
+        const llm = key ? await container.llmWithKey(provider, key) : await container.llm(provider, NO_REPO_DATA);
         const models = await llm.listModels();
         message = `OK — ${models.length} models available`;
       }

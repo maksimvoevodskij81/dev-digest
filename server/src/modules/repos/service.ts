@@ -57,6 +57,8 @@ export class RepoService {
       depth: CLONE_DEPTH,
     });
     await this.repo.updateClonePath(repoId, path);
+    // Work-profile fork check (AC-2a/AC-8): uses the token of the URL owner. Never throws.
+    await this.syncForkInfo({ id: repoId, owner, name });
 
     // T2.2 — kick off the indexer in the background. ENQUEUE (not call) so the
     // clone job closes immediately and the (heavier) index runs as its own
@@ -77,6 +79,40 @@ export class RepoService {
         // miss. The user can hit POST /repos/:id/reindex to retry.
       }
     }
+  }
+
+  /**
+   * Ask GitHub (with the token of `repo.owner`) whether the repo is a fork and
+   * store the parent owner. Any error is stored as `failed` (fail safe: the
+   * work-profile guard treats pending/failed as unknown). Never throws.
+   */
+  async syncForkInfo(repo: { id: string; owner: string; name: string }): Promise<void> {
+    let info: { forkParentOwner: string | null; forkCheck: 'fork' | 'not_fork' | 'failed' };
+    try {
+      const gh = await this.container.github(repo.owner);
+      const res = await gh.getRepoFork({ owner: repo.owner, name: repo.name });
+      info = res.fork
+        ? { forkParentOwner: res.parentOwner, forkCheck: 'fork' }
+        : { forkParentOwner: null, forkCheck: 'not_fork' };
+    } catch {
+      info = { forkParentOwner: null, forkCheck: 'failed' };
+    }
+    try {
+      await this.repo.updateForkInfo(repo.id, info);
+    } catch {
+      // Best effort: the check is retried on the next poll / PR list.
+    }
+  }
+
+  /** Run `syncForkInfo` only while the check is unresolved (one GitHub call, once; NF-3). */
+  async syncForkInfoIfNeeded(repo: {
+    id: string;
+    owner: string;
+    name: string;
+    forkCheck: string;
+  }): Promise<void> {
+    if (repo.forkCheck !== 'pending' && repo.forkCheck !== 'failed') return;
+    await this.syncForkInfo(repo);
   }
 
   /**

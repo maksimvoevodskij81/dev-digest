@@ -65,8 +65,13 @@ class FakeRepo {
   insertBatchCalls = 0;
   insertItemsCalls = 0;
 
+  /** Owner id -> source repos of its cases (default: none = personal). */
+  sourceRepos: Record<string, string[]> = {};
   async runAllCandidates() {
     return this.candidates;
+  }
+  async caseSourceRepos(_ws: string, owner: OwnerRef) {
+    return this.sourceRepos[owner.id] ?? [];
   }
   async activeRunFor(_ws: string, owner: OwnerRef) {
     return this.active.has(owner.id) ? ({ id: `active-${owner.id}` } as never) : undefined;
@@ -287,6 +292,26 @@ describe('EvalBatchService.confirm', () => {
       'a1:no_active_cases',
       'a2:missing_api_key',
       's1:no_host_agent',
+    ]);
+  });
+
+  it('a personal owner without a key does not skip a work owner on the same provider', async () => {
+    // keyCheck mimics owners set + only the Anthropic key: personal cases need OpenRouter (no key here), work cases use anthropic.
+    const { repo, service } = setup({
+      keyCheck: async (_p, ctx) => (ctx?.repos.length ?? 0) > 0,
+    });
+    repo.candidates = [
+      agent('a1', 'Personal', { provider: 'anthropic', model: 'claude-sonnet-5-5' }),
+      agent('a2', 'Work', { provider: 'anthropic', model: 'claude-sonnet-5-5' }),
+    ];
+    repo.sourceRepos = { a2: ['SkillsTown/x'] };
+
+    const result = await service.confirm(WS);
+
+    // Expected: the personal owner is skipped (no OpenRouter key); the work owner is queued with its own key check.
+    expect(result.rows.map((r) => `${r.owner_id}:${r.outcome}:${r.reason}`)).toEqual([
+      'a1:skipped:missing_api_key',
+      'a2:queued:null',
     ]);
   });
 

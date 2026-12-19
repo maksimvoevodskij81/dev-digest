@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ResolvedProjectDoc } from './project-context.js';
+import { WorkProfile, RemappedFrom } from './work-profile.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -76,6 +77,10 @@ export const RunTrace = z.object({
     model: z.string(),
     pr: z.number().int().nullish(),
     source: z.enum(['local', 'ci']).default('local'),
+    /** Work profile of the run; absent on runs created before the feature. */
+    profile: WorkProfile.optional(),
+    /** Original provider/model when a work-profile remap happened. */
+    remapped_from: RemappedFrom.nullable().optional(),
   }),
   stats: RunStats,
   prompt_assembly: PromptAssembly,
@@ -112,5 +117,9 @@ export const RunSummary = z.object({
   // findings that trip the agent's gate. Null on failed/cancelled runs.
   score: z.number().int().nullable(),
   blockers: z.number().int().nullable(),
+  // Work profile (null/absent on runs created before the feature).
+  profile: WorkProfile.nullish(),
+  remapped_from_provider: z.string().nullish(),
+  remapped_from_model: z.string().nullish(),
 });
 export type RunSummary = z.infer<typeof RunSummary>;

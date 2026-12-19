@@ -66,6 +66,9 @@ export async function listRunsForPull(
     ran_at: run.ranAt ? run.ranAt.toISOString() : null,
     score: run.score,
     blockers: run.blockers,
+    profile: run.profile,
+    remapped_from_provider: run.remappedFromProvider,
+    remapped_from_model: run.remappedFromModel,
   }));
 }
 
@@ -183,6 +186,12 @@ export async function completeAgentRun(
     costUsd?: number | null;
     /** Failure reason (status='failed') / cancellation note. Null clears it. */
     error?: string | null;
+    /** Effective route (work-profile remap); omitted = keep the queue-time values. */
+    provider?: string;
+    model?: string;
+    profile?: 'work' | 'personal';
+    remappedFromProvider?: string | null;
+    remappedFromModel?: string | null;
   },
 ): Promise<void> {
   await db
@@ -198,6 +207,13 @@ export async function completeAgentRun(
       score: values.score ?? null,
       blockers: values.blockers ?? null,
       error: values.error ?? null,
+      ...(values.provider !== undefined ? { provider: values.provider } : {}),
+      ...(values.model !== undefined ? { model: values.model } : {}),
+      ...(values.profile !== undefined ? { profile: values.profile } : {}),
+      ...(values.remappedFromProvider !== undefined
+        ? { remappedFromProvider: values.remappedFromProvider }
+        : {}),
+      ...(values.remappedFromModel !== undefined ? { remappedFromModel: values.remappedFromModel } : {}),
     })
     .where(eq(t.agentRuns.id, runId));
 }

@@ -160,5 +160,18 @@
       "cta": "Run all agents"
     },
     "crumb": "Multi-Agent Review"
+  },
+  "workProfile": {
+    "row": "Profile",
+    "label": "Work profile",
+    "remap": "configured {configured} -> ran {ran}",
+    "aria": "Work profile run",
+    "ariaRemap": "Work profile run, configured {configured}, ran {ran}"
+  },
+  "personalProfile": {
+    "label": "Personal profile",
+    "remap": "configured {configured} -> ran {ran}",
+    "aria": "Personal profile run",
+    "ariaRemap": "Personal profile run, configured {configured}, ran {ran}"
   }
 }

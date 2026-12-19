@@ -9,9 +9,12 @@ import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
-import { activeSkillSections, skillsLogLine, taskLine } from './helpers.js';
+import { activeSkillSections, routeLogLine, routeRunFields, routeTraceConfig, skillsLogLine, taskLine } from './helpers.js';
+import { routeOf, routeOfError } from '../../platform/llm-routing.js';
+import type { LlmRoute } from '../work-profile/helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { IntentService } from '../intent/service.js';
+import { foreignRefSubjects, parseReferences } from '../intent/helpers.js';
 import { ProjectContextService } from '../project-context/service.js';
 import { projectContextLogLine } from '../project-context/helpers.js';
 
@@ -192,6 +195,8 @@ export class ReviewRunExecutor {
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
     let resolved: ResolvedProjectDoc[] = [];
+    // Effective route once the LLM is resolved (work-profile guard); undefined before.
+    let route: LlmRoute | undefined;
     try {
       // Project Context FIRST: every terminal path (done/failed/cancelled) then
       // has its one `project context:` line. Not gated by repo-intel (EC-18).
@@ -202,9 +207,27 @@ export class ReviewRunExecutor {
       // key is missing — caught below and persisted as a failed run.)
       const llm = await runLog.step(
         `Resolving ${agent.provider} provider`,
-        () => this.container.llm(agent.provider as Provider),
+        () =>
+          this.container.llm(agent.provider as Provider, {
+            workspaceId,
+            repos: [
+              {
+                owner: repo.owner,
+                fullName: repo.fullName ?? `${repo.owner}/${repo.name}`,
+                forkParentOwner: repo.forkParentOwner,
+                forkCheck: repo.forkCheck,
+              },
+              // The shared intent summarises foreign refs (maybe work issues); the route must cover them too.
+              ...foreignRefSubjects(parseReferences(pull.body, { owner: repo.owner, name: repo.name }), repo.owner),
+            ],
+            model: agent.model,
+            tier: 'review',
+          }),
         { kind: 'tool' },
       );
+      route = routeOf(llm);
+      const effectiveModel = route?.model ?? agent.model;
+      if (route) runLog.info(routeLogLine(route, agent));
 
       // Per-agent repo-intel toggle (Agent editor). When an agent opts out we
       // skip all enrichment entirely so its prompt is identical to the
@@ -241,7 +264,7 @@ export class ReviewRunExecutor {
       // above, and persistence + observability below.
       const outcome = await reviewPullRequest({
         systemPrompt: agent.systemPrompt,
-        model: agent.model,
+        model: effectiveModel,
         diff,
         llm,
         // Per-agent review strategy (configured in the Agent editor); falls back
@@ -284,7 +307,7 @@ export class ReviewRunExecutor {
         verdict: outcome.review.verdict,
         summary: outcome.review.summary,
         score: outcome.review.score,
-        model: agent.model,
+        model: effectiveModel,
       });
       const findingRows = await this.repo.insertFindings(review.id, keptFindings);
       runLog.result(`Persisted review ${review.id} with ${findingRows.length} finding(s)`);
@@ -311,14 +334,14 @@ export class ReviewRunExecutor {
         score: outcome.review.score,
         blockers,
         error: null,
+        ...(route ? routeRunFields(route) : {}),
       });
 
       const trace: RunTrace = {
         config: {
           agent: agent.name,
           version: String(agent.version),
-          provider: agent.provider,
-          model: agent.model,
+          ...routeTraceConfig(agent, route),
           pr: pull.number,
           source: 'local',
         },
@@ -354,6 +377,7 @@ export class ReviewRunExecutor {
       const cancelled = err instanceof RunCancelledError;
       const status = cancelled ? 'cancelled' : 'failed';
       const msg = cancelled ? 'Cancelled by user' : (err as Error).message;
+      const failRoute = route ?? routeOfError(err);
       runLog.error(cancelled ? 'Run cancelled by user' : `Run failed: ${msg}`);
       await this.repo
         .completeAgentRun(runId, {
@@ -364,10 +388,14 @@ export class ReviewRunExecutor {
           findingsCount: 0,
           grounding: '0/0 passed',
           error: msg,
+          ...(failRoute ? routeRunFields(failRoute) : {}),
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, resolved))
+        .saveRunTrace(
+          runId,
+          this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, resolved, failRoute),
+        )
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
@@ -546,13 +574,13 @@ export class ReviewRunExecutor {
     grounding: string,
     durationMs = 0,
     resolved?: ResolvedProjectDoc[],
+    route?: LlmRoute,
   ): RunTrace {
     return {
       config: {
         agent: agent.name,
         version: String(agent.version),
-        provider: agent.provider,
-        model: agent.model,
+        ...routeTraceConfig(agent, route),
         pr: pull.number,
         source: 'local',
       },

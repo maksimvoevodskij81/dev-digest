@@ -77,6 +77,17 @@ export class RepoRepository {
       .where(eq(t.repos.id, repoId));
   }
 
+  /** Persist the result of the work-profile fork check (parent owner + status). */
+  async updateForkInfo(
+    repoId: string,
+    info: { forkParentOwner: string | null; forkCheck: RepoRow['forkCheck'] },
+  ): Promise<void> {
+    await this.db
+      .update(t.repos)
+      .set({ forkParentOwner: info.forkParentOwner, forkCheck: info.forkCheck })
+      .where(eq(t.repos.id, repoId));
+  }
+
   async remove(workspaceId: string, id: string): Promise<boolean> {
     const deleted = await this.db
       .delete(t.repos)

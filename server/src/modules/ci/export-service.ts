@@ -76,8 +76,8 @@ export class CiExportService {
       zipBase64 = Buffer.from(zipFiles(files)).toString('base64');
     } else {
       // Everything that can fail predictably (token, repo id) runs before the first write.
-      const github = await this.container.github();
-      const actions = await this.container.githubActions();
+      const github = await this.container.github(p.repoRef.owner);
+      const actions = await this.container.githubActions(p.repoRef.owner);
       const { id } = await this.gh('reading the repository', () => actions.getRepository(p.repoRef));
       repositoryId = id;
       await this.gh('committing the files', () =>
@@ -176,6 +176,22 @@ export class CiExportService {
       );
     }
 
+    // Work repos never go to OpenRouter CI (AC-20): refuse before the clash read, the bundle read and every write.
+    const wp = this.container.workProfile;
+    const cls = await wp.classify(workspaceId, [
+      {
+        owner: repoRow.owner,
+        fullName: repoRow.fullName,
+        forkParentOwner: repoRow.forkParentOwner,
+        forkCheck: repoRow.forkCheck,
+      },
+    ]);
+    if (cls.profile === 'work') {
+      throw new ValidationError(
+        `CI runs use OpenRouter and are not allowed for work repos (${repoRow.fullName})`,
+        { code: 'work_repo' },
+      );
+    }
     const slug = slugify(agent.name, 'name');
     const wfPath = workflowPath(slug);
     const clash = await this.repo.findOtherByWorkflowPath(workspaceId, agentId, repoRow.fullName, wfPath);

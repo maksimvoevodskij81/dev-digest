@@ -5,6 +5,7 @@ import type {
   EvalRunAllResult,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import type { Container } from '../../platform/container.js';
+import { type LlmContext } from '../../platform/llm-routing.js';
 import type { Db, DbExecutor, DbTx } from '../../db/client.js';
 import { AppError, ConfigError, NotFoundError } from '../../platform/errors.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
@@ -26,7 +27,7 @@ import {
   runnerDeadlineMs,
   type BatchItemSource,
 } from './estimate.js';
-import { toBatch } from './helpers.js';
+import { evalLlmContext, toBatch } from './helpers.js';
 import { safeErrorMessage } from './redact.js';
 
 const MAX_SERIALIZATION_RETRIES = 3;
@@ -45,7 +46,9 @@ type BatchRepo = Pick<
   | 'setBatchStatus'
   | 'finish'
   | 'activeRunFor'
->;
+> &
+  // Optional so stubbed repos without it behave as personal (no source repos).
+  Partial<Pick<EvalRepository, 'caseSourceRepos'>>;
 
 type BatchRuns = Pick<EvalRunService, 'prepareRun' | 'execute' | 'createQueued'>;
 
@@ -64,7 +67,7 @@ export interface EvalBatchServiceDeps {
   /** Runner deadline of one run. Default: `runnerDeadlineMs(executions, EXECUTION_TIMEOUT_MS)`. */
   deadlineMs?: (executions: number) => number;
   /** True when the provider has an API key (no model call). Default: resolves the adapter. */
-  keyCheck?: (provider: Provider) => Promise<boolean>;
+  keyCheck?: (provider: Provider, ctx: LlmContext) => Promise<boolean>;
   logger?: EvalLogger;
 }
 
@@ -79,6 +82,14 @@ function isSerializationFailure(err: unknown): boolean {
     cur = e.cause;
   }
   return false;
+}
+
+function ownerKey(o: OwnerRef): string {
+  return `${o.kind}:${o.id}`;
+}
+
+function keyId(r: Resolved, perOwner: boolean): string {
+  return perOwner ? `${r.host!.provider}:${r.owner.kind}:${r.owner.id}` : r.host!.provider;
 }
 
 /** Candidate + the host that decides provider/model (agents: itself; skills: P-20 pick). */
@@ -146,9 +157,9 @@ export class EvalBatchService {
     this.deadlineFor = deps.deadlineMs ?? ((n) => runnerDeadlineMs(n, EXECUTION_TIMEOUT_MS));
     this.keyCheck =
       deps.keyCheck ??
-      (async (provider) => {
+      (async (provider, ctx) => {
         try {
-          await (container.llm(provider) as Promise<LLMProvider> | LLMProvider);
+          await (container.llm(provider, ctx) as Promise<LLMProvider> | LLMProvider);
           return true;
         } catch (err) {
           if (err instanceof ConfigError) return false;
@@ -167,7 +178,7 @@ export class EvalBatchService {
    */
   async confirm(ws: string): Promise<EvalRunAllResult> {
     const resolved = await this.resolveOwners(ws);
-    const keys = await this.keyMap(resolved);
+    const keys = await this.keyMap(ws, resolved);
 
     let serializationRetries = 0;
     let attempts = 0;
@@ -211,21 +222,34 @@ export class EvalBatchService {
     });
   }
 
-  /** ONE key check per provider, before the transaction. */
-  private async keyMap(resolved: readonly Resolved[]): Promise<Map<Provider, boolean>> {
-    const map = new Map<Provider, boolean>();
+  /**
+   * Keys by `keyId`: one check per provider for personal owners, one per owner when its cases come
+   * from repos (the work profile can route that owner to another provider).
+   */
+  private async keyMap(ws: string, resolved: readonly Resolved[]): Promise<Map<string, boolean>> {
+    const byKeyId = new Map<string, boolean>();
+    // Result per OWNER: remembers the exact key id the owner was checked with, so one owner's
+    // provider-level entry never decides another owner's outcome.
+    const byOwner = new Map<string, boolean>();
     for (const r of resolved) {
-      if (!r.host || map.has(r.host.provider)) continue;
-      map.set(r.host.provider, await this.keyCheck(r.host.provider));
+      if (!r.host) continue;
+      const repos = (await this.repo.caseSourceRepos?.(ws, r.owner)) ?? [];
+      const id = keyId(r, repos.length > 0);
+      let ok = byKeyId.get(id);
+      if (ok === undefined) {
+        ok = await this.keyCheck(r.host.provider, evalLlmContext(ws, repos, r.cand.model ?? ''));
+        byKeyId.set(id, ok);
+      }
+      byOwner.set(ownerKey(r.owner), ok);
     }
-    return map;
+    return byOwner;
   }
 
   private async admit(
     tx: DbExecutor,
     ws: string,
     resolved: readonly Resolved[],
-    keys: ReadonlyMap<Provider, boolean>,
+    keys: ReadonlyMap<string, boolean>,
   ): Promise<{ batchId: string; rows: EvalRunAllResult['rows']; queuedRuns: number }> {
     // 1. Freeze every candidate with the SAME prepareRun the single start uses (locks owners in order).
     const entries: Entry[] = [];
@@ -323,14 +347,16 @@ export class EvalBatchService {
     tx: DbExecutor,
     ws: string,
     r: Resolved,
-    keys: ReadonlyMap<Provider, boolean>,
+    keys: ReadonlyMap<string, boolean>,
   ): Promise<Entry> {
     const base = baseOf(r);
     const skip = (reason: EvalBlockReason): Entry => ({ src: { ...base, outcome: 'skip', reason } });
     // Same reason order as the estimate (SA-1).
     if (r.cand.kind === 'skill' && !r.host) return skip('no_host_agent');
     if (r.cand.casesActive === 0) return skip('no_active_cases');
-    if (r.host && keys.get(r.host.provider) === false) return skip('missing_api_key');
+    if (r.host && keys.get(ownerKey(r.owner)) === false) {
+      return skip('missing_api_key');
+    }
     if (await this.repo.activeRunFor(ws, r.owner, tx)) return skip('run_active');
 
     const input = r.cand.kind === 'skill' ? { host_agent_id: r.host!.id } : {};

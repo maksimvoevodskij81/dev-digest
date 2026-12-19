@@ -6,6 +6,7 @@ import type {
   EvalRunEstimate,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import type { Container } from '../../platform/container.js';
+import { routeOf, routeOfError, type LlmContext, type LlmRoute } from '../../platform/llm-routing.js';
 import { ConfigError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import {
   EvalRepository,
@@ -14,17 +15,19 @@ import {
   type RunAllCandidate,
 } from './repository.js';
 import { ESTIMATE_OWNER_RUNS, ESTIMATE_WORKSPACE_RUNS } from './constants.js';
+import { evalLlmContext, isEffectiveRoute } from './helpers.js';
 import { buildEstimate, buildRunAllPlan, resolveSkillHost, type HistoryRun } from './estimate.js';
 
 type EstimateRepo = Pick<
   EvalRepository,
   'runAllCandidates' | 'listCases' | 'listActive' | 'activeRunFor' | 'activeBatch' | 'estimateHistoryBulk'
->;
+> &
+  Partial<Pick<EvalRepository, 'caseSourceRepos'>>;
 
 export interface EvalEstimateServiceDeps {
   repo?: EstimateRepo;
   /** Resolves the provider adapter; a `ConfigError` means "no API key". Never used to call a model. */
-  llm?: (provider: Provider) => Promise<LLMProvider>;
+  llm?: (provider: Provider, ctx: LlmContext) => Promise<LLMProvider>;
 }
 
 /** What the run services need from an estimate (SA-2): per-execution totals for the scope. */
@@ -34,8 +37,16 @@ export interface ScopeEstimate {
   duration_ms: number | null;
 }
 
+interface Probe {
+  hasKey: boolean;
+  route: LlmRoute | undefined;
+}
+
 type Host = { id: string; name: string; provider: Provider; model: string };
 
+/** Only a work or enforced route changes what runs; owners empty -> the configured host is priced. */
+const effectiveRoute = (r: LlmRoute | undefined): LlmRoute | undefined =>
+  isEffectiveRoute(r) ? r : undefined;
 const ownerKey = (kind: string, id: string): string => `${kind}:${id}`;
 
 function casesTotalOf(metrics: unknown): number {
@@ -67,7 +78,7 @@ export class EvalEstimateService {
 
   constructor(container: Container, deps: EvalEstimateServiceDeps = {}) {
     this.repo = deps.repo ?? new EvalRepository(container.db);
-    this.llmFor = deps.llm ?? ((p) => container.llm(p));
+    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx));
   }
 
   async estimate(ws: string, owner: OwnerRef, query: EvalEstimateQuery = {}): Promise<EvalRunEstimate> {
@@ -78,18 +89,19 @@ export class EvalEstimateService {
     const caseCount = await this.countCases(ws, owner, cand, query.case_ids);
     const host = this.hostFor(cand, candidates, query.host_agent_id);
     const keyAgent = owner.kind === 'agent' ? this.agentHost(cand) : host;
-    const missingApiKey = keyAgent ? !(await this.hasKey(keyAgent.provider)) : false;
+    const repos = (await this.repo.caseSourceRepos?.(ws, owner, query.case_ids)) ?? [];
+    const probed = keyAgent ? await this.probe(ws, keyAgent, repos) : null;
+    const eff = keyAgent ? this.effective(keyAgent, probed?.route) : null;
+    const missingApiKey = probed ? !probed.hasKey : false;
     const active = await this.repo.activeRunFor(ws, owner);
-    const history = keyAgent
-      ? await this.loadHistory(ws, [keyAgent.model], [owner])
-      : [];
+    const history = eff ? await this.loadHistory(ws, [eff.model], [owner]) : [];
 
     return buildEstimate({
       ownerKind: owner.kind,
       ownerId: owner.id,
       hostAgentId: owner.kind === 'skill' ? (host?.id ?? null) : null,
-      provider: keyAgent?.provider ?? null,
-      model: keyAgent?.model ?? null,
+      provider: eff?.provider ?? null,
+      model: eff?.model ?? null,
       cases: caseCount,
       trials: query.trials ?? 1,
       missingApiKey,
@@ -122,23 +134,40 @@ export class EvalEstimateService {
       host: cand.kind === 'agent' ? this.agentHost(cand) : this.hostFor(cand, candidates),
     }));
 
-    const models = [...new Set(resolved.flatMap((r) => (r.host ? [r.host.model] : [])))];
-    const owners: OwnerRef[] = resolved.map((r) => ({ kind: r.cand.kind, id: r.cand.id }));
-    const history = await this.loadHistory(ws, models, owners);
+    // Work context per owner: source repos of its active cases ([] = personal, nothing changes).
+    const reposBy = new Map<string, string[]>();
+    for (const { cand } of resolved) {
+      const repos = (await this.repo.caseSourceRepos?.(ws, { kind: cand.kind, id: cand.id })) ?? [];
+      reposBy.set(ownerKey(cand.kind, cand.id), repos);
+    }
 
-    const keyCache = new Map<Provider, Promise<boolean>>();
-    const keyFor = (p: Provider): Promise<boolean> => {
-      let hit = keyCache.get(p);
+    // ONE key check per provider + profile (work context changes which key is needed).
+    const keyCache = new Map<string, Promise<Probe>>();
+    const probeFor = (host: Host, repos: string[]): Promise<Probe> => {
+      const k = `${host.provider}|${host.model}|${repos.join(",")}`;
+      let hit = keyCache.get(k);
       if (!hit) {
-        hit = this.hasKey(p);
-        keyCache.set(p, hit);
+        hit = this.probe(ws, host, repos);
+        keyCache.set(k, hit);
       }
       return hit;
     };
 
-    const rows: EvalRunAllPlanRow[] = [];
+    const probes = new Map<string, Probe>();
     for (const { cand, host } of resolved) {
-      const missingApiKey = host ? !(await keyFor(host.provider)) : false;
+      if (host) probes.set(ownerKey(cand.kind, cand.id), await probeFor(host, reposBy.get(ownerKey(cand.kind, cand.id)) ?? []));
+    }
+    const effOf = (cand: RunAllCandidate, host: Host | null): Host | null =>
+      host ? this.effective(host, probes.get(ownerKey(cand.kind, cand.id))?.route) : null;
+
+    const models = [...new Set(resolved.flatMap((r) => { const h = effOf(r.cand, r.host); return h ? [h.model] : []; }))];
+    const owners: OwnerRef[] = resolved.map((r) => ({ kind: r.cand.kind, id: r.cand.id }));
+    const history = await this.loadHistory(ws, models, owners);
+
+    const rows: EvalRunAllPlanRow[] = [];
+    for (const { cand, host: rawHost } of resolved) {
+      const host = effOf(cand, rawHost);
+      const missingApiKey = rawHost ? !(probes.get(ownerKey(cand.kind, cand.id))?.hasKey ?? true) : false;
       const activeRunId = activeBy.get(ownerKey(cand.kind, cand.id)) ?? null;
       const estimate = buildEstimate({
         ownerKind: cand.kind,
@@ -211,12 +240,24 @@ export class EvalEstimateService {
     return ids.length;
   }
 
-  private async hasKey(provider: Provider): Promise<boolean> {
+  /** Host with the provider/model the run would really use (work route), else unchanged. */
+  private effective<H extends { provider: Provider; model: string }>(host: H, route: LlmRoute | undefined): H {
+    if (!route) return host;
+    return { ...host, provider: route.provider, model: route.model };
+  }
+
+  /**
+   * Key check. With source repos the adapter is resolved in the work context, so the key that is
+   * checked (and the model that is priced) are the effective ones. No repos -> personal ctx (`repos: []`),
+   * which is remapped to OpenRouter while work owners are set (AC-27).
+   */
+  private async probe(ws: string, host: { provider: Provider; model: string }, repos: string[]): Promise<Probe> {
+    const ctx = evalLlmContext(ws, repos, host.model);
     try {
-      await this.llmFor(provider);
-      return true;
+      const p = await this.llmFor(host.provider, ctx);
+      return { hasKey: true, route: effectiveRoute(routeOf(p)) };
     } catch (err) {
-      if (err instanceof ConfigError) return false;
+      if (err instanceof ConfigError) return { hasKey: false, route: effectiveRoute(routeOfError(err)) };
       throw err;
     }
   }

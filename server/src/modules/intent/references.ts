@@ -19,6 +19,8 @@ export interface ResolveReferencesDeps {
   repo: RepoRef;
   git: GitClient;
   github: GitHubClient | null;
+  /** Client for a ref's own owner (token by owner); falls back to `github` when absent. */
+  githubFor?: (owner: string) => Promise<GitHubClient | null>;
   webFetch: WebFetchClient | null;
   log?: IntentLog;
 }
@@ -33,7 +35,7 @@ function formatIssue(title: string, body: string | null | undefined): string {
 }
 
 async function resolveOne(ref: ParsedRef, deps: ResolveReferencesDeps): Promise<ResolvedReference | null> {
-  const { repo, git, github, webFetch, log } = deps;
+  const { repo, git, webFetch, log } = deps;
   switch (ref.kind) {
     case 'repo-file': {
       if (!isSafeRepoPath(ref.path)) return null;
@@ -42,6 +44,7 @@ async function resolveOne(ref: ParsedRef, deps: ResolveReferencesDeps): Promise<
       return { kind: 'repo-file', source: ref.path, content };
     }
     case 'github': {
+      const github = deps.githubFor ? await deps.githubFor(ref.owner) : deps.github;
       if (!github) return null;
       const target: RepoRef = { ...repo, owner: ref.owner, name: ref.name };
       const source = `${ref.owner}/${ref.name}#${ref.number}`;

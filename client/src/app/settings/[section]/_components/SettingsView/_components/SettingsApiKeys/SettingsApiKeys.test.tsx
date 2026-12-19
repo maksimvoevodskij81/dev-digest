@@ -9,7 +9,7 @@ import { SettingsApiKeys } from "./SettingsApiKeys";
 const mutateAsync = vi.fn();
 vi.mock("@/lib/hooks", () => ({
   useTestConnection: () => ({ mutateAsync, isPending: false }),
-  useSecretsStatus: () => ({ data: { openai: true, anthropic: false, openrouter: false, github: false } }),
+  useSecretsStatus: () => ({ data: { openai: true, anthropic: false, openrouter: false, github: false, github_work: true } }),
 }));
 
 function renderView() {
@@ -48,5 +48,28 @@ describe("SettingsApiKeys", () => {
     const input = await typeAndTest("sk-typo");
     await screen.findByText("401 — key not saved");
     expect(input.value).toBe("sk-typo");
+  });
+
+  it("renders 5 key rows including the work GitHub token", () => {
+    renderView();
+    expect(screen.getByText("GitHub token (work)")).toBeTruthy();
+    expect(screen.getAllByPlaceholderText(messages.apiKeys.placeholder)).toHaveLength(5);
+  });
+
+  it("Test connection for the work token posts provider github_work and the key", async () => {
+    mutateAsync.mockResolvedValue({ provider: "github_work", ok: true, message: "OK work" });
+    renderView();
+    const input = screen.getAllByPlaceholderText(messages.apiKeys.placeholder)[4] as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "ghp_work_fake" } });
+    fireEvent.click(screen.getAllByRole("button", { name: messages.apiKeys.testConnection })[4]!);
+    await screen.findByText("OK work");
+    expect(mutateAsync).toHaveBeenCalledWith({ provider: "github_work", key: "ghp_work_fake" });
+  });
+
+  it("never puts a stored key value in the DOM when github_work is configured", () => {
+    const { container } = renderView();
+    // Configured badge shows, inputs are empty (never prefilled).
+    expect(screen.getAllByText(messages.apiKeys.configured).length).toBeGreaterThan(0);
+    for (const i of container.querySelectorAll("input")) expect((i as HTMLInputElement).value).toBe("");
   });
 });

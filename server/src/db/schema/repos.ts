@@ -14,6 +14,10 @@ export const repos = pgTable(
     fullName: text('full_name').notNull(),
     defaultBranch: text('default_branch').notNull().default('main'),
     clonePath: text('clone_path'),
+    forkParentOwner: text('fork_parent_owner'),
+    forkCheck: text('fork_check', { enum: ['pending', 'not_fork', 'fork', 'failed'] })
+      .notNull()
+      .default('pending'),
     lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: now(),
