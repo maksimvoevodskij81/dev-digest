@@ -68,7 +68,8 @@ d('Settings: feature models + secrets status (Testcontainers pg)', () => {
     const res = await app.inject({ method: 'GET', url: '/settings/secrets-status' });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toEqual({ openai: false, anthropic: false, openrouter: true, github: false });
+    // expected: one boolean per secret, including the work GitHub token (per-owner routing, AC-10)
+    expect(body).toEqual({ openai: false, anthropic: false, openrouter: true, github: false, github_work: false });
     // The actual secret must never appear in the response.
     expect(res.payload).not.toContain('sk-or-secret-value');
 
