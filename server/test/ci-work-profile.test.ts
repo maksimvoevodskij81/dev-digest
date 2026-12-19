@@ -101,4 +101,11 @@ describe('CI ingest token by owner', () => {
     const svc = new CiIngestService(container as never, { warn: vi.fn() });
     await expect(svc.refresh('w')).rejects.toBeInstanceOf(ConfigError);
   });
+  it('names the missing work token when every installation is a work one', async () => {
+    vi.spyOn(CiRunsRepository.prototype, 'listGhaInstallations').mockResolvedValue([inst('SkillsTown/app')] as never);
+    const container = { db: {}, githubActions: async () => { throw new WorkConfigError('GITHUB_TOKEN_WORK'); } };
+    const svc = new CiIngestService(container as never, { warn: vi.fn() });
+    // expected: the real cause (work token missing) surfaces, not "GitHub did not answer"
+    await expect(svc.refresh('w')).rejects.toBeInstanceOf(WorkConfigError);
+  });
 });

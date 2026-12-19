@@ -40,6 +40,7 @@ export class CiIngestService {
     const installations = await this.repo.listGhaInstallations(workspaceId);
     if (installations.length === 0) return result;
     const failed: string[] = [];
+    let workConfigError: WorkConfigError | undefined;
     for (const inst of installations) {
       try {
         // A missing personal token is a setup error (ConfigError): let it surface.
@@ -48,13 +49,16 @@ export class CiIngestService {
       } catch (err) {
         // A missing work token only breaks work installations: skip them, keep refreshing personal ones.
         if (err instanceof ConfigError && !(err instanceof WorkConfigError)) throw err;
+        if (err instanceof WorkConfigError) workConfigError ??= err;
         // Does not fit `rejected` (needs a run id): log without secrets and go on.
         this.log.warn({ repo: inst.repo, status: statusOf(err) }, 'CI refresh skipped an installation');
-        failed.push(`${inst.repo} (${statusOf(err) ?? 'no response'})`);
+        failed.push(`${inst.repo} (${err instanceof WorkConfigError ? 'work token missing' : (statusOf(err) ?? 'no response')})`);
       }
     }
     // Nothing could be read at all: an "0 new runs" answer would hide a bad token or missing rights.
     if (failed.length === installations.length) {
+      // Every installation failed and one was a missing work token: name the real cause, not "GitHub did not answer".
+      if (workConfigError) throw workConfigError;
       throw new ExternalServiceError(`GitHub refused or did not answer for: ${[...new Set(failed)].join(', ')}`);
     }
     return result;
