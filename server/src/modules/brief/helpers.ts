@@ -8,6 +8,7 @@ import {
   type BriefSpecUsed,
   type PrBriefResponse,
 } from '@devdigest/shared/contracts/brief-api.js';
+import type { WorkProfile } from '@devdigest/shared/contracts/work-profile.js';
 import type { Intent, PrBrief } from '@devdigest/shared/contracts/brief.js';
 import type { ResolvedProjectDoc } from '@devdigest/shared/contracts/project-context.js';
 import { BRIEF_BUDGET_TOKENS, LOG_PREFIX } from './constants.js';
@@ -55,6 +56,9 @@ export interface BuildMetaInput {
   generatedAt: string;
   provider: string;
   model: string;
+  /** Absent only for callers that predate the work profile. */
+  profile?: WorkProfile;
+  remappedFrom?: { provider: string; model: string } | null;
   attempts: number;
   /** Counted tokens of the first request. */
   inputTokens: number;
@@ -72,6 +76,8 @@ export function buildMeta(i: BuildMetaInput): BriefMeta {
     generated_at: i.generatedAt,
     provider: i.provider,
     model: i.model,
+    ...(i.profile === undefined ? {} : { profile: i.profile }),
+    ...(i.remappedFrom === undefined ? {} : { remapped_from: i.remappedFrom }),
     attempts: i.attempts,
     input_tokens: i.inputTokens,
     budget_tokens: BRIEF_BUDGET_TOKENS,

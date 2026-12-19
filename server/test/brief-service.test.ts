@@ -34,6 +34,17 @@ function setup(o: Opts = {}) {
   const github = { getIssue: vi.fn(async () => ({ number: 7, title: 'Issue', body: 'x'.repeat(5000), state: 'open' })) };
   const container = new Container(loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv), {} as Db, {
     llm: { openai: o.llm ?? mock },
+    // A ctx-routed llm() asks the work profile; no owners configured = personal.
+    workProfile: {
+      tokenClassFor: async () => 'personal',
+      resolveRoute: async (configured: { provider: 'openai' | 'anthropic' | 'openrouter'; model: string }) => ({
+        profile: 'personal',
+        provider: configured.provider,
+        model: configured.model,
+        remappedFrom: null,
+        reason: null,
+      }),
+    } as never,
     github: github as never,
     tokenizer: { count: o.count ?? ((s: string) => Math.ceil(s.length / 4)) },
   });

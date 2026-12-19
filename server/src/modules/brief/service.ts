@@ -4,7 +4,8 @@ import { BriefModelOutput, type PrBriefResponse } from '@devdigest/shared/contra
 import type { CachedBrief } from '@devdigest/shared/contracts/brief-api.js';
 import type { ResolvedProjectDoc } from '@devdigest/shared/contracts/project-context.js';
 import type { Container } from '../../platform/container.js';
-import { AppError, ConfigError, ExternalServiceError, NotFoundError, ValidationError } from '../../platform/errors.js';
+import { AppError, ConfigError, ExternalServiceError, NotFoundError, ValidationError, WorkConfigError, WorkProfileViolationError } from '../../platform/errors.js';
+import { routeOf, routeOfError, type LlmRoute } from '../../platform/llm-routing.js';
 import type { PullRow } from '../../db/rows.js';
 import { MAX_ISSUE_BODY_CHARS } from '../intent/constants.js';
 import { BlastService } from '../blast/service.js';
@@ -129,6 +130,7 @@ export class BriefService {
       missing: [] as BriefLog['missing'],
       dropped: { risk_file_refs: 0, risks: 0, review_focus: 0 },
     };
+    let route: LlmRoute | undefined;
     let ok = false;
     let failure: string | undefined;
     try {
@@ -147,19 +149,39 @@ export class BriefService {
       const choice = await this.deps.resolveModel(ws);
       st.provider = choice.provider;
       st.model = choice.model;
+      // The repo is loaded first: its owner decides the route (work profile).
+      const repoRow = await this.deps.reviewRepo.getRepo(pull.repoId);
+      if (!repoRow) throw new NotFoundError('Repository not found');
       let llm;
       try {
-        llm = await this.container.llm(choice.provider);
+        llm = await this.container.llm(choice.provider, {
+          workspaceId: ws,
+          repos: [
+            {
+              owner: repoRow.owner,
+              fullName: `${repoRow.owner}/${repoRow.name}`,
+              forkParentOwner: repoRow.forkParentOwner ?? null,
+              forkCheck: repoRow.forkCheck,
+            },
+          ],
+          model: choice.model,
+          tier: 'cheap',
+        });
       } catch (e) {
-        if (e instanceof ConfigError) {
+        route = routeOfError(e);
+        // Work-profile errors carry their own message; only a plain missing key is rewritten.
+        if (e instanceof ConfigError && !(e instanceof WorkConfigError) && !(e instanceof WorkProfileViolationError)) {
           throw new ConfigError(`No API key for ${choice.provider} (Risk Brief model). Add it in Settings.`);
         }
         throw e;
       }
+      route = routeOf(llm);
+      if (route) {
+        st.provider = route.provider;
+        st.model = route.model;
+      }
 
       // 5. Facts, each best-effort.
-      const repoRow = await this.deps.reviewRepo.getRepo(pull.repoId);
-      if (!repoRow) throw new NotFoundError('Repository not found');
       const fileFacts = buildFileFacts(files);
       const intent = await this.safe<Intent | null>(
         async () => (await this.deps.reviewRepo.getIntent(pull.id)) ?? null,
@@ -219,7 +241,7 @@ export class BriefService {
       let result;
       try {
         result = await llm.completeStructured({
-          model: choice.model,
+          model: route?.model ?? choice.model,
           schema: BriefModelOutput,
           schemaName: 'BriefModelOutput',
           messages: prompt.messages,
@@ -255,8 +277,10 @@ export class BriefService {
       const meta = buildMeta({
         headSha: pull.headSha,
         generatedAt: this.deps.now().toISOString(),
-        provider: choice.provider,
-        model: choice.model,
+        provider: route?.provider ?? choice.provider,
+        model: route?.model ?? choice.model,
+        profile: route?.profile ?? 'personal',
+        remappedFrom: route?.remappedFrom ?? null,
         attempts: summary.attempts || result.attempts,
         inputTokens: prompt.inputTokens,
         missing: facts.missing,
@@ -337,7 +361,7 @@ export class BriefService {
     if (!ref) return null;
     return this.safe<BriefLinkedIssue | null>(
       async () => {
-        const github = await this.container.github();
+        const github = await this.container.github(ref.owner);
         const issue = await github.getIssue({ owner: ref.owner, name: ref.name }, ref.number);
         return {
           number: issue.number,
