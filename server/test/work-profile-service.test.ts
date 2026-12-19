@@ -1,0 +1,94 @@
+import { describe, it, expect } from 'vitest';
+import { WORK_MODEL_DEFAULTS, type WorkModels } from '@devdigest/shared';
+import { WorkProfileService } from '../src/modules/work-profile/service.js';
+import type { RepoSubject } from '../src/modules/work-profile/helpers.js';
+
+function fake(state: { owners: string[]; models?: WorkModels; repos?: RepoSubject[] }) {
+  const calls = { forkInfo: 0 };
+  const repo = {
+    workOwnersAllWorkspaces: async () => state.owners.map((o) => o.toLowerCase()),
+    workSettings: async () => ({ owners: state.owners, models: state.models ?? WORK_MODEL_DEFAULTS }),
+    forkInfo: async (_ws: string, names: string[]) => {
+      calls.forkInfo++;
+      return (state.repos ?? []).filter((r) => names.includes(r.fullName));
+    },
+  };
+  return { svc: new WorkProfileService(undefined as never, repo), calls };
+}
+
+const cfg = { provider: 'openrouter' as const, model: 'deepseek/x' };
+const ctx = (repos: RepoSubject[], tier: 'review' | 'cheap' = 'review') => ({
+  workspaceId: 'w',
+  repos,
+  model: 'deepseek/x',
+  tier,
+});
+
+describe('WorkProfileService', () => {
+  it('empty owners: configured model unchanged, no DB lookup (AC-4)', async () => {
+    const { svc, calls } = fake({ owners: [] });
+    const r = await svc.resolveRoute(cfg, ctx([{ owner: 'SkillsTown', fullName: 'SkillsTown/a' }]));
+    expect(r).toMatchObject({ profile: 'personal', provider: 'openrouter', model: 'deepseek/x', remappedFrom: null });
+    expect(calls.forkInfo).toBe(0);
+  });
+
+  it('owner match remaps openrouter to the review default', async () => {
+    const { svc } = fake({ owners: ['SkillsTown'] });
+    const r = await svc.resolveRoute(cfg, ctx([{ owner: ' skillstown', fullName: 'skillstown/a' }]));
+    expect(r).toMatchObject({ profile: 'work', provider: 'anthropic', model: 'claude-sonnet-5-5' });
+    expect(r.remappedFrom).toEqual({ provider: 'openrouter', model: 'deepseek/x' });
+  });
+
+  it('anthropic agent keeps its model in work context', async () => {
+    const { svc } = fake({ owners: ['acme'] });
+    const r = await svc.resolveRoute({ provider: 'anthropic', model: 'claude-opus-5-5' }, ctx([{ owner: 'acme', fullName: 'acme/a' }]));
+    expect(r).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-5', remappedFrom: null });
+  });
+
+  it('cheap tier uses the cheap default; custom work_models respected', async () => {
+    const { svc } = fake({ owners: ['acme'], models: { review: 'r1', cheap: 'c1' } });
+    const subj = [{ owner: 'acme', fullName: 'acme/a' }];
+    expect((await svc.resolveRoute(cfg, ctx(subj, 'cheap'))).model).toBe('c1');
+    expect((await svc.resolveRoute(cfg, ctx(subj, 'review'))).model).toBe('r1');
+  });
+
+  it('fork info is read from the repo row when missing (fork parent match)', async () => {
+    const { svc, calls } = fake({
+      owners: ['acme'],
+      repos: [{ owner: 'me', fullName: 'me/fk', forkCheck: 'fork', forkParentOwner: 'ACME' }],
+    });
+    const r = await svc.classify('w', [{ owner: 'me', fullName: 'me/fk' }]);
+    expect(r.profile).toBe('work');
+    expect(calls.forkInfo).toBe(1);
+  });
+
+  it('personal when the row says not_fork; work with reason when row missing or pending', async () => {
+    const { svc } = fake({
+      owners: ['acme'],
+      repos: [
+        { owner: 'me', fullName: 'me/ok', forkCheck: 'not_fork' },
+        { owner: 'me', fullName: 'me/p', forkCheck: 'pending' },
+      ],
+    });
+    expect((await svc.classify('w', [{ owner: 'me', fullName: 'me/ok' }])).profile).toBe('personal');
+    expect((await svc.classify('w', [{ owner: 'me', fullName: 'me/p' }])).reason).toMatch(/not checked/);
+    const gone = await svc.classify('w', [{ owner: 'me', fullName: 'me/gone' }]);
+    expect(gone.profile).toBe('work');
+    expect(gone.reason).toBeTruthy();
+  });
+
+  it('no repos (manual eval case) is personal', async () => {
+    const { svc } = fake({ owners: ['acme'] });
+    expect((await svc.resolveRoute(cfg, ctx([]))).profile).toBe('personal');
+  });
+
+  it('reads settings again on every call (AC-3)', async () => {
+    const state = { owners: [] as string[] };
+    const { svc } = fake(state);
+    const subj = [{ owner: 'acme', fullName: 'acme/a', forkCheck: 'not_fork' as const }];
+    expect((await svc.resolveRoute(cfg, ctx(subj))).profile).toBe('personal');
+    state.owners = ['acme'];
+    expect((await svc.resolveRoute(cfg, ctx(subj))).profile).toBe('work');
+    expect(await svc.tokenClassFor('ACME')).toBe('work');
+  });
+});
