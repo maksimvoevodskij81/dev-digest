@@ -5,7 +5,7 @@ import type {
   EvalRunAllResult,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import type { Container } from '../../platform/container.js';
-import type { LlmContext } from '../../platform/llm-routing.js';
+import { NO_REPO_DATA, type LlmContext } from '../../platform/llm-routing.js';
 import type { Db, DbExecutor, DbTx } from '../../db/client.js';
 import { AppError, ConfigError, NotFoundError } from '../../platform/errors.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
@@ -155,7 +155,7 @@ export class EvalBatchService {
       deps.keyCheck ??
       (async (provider, ctx) => {
         try {
-          await (container.llm(provider, ctx) as Promise<LLMProvider> | LLMProvider);
+          await (container.llm(provider, ctx ?? NO_REPO_DATA) as Promise<LLMProvider> | LLMProvider);
           return true;
         } catch (err) {
           if (err instanceof ConfigError) return false;

@@ -6,7 +6,7 @@ import type {
   EvalRunEstimate,
 } from '@devdigest/shared/contracts/eval-pipeline.js';
 import type { Container } from '../../platform/container.js';
-import { routeOf, routeOfError, type LlmContext, type LlmRoute } from '../../platform/llm-routing.js';
+import { NO_REPO_DATA, routeOf, routeOfError, type LlmContext, type LlmRoute } from '../../platform/llm-routing.js';
 import { ConfigError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import {
   EvalRepository,
@@ -75,7 +75,7 @@ export class EvalEstimateService {
 
   constructor(container: Container, deps: EvalEstimateServiceDeps = {}) {
     this.repo = deps.repo ?? new EvalRepository(container.db);
-    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx));
+    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx ?? NO_REPO_DATA));
   }
 
   async estimate(ws: string, owner: OwnerRef, query: EvalEstimateQuery = {}): Promise<EvalRunEstimate> {

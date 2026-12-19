@@ -43,7 +43,7 @@ export class CiIngestService {
     for (const inst of installations) {
       try {
         // A missing token is a setup error (ConfigError), not a per-installation one: let it surface.
-        const actions = await this.container.githubActions(inst.repo.split('/')[0]);
+        const actions = await this.container.githubActions(inst.repo.split('/')[0] ?? '');
         await this.refreshInstallation(workspaceId, inst, actions, result);
       } catch (err) {
         if (err instanceof ConfigError) throw err;

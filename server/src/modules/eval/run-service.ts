@@ -18,7 +18,7 @@ import {
   ValidationError,
   WorkConfigError,
 } from '../../platform/errors.js';
-import { routeOf, routeOfError, type LlmContext } from '../../platform/llm-routing.js';
+import { NO_REPO_DATA, routeOf, routeOfError, type LlmContext } from '../../platform/llm-routing.js';
 import {
   EvalRepository,
   type OwnerRef,
@@ -178,7 +178,7 @@ export class EvalRunService {
           job().catch((err) => this.logger?.error({ err: safeErrorMessage(err) }, 'eval: background run crashed'));
         });
       });
-    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx));
+    this.llmFor = deps.llm ?? ((p, ctx) => container.llm(p, ctx ?? NO_REPO_DATA));
     this.agents = deps.agents ?? container.agentsRepo;
     this.logger = deps.logger;
     this.timeoutMs = deps.timeoutMs ?? EXECUTION_TIMEOUT_MS;

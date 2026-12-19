@@ -9,6 +9,7 @@ import type {
   ReviewStrategy,
 } from '@devdigest/shared';
 import type { AgentSkillCounts } from '@devdigest/shared/contracts/skills.js';
+import { NO_REPO_DATA } from '../../platform/llm-routing.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import type { DbExecutor } from '../../db/client.js';
 import { AgentsRepository } from './repository.js';
@@ -225,7 +226,7 @@ export class AgentsService {
    */
   async listModels(provider: Provider): Promise<ModelInfo[]> {
     try {
-      const llm = await this.container.llm(provider);
+      const llm = await this.container.llm(provider, NO_REPO_DATA);
       return await llm.listModels();
     } catch {
       return [];

@@ -29,6 +29,7 @@ import { PriceBook } from './price-book.js';
 import { ConfigError, WorkConfigError, WorkProfileViolationError } from './errors.js';
 import { WorkProfileService } from '../modules/work-profile/service.js';
 import {
+  NO_REPO_DATA,
   RoutedLlmProvider,
   isRoutingContext,
   withRoute,
@@ -225,17 +226,17 @@ export class Container {
     return token;
   }
 
-  private async classFor(owner?: string): Promise<TokenClass> {
-    return owner === undefined ? 'personal' : this.workProfile.tokenClassFor(owner);
+  private async classFor(owner: string): Promise<TokenClass> {
+    return this.workProfile.tokenClassFor(owner);
   }
 
-  /** `owner` omitted = today's behaviour (personal token); optional until all call sites pass it. */
-  async github(owner?: string): Promise<GitHubClient> {
+  /** `owner` is required: the token class (personal / work) is chosen by the repo owner. */
+  async github(owner: string): Promise<GitHubClient> {
     if (this.overrides.github) return this.overrides.github;
     return this.githubForClass(await this.classFor(owner));
   }
 
-  async githubActions(owner?: string): Promise<GitHubActionsClient> {
+  async githubActions(owner: string): Promise<GitHubActionsClient> {
     if (this.overrides.githubActions) return this.overrides.githubActions;
     const cls = await this.classFor(owner);
     const cached = this.githubActionsCache.get(cls);
@@ -258,13 +259,13 @@ export class Container {
   }
 
   /**
-   * Resolve an LLM provider by id. Without `ctx` (or with NO_REPO_DATA) it is the plain,
+   * Resolve an LLM provider by id. With NO_REPO_DATA it is the plain,
    * cached provider. With a repo context the work profile decides the route; the guard
    * runs before any adapter is built or any override is looked up (AC-16).
    */
   async llm(
     id: 'openai' | 'anthropic' | 'openrouter',
-    ctx?: LlmContext | NoRepoData,
+    ctx: LlmContext | NoRepoData,
   ): Promise<LLMProvider> {
     if (!isRoutingContext(ctx)) return this.plainLlm(id);
     const route = await this.routeFor({ provider: id, model: ctx.model }, ctx);
@@ -358,7 +359,7 @@ export class Container {
     return new AnthropicProvider(key);
   }
 
-  async embedder(ctx?: LlmContext | NoRepoData): Promise<Embedder> {
+  async embedder(ctx: LlmContext | NoRepoData): Promise<Embedder> {
     // Embeddings go to OpenAI, which work repo data must never reach (AC-16, EC-13).
     // Checked before the override lookup so tests cannot bypass the guard.
     if (isRoutingContext(ctx)) {
@@ -382,7 +383,7 @@ export class Container {
       throw new ConfigError('Embeddings are disabled (set EMBEDDINGS_ENABLED=true to enable memory/RAG)');
     }
     if (this._embedder) return this._embedder;
-    const openai = await this.llm('openai');
+    const openai = await this.llm('openai', NO_REPO_DATA);
     this._embedder = new OpenAIEmbedder(openai);
     return this._embedder;
   }
