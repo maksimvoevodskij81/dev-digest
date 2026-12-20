@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
-import messages from "../../../messages/en/externalFindings.json";
+import messages from "../../../../../../../../../../messages/en/externalFindings.json";
 import { AddToSkillButton } from "./AddToSkillButton";
 import { appendToBody } from "./helpers";
 

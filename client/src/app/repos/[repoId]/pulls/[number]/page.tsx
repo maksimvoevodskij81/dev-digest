@@ -16,7 +16,6 @@ import { FindingsTab } from "./_components/FindingsTab";
 import { DiffTab } from "./_components/DiffTab";
 import RunTraceDrawer from "@/components/run-trace-drawer";
 import { usePullDetail, usePulls } from "../../../../../lib/hooks";
-import { useImportOnOpen } from "../../../../../lib/hooks/external-findings";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBrief } from "../../../../../lib/hooks/brief";
 import { usePrNavigation } from "./_hooks/usePrNavigation";
@@ -40,8 +39,6 @@ export default function PRDetailPage() {
 
   const isLoading = pullsLoading || (prId != null && detailLoading);
   const { data: reviews, refetch: refetchReviews } = usePrReviews(prId);
-  // One import of GitHub review comments when the PR id is known (not a GET side effect).
-  const importOnOpen = useImportOnOpen(prId);
 
   // Live run tracking is SERVER-SOURCED (agent_runs status='running'): survives
   // navigation AND reload, and self-clears via polling when runs finish.
@@ -160,10 +157,6 @@ export default function PRDetailPage() {
             onDelete={(id) => {
               if (window.confirm("Delete this run from history? (its logs are removed too)"))
                 deleteRun.mutate(id);
-            }}
-            openImport={{
-              isPending: importOnOpen.isPending,
-              error: importOnOpen.isError ? importOnOpen.error.message : null,
             }}
             onRunDone={() => {
               invalidateActiveRuns();

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Icon, Badge, Button, SectionLabel } from "@devdigest/ui";
 import { useImportComments } from "@/lib/hooks/external-findings";
 import { RunStatus } from "../RunStatus";
@@ -25,8 +26,6 @@ interface FindingsTabProps {
   onOpenTrace: (id: string) => void;
   onDelete: (id: string) => void;
   onRunDone: () => void;
-  /** State of the import started when the page opened (page-owned). */
-  openImport?: { isPending: boolean; error: string | null };
 }
 
 export function FindingsTab({
@@ -43,8 +42,8 @@ export function FindingsTab({
   onOpenTrace,
   onDelete,
   onRunDone,
-  openImport,
 }: FindingsTabProps) {
+  const te = useTranslations("externalFindings.tab");
   const importComments = useImportComments(prId);
   const { mutate: runImport } = importComments;
   const handleImport = useCallback(() => runImport(), [runImport]);
@@ -147,9 +146,9 @@ export function FindingsTab({
 
       <SectionLabel
         icon="AlertOctagon"
-        right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>grouped by source · newest first</span>}
+        right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>{te("groupedHint")}</span>}
       >
-        Review runs
+        {te("reviewRuns")}
       </SectionLabel>
       {prId && (
         <SourceGroups
@@ -160,8 +159,8 @@ export function FindingsTab({
           agentRunning={reviewRunning || liveRunIds.length > 0}
           targetRunId={target?.runId ?? null}
           targetNonce={target?.n ?? 0}
-          importPending={!!openImport?.isPending || importComments.isPending}
-          importError={importComments.isError ? importComments.error.message : (openImport?.error ?? null)}
+          importPending={importComments.isPending}
+          importError={importComments.isError ? importComments.error.message : null}
           onImport={handleImport}
         />
       )}

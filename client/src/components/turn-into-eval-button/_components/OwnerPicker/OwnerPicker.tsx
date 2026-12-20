@@ -4,10 +4,10 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { useAgents } from "../../lib/hooks/agents";
-import { useSkills } from "../../lib/hooks/skills";
-import type { EvalDraftOwner } from "../../lib/hooks/eval";
-import { parseOwnerValue, ownerValue } from "./helpers";
+import { useAgents } from "@/lib/hooks/agents";
+import { useSkills } from "@/lib/hooks/skills";
+import type { EvalDraftOwner } from "@/lib/hooks/eval";
+import { parseOwnerValue, ownerValue } from "../../helpers";
 
 export function OwnerPicker({ findingId, onPick }: { findingId: string; onPick: (o: EvalDraftOwner) => void }) {
   const t = useTranslations("externalFindings.owner");

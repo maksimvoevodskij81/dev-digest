@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrFile, ReviewRecord, SmartDiff } from "@devdigest/shared";
 import prReview from "../../../../../../../../messages/en/prReview.json";
+import externalFindings from "../../../../../../../../messages/en/externalFindings.json";
 import shell from "../../../../../../../../messages/en/shell.json";
 
 const state = {
@@ -91,7 +92,7 @@ function renderTab() {
   const qc = new QueryClient();
   return render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell, externalFindings }}>
         <DiffTab prId="p1" filesCount={FILES.length} files={FILES} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -235,7 +236,7 @@ describe("DiffTab deep-link focus", () => {
   function tree(focus: { file: string; line: number | null }, qc: QueryClient) {
     return (
       <QueryClientProvider client={qc}>
-        <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+        <NextIntlClientProvider locale="en" messages={{ prReview, shell, externalFindings }}>
           <DiffTab prId="p1" filesCount={FILES.length} files={FILES} focus={focus} />
         </NextIntlClientProvider>
       </QueryClientProvider>

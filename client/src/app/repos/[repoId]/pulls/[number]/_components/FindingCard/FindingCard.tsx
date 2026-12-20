@@ -22,7 +22,7 @@ import type { FindingLinks } from "@devdigest/shared/contracts/external-findings
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "./constants";
 import { lineLabel, activeFlags } from "./helpers";
 import { TurnIntoEvalButton } from "@/components/turn-into-eval-button";
-import { AddToSkillButton } from "@/components/add-to-skill-button";
+import { AddToSkillButton } from "./_components/AddToSkillButton";
 import { isExternal, safeCommentUrl, sourceOf } from "@/lib/external-findings";
 import { githubBlobUrl } from "../../../../../../../lib/github-urls";
 import { s } from "./styles";
@@ -66,7 +66,21 @@ export function FindingCard({
 
   return (
     <div data-finding-id={f.id} style={s.card(!!focused, sevColor, muted)}>
-      <div onClick={() => setExpanded((e) => !e)} style={s.header}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onClick={() => setExpanded((e) => !e)}
+        onKeyDown={(e) => {
+          // Only the header itself toggles; Enter/Space on a nested link or button keeps its own job.
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setExpanded((x) => !x);
+          }
+        }}
+        style={s.header}
+      >
         <div style={s.badgeWrap}>
           <SeverityBadge severity={f.severity as Severity} compact />
         </div>

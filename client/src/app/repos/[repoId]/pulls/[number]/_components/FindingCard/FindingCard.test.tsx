@@ -92,6 +92,20 @@ describe("FindingCard (smoke, both themes)", () => {
     fireEvent.click(screen.getByText("Dismiss"));
     expect(onAction).toHaveBeenCalledWith("dismiss");
   });
+
+  it("header is keyboard-operable: Enter and Space toggle the details", () => {
+    renderWithIntl(<FindingCard f={FINDING} onAction={() => {}} />);
+    const header = screen.getByRole("button", { name: /Hardcoded Stripe secret key/ });
+    // collapsed on open: the Accept button is not rendered
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Accept")).not.toBeInTheDocument();
+    header.focus();
+    fireEvent.keyDown(header, { key: "Enter" });
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Accept")).toBeInTheDocument();
+    fireEvent.keyDown(header, { key: " " });
+    expect(header).toHaveAttribute("aria-expanded", "false");
+  });
 });
 
 describe("FindingCard - Turn into eval case", () => {

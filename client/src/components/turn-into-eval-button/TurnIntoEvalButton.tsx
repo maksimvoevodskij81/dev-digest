@@ -18,7 +18,7 @@ import { useEvalDraft, type EvalDraftOwner } from "../../lib/hooks/eval";
 import { isExternal } from "../../lib/external-findings";
 import { EvalCaseEditor } from "../eval-case-editor";
 import { sourceHrefFor } from "./helpers";
-import { OwnerPicker } from "./OwnerPicker";
+import { OwnerPicker } from "./_components/OwnerPicker";
 
 function EvalFlow({
   findingId,

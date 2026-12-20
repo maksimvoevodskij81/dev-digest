@@ -1,9 +1,6 @@
-/* AddToSkillButton - "Add to skill" action of a finding card (any source).
-   Click opens a modal: the server draft text (editable), a skill select, Save / Cancel.
-   Nothing is written until Save; Save sends one PUT /skills/:id with the new body and
-   `from_finding`. The modal is portalled to <body> because a decided FindingCard is muted
-   (opacity < 1 traps a fixed child in a stacking context, client/INSIGHTS.md). The text is
-   plain text in a textarea, never rendered as markdown. */
+/* AddToSkillModal - the editable draft + skill select of "Add to skill".
+   Portalled to <body>: a decided FindingCard is muted (opacity < 1 traps a fixed child
+   in a stacking context, client/INSIGHTS.md). The text is plain text, never markdown. */
 "use client";
 
 import React from "react";
@@ -11,27 +8,12 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button, Modal } from "@devdigest/ui";
-import { useFindingSkillDraft } from "../../lib/hooks/external-findings";
-import { useSkill, useSkills, useUpdateSkill } from "../../lib/hooks/skills";
-import { appendToBody } from "./helpers";
+import { useFindingSkillDraft } from "@/lib/hooks/external-findings";
+import { useSkill, useSkills, useUpdateSkill } from "@/lib/hooks/skills";
+import { appendToBody } from "../../helpers";
+import { s } from "./styles";
 
-const fieldStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "8px 10px",
-  borderRadius: 7,
-  border: "1px solid var(--border-strong)",
-  background: "var(--bg-elevated)",
-  color: "var(--text-primary)",
-  fontSize: 13,
-};
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontSize: 13,
-  fontWeight: 600,
-  marginBottom: 6,
-};
-
-function AddToSkillModal({ findingId, onClose }: { findingId: string; onClose: () => void }) {
+export function AddToSkillModal({ findingId, onClose }: { findingId: string; onClose: () => void }) {
   const t = useTranslations("externalFindings.addToSkill");
   const draft = useFindingSkillDraft(findingId, true);
   const skills = useSkills();
@@ -80,20 +62,20 @@ function AddToSkillModal({ findingId, onClose }: { findingId: string; onClose: (
     >
       {noSkills ? (
         <div>
-          <p style={{ fontSize: 13 }}>{t("createSkillFirst")}</p>
+          <p style={s.hint}>{t("createSkillFirst")}</p>
           <Link href="/skills">{t("createSkillLink")}</Link>
         </div>
       ) : (
         <>
-          <div style={{ marginBottom: 16 }}>
-            <label htmlFor={`add-skill-select-${findingId}`} style={labelStyle}>
+          <div style={s.fieldGroup}>
+            <label htmlFor={`add-skill-select-${findingId}`} style={s.label}>
               {t("skillLabel")}
             </label>
             <select
               id={`add-skill-select-${findingId}`}
               value={selectedId ?? ""}
               onChange={(e) => setSkillId(e.target.value)}
-              style={fieldStyle}
+              style={s.field}
             >
               {list.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -102,11 +84,11 @@ function AddToSkillModal({ findingId, onClose }: { findingId: string; onClose: (
               ))}
             </select>
           </div>
-          <label htmlFor={`add-skill-text-${findingId}`} style={labelStyle}>
+          <label htmlFor={`add-skill-text-${findingId}`} style={s.label}>
             {t("draftLabel")}
           </label>
           {draft.isLoading ? (
-            <div role="status" style={{ fontSize: 12 }}>
+            <div role="status" style={s.status}>
               {t("loadingDraft")}
             </div>
           ) : (
@@ -115,30 +97,17 @@ function AddToSkillModal({ findingId, onClose }: { findingId: string; onClose: (
               value={text}
               rows={8}
               onChange={(e) => setEdited(e.target.value)}
-              style={{ ...fieldStyle, resize: "vertical" }}
+              style={s.textarea}
             />
           )}
         </>
       )}
       {error && (
-        <div role="alert" style={{ fontSize: 12, marginTop: 10, color: "var(--crit)" }}>
+        <div role="alert" style={s.error}>
           {draft.isError && !update.isError ? t("draftError") : error.message}
         </div>
       )}
     </Modal>,
     document.body,
-  );
-}
-
-export function AddToSkillButton({ findingId, pending }: { findingId: string; pending?: boolean }) {
-  const t = useTranslations("externalFindings.addToSkill");
-  const [open, setOpen] = React.useState(false);
-  return (
-    <>
-      <Button kind="ghost" size="sm" icon="Plus" disabled={pending} onClick={() => setOpen(true)}>
-        {t("button")}
-      </Button>
-      {open && <AddToSkillModal findingId={findingId} onClose={() => setOpen(false)} />}
-    </>
   );
 }

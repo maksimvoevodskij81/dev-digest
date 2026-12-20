@@ -70,6 +70,10 @@
     "pick": "Choose an owner",
     "required": "Choose an owner for this external finding."
   },
+  "tab": {
+    "reviewRuns": "Review runs",
+    "groupedHint": "grouped by source · newest first"
+  },
   "links": {
     "evalCase": "Eval case exists",
     "skillNote": "Skill note: {name} v{version}"
