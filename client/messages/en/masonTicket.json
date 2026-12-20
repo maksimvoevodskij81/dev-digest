@@ -1,0 +1,70 @@
+{
+  "title": "Ticket {key}",
+  "crumb": "Mason",
+  "notFound": {
+    "title": "Ticket not found",
+    "body": "Mason has no ticket with this key."
+  },
+  "header": {
+    "kind": "Kind",
+    "route": "Route",
+    "stage": "Stage",
+    "parked": "Parked"
+  },
+  "stages": {
+    "title": "Stages",
+    "current": "current stage"
+  },
+  "park": {
+    "title": "Park reason"
+  },
+  "children": {
+    "title": "Children",
+    "empty": "No children yet.",
+    "id": "Id",
+    "repo": "Repo",
+    "childTitle": "Title",
+    "status": "Status",
+    "pr": "PR",
+    "dependsOn": "Depends on",
+    "none": "-"
+  },
+  "open": {
+    "title": "Open items",
+    "empty": "No open items.",
+    "id": "Id",
+    "kind": "Kind",
+    "child": "Child",
+    "createdAt": "Created at",
+    "files": "Files",
+    "choices": "Choices",
+    "depth": "Depth",
+    "none": "-"
+  },
+  "decided": {
+    "title": "Decided, not handled yet",
+    "empty": "None."
+  },
+  "tokens": {
+    "title": "Tokens",
+    "input": "Input",
+    "output": "Output",
+    "cacheRead": "Cache read",
+    "cacheWrite": "Cache write"
+  },
+  "traps": {
+    "title": "Traps",
+    "empty": "No traps.",
+    "code": "Code",
+    "say": "What it says",
+    "fix": "Fix"
+  },
+  "next": {
+    "title": "Next step",
+    "none": "No next step.",
+    "paid": "Paid step",
+    "free": "Free step",
+    "copy": "Copy command",
+    "copied": "Copied"
+  }
+}

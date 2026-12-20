@@ -1,0 +1,116 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { MasonTicket } from "@devdigest/shared/contracts/mason";
+import masonTicket from "../../../../../../../messages/en/masonTicket.json";
+import masonCommon from "../../../../../../../messages/en/masonCommon.json";
+import { ApiError } from "@/lib/api";
+
+const h = vi.hoisted(() => ({ q: {} as Record<string, unknown>, refresh: vi.fn() }));
+
+vi.mock("@/components/app-shell", () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q }));
+
+import { MasonTicketView } from "./MasonTicketView";
+
+const XSS = "<img src=x onerror=alert(1)>";
+
+const TICKET: MasonTicket = {
+  schema: "explain.v1",
+  key: "ABC-1",
+  kind: "feature",
+  route: "full",
+  stage: "build",
+  stages: ["refine", "plan", "build", "review"],
+  park: "waiting for owner",
+  children: [
+    { id: "c1", repo: "org/api", title: "Add endpoint", status: "open", pr: 42, dependsOn: [] },
+    { id: "c2", repo: "org/web", title: XSS, status: "blocked", pr: null, dependsOn: ["c1"] },
+  ],
+  open: [
+    { id: "q-1", kind: "question", child: "c1", title: XSS, createdAt: "2026-12-19T10:00:00Z", files: ["src/a.ts"], choices: ["yes", "no"], depth: "deep" },
+  ],
+  decidedNotHandled: ["d-7"],
+  tokens: { input: 111, output: 222, cacheRead: 333, cacheWrite: 444 },
+  traps: [{ code: "T1", say: XSS, fix: "do the fix" }],
+  next: { command: "flow-engine build 'ABC-1'", paid: true, why: "Builds the child" },
+};
+
+function setup(ticketKey = "ABC-1") {
+  render(
+    <NextIntlClientProvider locale="en" messages={{ masonTicket, masonCommon }}>
+      <MasonTicketView ticketKey={ticketKey} />
+    </NextIntlClientProvider>,
+  );
+}
+
+const base = { data: undefined, error: null, isError: false, isFetching: false, dataUpdatedAt: 0, fetchStatus: "idle", refresh: h.refresh };
+
+beforeEach(() => {
+  h.q = { ...base, data: TICKET };
+});
+afterEach(cleanup);
+
+describe("MasonTicketView", () => {
+  it("renders every field as plain text and has no state-changing button", () => {
+    setup();
+    // header, stage trail with the current stage marked by text and aria-current
+    expect(screen.getByRole("heading", { name: "Ticket ABC-1" })).toBeInTheDocument();
+    const current = screen.getByText(/build \(current stage\)/);
+    expect(current).toHaveAttribute("aria-current", "step");
+    expect(screen.getByText("waiting for owner")).toBeInTheDocument();
+    // children table incl. PR number and "-" when no PR
+    const rows = screen.getAllByRole("row");
+    expect(within(rows[1]!).getByText("42")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("c1")).toBeInTheDocument();
+    // open item, decided, tokens, trap
+    expect(screen.getByText(/src\/a\.ts/)).toBeInTheDocument();
+    expect(screen.getByText(/yes \| no/)).toBeInTheDocument();
+    expect(screen.getByText("d-7")).toBeInTheDocument();
+    expect(screen.getByText("Cache write: 444")).toBeInTheDocument();
+    expect(screen.getByText("Fix: do the fix")).toBeInTheDocument();
+    // untrusted text stays text: no img element
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.getAllByText(XSS).length).toBe(2);
+    expect(screen.getByText(`What it says: ${XSS}`)).toBeInTheDocument();
+    // next step: paid label, command in <code>, why
+    expect(screen.getByText("Paid step")).toBeInTheDocument();
+    expect(screen.getByText("flow-engine build 'ABC-1'").tagName).toBe("CODE");
+    expect(screen.getByText("Builds the child")).toBeInTheDocument();
+    // only Refresh and Copy buttons
+    expect(screen.queryByRole("button", { name: /approve|run|reject/i })).toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Refresh", "Copy command"]);
+    expect(screen.getByRole("link", { name: "Back to the board" })).toHaveAttribute("href", "/mason");
+  });
+
+  it("copies the command, shows the free label and the no-next text", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    h.q = { ...base, data: { ...TICKET, next: { command: "flow-engine status", paid: false, why: "w" } } };
+    setup();
+    expect(screen.getByText("Free step")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy command" }));
+    // the exact command text goes to the clipboard
+    expect(writeText).toHaveBeenCalledWith("flow-engine status");
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+    cleanup();
+    h.q = { ...base, data: { ...TICKET, next: null } };
+    setup();
+    expect(screen.getByText("No next step.")).toBeInTheDocument();
+  });
+
+  it("shows not found without retry, and MasonErrorState for other errors", () => {
+    const err404 = new ApiError("x", 404, "not_found");
+    h.q = { ...base, data: undefined, error: err404, isError: true };
+    setup();
+    expect(screen.getByText("Ticket not found")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    cleanup();
+    h.q = { ...base, data: undefined, error: new ApiError("x", 503, "MASON_BUSY"), isError: true };
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Another run holds the ticket/);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+});
