@@ -65,7 +65,7 @@ export function MasonBoardView() {
                 onClick={() => setTab(k)}
                 style={s.tab(tab === k)}
               >
-                {t(`tabs.${k}`, { count: split[k].length })}
+                {t(`tabs.${k}`, { count: k === "archive" ? split.archive.length + split.oldFlow.length : split.active.length })}
               </button>
             ))}
           </div>

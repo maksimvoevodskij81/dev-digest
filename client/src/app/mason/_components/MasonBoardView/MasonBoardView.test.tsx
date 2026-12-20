@@ -127,7 +127,7 @@ describe("MasonBoardView", () => {
     setup();
     // active tab is selected: gate ticket and the non-old-flow warning only
     expect(screen.getByRole("tab", { name: "Active (1)" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Archive (1)" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: "Archive (3)" })).toHaveAttribute("aria-selected", "false");
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "TA-706" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "DONE-1" })).toBeNull();
@@ -137,8 +137,8 @@ describe("MasonBoardView", () => {
     expect(screen.queryByText(/old-flow folders/)).toBeNull();
 
     // archive tab: done ticket, collapsed old-flow list, no active ticket or warning
-    fireEvent.click(screen.getByRole("tab", { name: "Archive (1)" }));
-    expect(screen.getByRole("tab", { name: "Archive (1)" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "Archive (3)" }));
+    expect(screen.getByRole("tab", { name: "Archive (3)" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("link", { name: "DONE-1" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "TA-706" })).toBeNull();
     expect(screen.queryByText("1 skipped")).toBeNull();
