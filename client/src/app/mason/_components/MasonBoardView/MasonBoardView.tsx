@@ -1,0 +1,116 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Button, EmptyState, Skeleton } from "@devdigest/ui";
+import { AppShell } from "@/components/app-shell";
+import { MasonErrorState } from "@/components/mason-error-state";
+import { MasonRefreshBar } from "@/components/mason-refresh-bar";
+import { useMasonBoard } from "@/lib/hooks/mason";
+import { filterBoard, formatUsd, needsOwner, sortBoard, totalTokens, type MasonFilter } from "@/lib/mason";
+import { s } from "./styles";
+
+export function MasonBoardView() {
+  const t = useTranslations("masonBoard");
+  const common = useTranslations("masonCommon");
+  const [filter, setFilter] = React.useState<MasonFilter>("all");
+  const board = useMasonBoard();
+
+  const tickets = board.data ? filterBoard(sortBoard(board.data.tickets), filter) : [];
+  const skipped = board.data?.skipped ?? [];
+  const loaded = !board.isLoading && !board.isError && board.data;
+
+  return (
+    <AppShell crumb={[{ label: t("title") }]}>
+      <div style={s.page}>
+        <div style={s.head}>
+          <div style={{ flex: 1 }}>
+            <h1 style={s.title}>{t("title")}</h1>
+            <p style={s.subtitle}>{t("subtitle")}</p>
+          </div>
+          <Link href="/mason/inbox">{t("inboxLink")}</Link>
+        </div>
+
+        <div style={s.toolbar}>
+          <MasonRefreshBar onRefresh={board.refresh} isFetching={board.isFetching} dataUpdatedAt={board.dataUpdatedAt} />
+          <div role="group" aria-label={t("filter.label")} style={s.filters}>
+            <Button kind="secondary" size="sm" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+              {t("filter.all")}
+            </Button>
+            <Button kind="secondary" size="sm" aria-pressed={filter === "needs"} onClick={() => setFilter("needs")}>
+              {t("filter.needs")}
+            </Button>
+          </div>
+        </div>
+
+        {board.isError && <MasonErrorState error={board.error} onRetry={board.refresh} />}
+        {board.isLoading && (
+          <div aria-label={common("loading")} style={s.skeleton}>
+            <Skeleton height={40} />
+            <Skeleton height={40} />
+            <Skeleton height={40} />
+          </div>
+        )}
+
+        {loaded && board.data.tickets.length === 0 && (
+          <EmptyState icon="Workflow" title={t("empty.title")} body={t("empty.body")} />
+        )}
+        {loaded && board.data.tickets.length > 0 && tickets.length === 0 && (
+          <EmptyState icon="Workflow" title={t("emptyFilter.title")} body={t("emptyFilter.body")} />
+        )}
+
+        {loaded && tickets.length > 0 && (
+          <table style={s.table} aria-label={t("table.label")}>
+            <thead>
+              <tr>
+                <th scope="col" style={s.th}>{t("table.key")}</th>
+                <th scope="col" style={s.th}>{t("table.kind")}</th>
+                <th scope="col" style={s.th}>{t("table.stage")}</th>
+                <th scope="col" style={s.th}>{t("table.park")}</th>
+                <th scope="col" style={s.th}>{t("table.openItems")}</th>
+                <th scope="col" style={s.th}>{t("table.tokens")}</th>
+                <th scope="col" style={s.th}>{t("table.cost")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tickets.map((item) => {
+                const total = totalTokens(item.tokens);
+                return (
+                  <tr key={item.key}>
+                    <td style={s.td}>
+                      <Link href={`/mason/tickets/${encodeURIComponent(item.key)}`}>{item.key}</Link>
+                      {needsOwner(item) && <span style={s.badge}>{t("table.needsYou")}</span>}
+                    </td>
+                    <td style={s.td}>{item.kind}</td>
+                    <td style={s.td}>{item.stage}</td>
+                    <td style={s.td}>{item.park ?? "-"}</td>
+                    <td style={s.td}>{item.openItems}</td>
+                    <td
+                      style={s.td}
+                      title={item.tokens ? t("table.tokensTitle", { input: item.tokens.input, output: item.tokens.output }) : undefined}
+                    >
+                      {total === null ? "-" : total.toLocaleString("en-US")}
+                    </td>
+                    <td style={s.td}>{formatUsd(item.costUsd)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {loaded && skipped.length > 0 && (
+          <div>
+            <p style={s.skipped}>{t("skipped.summary", { count: skipped.length })}</p>
+            <ul style={s.skippedList}>
+              {skipped.map((k) => (
+                <li key={k.key}>{t("skipped.item", { key: k.key, reason: k.reason })}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

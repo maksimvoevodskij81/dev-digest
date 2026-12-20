@@ -1,0 +1,34 @@
+{
+  "title": "Mason",
+  "subtitle": "Tickets in the Mason flow, read only.",
+  "inboxLink": "Open the inbox",
+  "filter": {
+    "label": "Filter tickets",
+    "all": "All",
+    "needs": "Needs you"
+  },
+  "table": {
+    "label": "Mason tickets",
+    "key": "Ticket",
+    "kind": "Kind",
+    "stage": "Stage",
+    "park": "Parked",
+    "openItems": "Open items",
+    "tokens": "Tokens",
+    "cost": "Cost (at API prices)",
+    "needsYou": "Needs you",
+    "tokensTitle": "In {input}, out {output}"
+  },
+  "empty": {
+    "title": "No Mason tickets",
+    "body": "Mason has no tickets yet."
+  },
+  "emptyFilter": {
+    "title": "No ticket needs you",
+    "body": "Every ticket is running without you."
+  },
+  "skipped": {
+    "summary": "{count} skipped",
+    "item": "{key}: {reason}"
+  }
+}
