@@ -1,0 +1,7 @@
+# gitleaks config for CI: default rules, plus test files allowed (they hold fake keys on purpose, to test redaction).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "fake keys in unit tests"
+paths = ['''(^|/)test/.*\.test\.tsx?$''', '''\.test\.tsx?$''']
