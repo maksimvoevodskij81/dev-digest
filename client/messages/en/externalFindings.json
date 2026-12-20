@@ -46,7 +46,8 @@
     "noRun": "No agent has reviewed this pull request yet.",
     "noFindings": "The agents found no problems.",
     "nothingImported": "No comments were imported from {source}.",
-    "importFailed": "Import from {source} failed."
+    "importFailed": "Import from {source} failed.",
+    "noMatch": "No findings match the filter"
   },
   "addToSkill": {
     "button": "Add to skill",
@@ -60,7 +61,8 @@
     "draftError": "Could not load the draft.",
     "createSkillFirst": "Create a skill first",
     "createSkillLink": "Go to Skills",
-    "saved": "Added to {skill}"
+    "saved": "Added to {skill}",
+    "versionConflict": "The skill changed meanwhile - reload and try again"
   },
   "owner": {
     "label": "Owner of the eval case",

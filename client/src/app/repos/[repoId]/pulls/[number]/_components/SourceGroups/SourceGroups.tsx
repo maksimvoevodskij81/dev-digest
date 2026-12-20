@@ -7,7 +7,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState } from "@devdigest/ui";
 import type { ReviewRecord } from "@devdigest/shared";
-import { DEVDIGEST_SOURCE, sourceOf, type Decision } from "@/lib/external-findings";
+import { DEVDIGEST_SOURCE, countedFindings, sourceOf, type Decision } from "@/lib/external-findings";
 import { ReviewRunAccordion } from "../ReviewRunAccordion";
 import { SourceGroup } from "./_components/SourceGroup";
 import { SourceFilterBar } from "./_components/SourceFilterBar";
@@ -59,7 +59,7 @@ export function SourceGroups({
   const agentReviews = splitReviews(filtered).agent;
   const showAgents = sources.length === 0 || sources.includes(DEVDIGEST_SOURCE);
   const visibleExternal = externalSources.filter((src) => sources.length === 0 || sources.includes(src));
-  const agentCounts = countDecisions(agentReviews.flatMap((r) => r.findings));
+  const agentCounts = countDecisions(countedFindings(agentReviews));
   const hasAnyAgentReview = splitReviews(reviews).agent.length > 0;
 
   return (
@@ -114,6 +114,7 @@ export function SourceGroups({
           key={src}
           source={src}
           reviews={filtered.filter((r) => sourceOf(r) === src)}
+          unfilteredReviews={reviews.filter((r) => sourceOf(r) === src)}
           prId={prId}
           repoFullName={repoFullName}
           headSha={headSha}

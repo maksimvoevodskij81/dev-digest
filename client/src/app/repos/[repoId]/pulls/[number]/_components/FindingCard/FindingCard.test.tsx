@@ -93,18 +93,22 @@ describe("FindingCard (smoke, both themes)", () => {
     expect(onAction).toHaveBeenCalledWith("dismiss");
   });
 
-  it("header is keyboard-operable: Enter and Space toggle the details", () => {
-    renderWithIntl(<FindingCard f={FINDING} onAction={() => {}} />);
-    const header = screen.getByRole("button", { name: /Hardcoded Stripe secret key/ });
+  it("title is a real button that toggles the details; links stay outside it", () => {
+    renderWithIntl(<FindingCard f={{ ...FINDING, source: "copilot", html_url: "https://github.com/a/b/pull/1#c1" } as FindingRecord} onAction={() => {}} />);
+    const toggle = screen.getByRole("button", { name: /Hardcoded Stripe secret key/ });
+    // a native button: focusable and keyboard-operable without custom key handlers
+    expect(toggle.tagName).toBe("BUTTON");
     // collapsed on open: the Accept button is not rendered
-    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Accept")).not.toBeInTheDocument();
-    header.focus();
-    fireEvent.keyDown(header, { key: "Enter" });
-    expect(header).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Accept")).toBeInTheDocument();
-    fireEvent.keyDown(header, { key: " " });
-    expect(header).toHaveAttribute("aria-expanded", "false");
+    // no interactive element is nested in the toggle
+    expect(toggle.querySelector("a, button")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open on GitHub" }).closest("button")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 });
 

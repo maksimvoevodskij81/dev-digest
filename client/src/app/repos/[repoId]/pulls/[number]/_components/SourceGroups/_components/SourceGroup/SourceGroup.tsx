@@ -16,6 +16,7 @@ import { s } from "./styles";
 export function SourceGroup({
   source,
   reviews,
+  unfilteredReviews,
   prId,
   repoFullName,
   headSha,
@@ -27,6 +28,8 @@ export function SourceGroup({
   source: string;
   /** Reviews of THIS source only (already filtered); may be empty. */
   reviews: ReviewRecord[];
+  /** Reviews of this source before the filter; when set and different, an empty list means "no match". */
+  unfilteredReviews?: ReviewRecord[];
   prId: string;
   repoFullName?: string | null;
   headSha?: string | null;
@@ -46,6 +49,9 @@ export function SourceGroup({
   // Stored findings stay visible; a deleted-on-GitHub comment nobody decided on is hidden.
   const findings = reviews.flatMap((r) => r.findings).filter((f) => !isHiddenDeleted(f));
   const counts = countDecisions(findings);
+  const filterHidesAll =
+    !!unfilteredReviews &&
+    unfilteredReviews.flatMap((r) => r.findings).some((f) => !isHiddenDeleted(f));
   const reason = emptyReason(source, {
     hasRun: true,
     importStatus: status.data,
@@ -79,7 +85,11 @@ export function SourceGroup({
         </div>
       )}
       {findings.length === 0 ? (
-        !importPending && <div style={s.empty}>{te(EMPTY_KEY[reason], { source: sourceName })}</div>
+        !importPending && (
+          <div style={s.empty}>
+            {filterHidesAll ? te("empty.noMatch") : te(EMPTY_KEY[reason], { source: sourceName })}
+          </div>
+        )
       ) : (
         <div style={s.list}>
           {findings.map((f) => (

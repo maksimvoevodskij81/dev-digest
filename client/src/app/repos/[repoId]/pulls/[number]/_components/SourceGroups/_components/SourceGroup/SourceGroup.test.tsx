@@ -103,4 +103,17 @@ describe("SourceGroup", () => {
     rerender(ui({ reviews: [review([finding("a", { accepted_at: "t" })])] }));
     expect(screen.getByText(/0 open, 1 accepted/)).toBeInTheDocument();
   });
+
+  it("says no findings match the filter when the filter removed all findings of the group", () => {
+    const all = [review([finding("a")])];
+    render(ui({ reviews: [review([])], unfilteredReviews: all }));
+    // not the "nothing imported" text: the group has findings, the filter hides them
+    expect(screen.getByText("No findings match the filter")).toBeInTheDocument();
+    expect(screen.queryByText(/No comments were imported/)).toBeNull();
+  });
+
+  it("keeps the normal empty text when the group has no findings even without a filter", () => {
+    render(ui({ reviews: [], unfilteredReviews: [] }));
+    expect(screen.getByText(/No comments were imported from Copilot/)).toBeInTheDocument();
+  });
 });

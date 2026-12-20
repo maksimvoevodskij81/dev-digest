@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { decisionOf, isExternal, isHiddenDeleted, safeCommentUrl, sourceOf } from "./external-findings";
+import type { ReviewRecord } from "@devdigest/shared";
+import { countedFindings, decisionOf, isExternal, isHiddenDeleted, safeCommentUrl, sourceOf } from "./external-findings";
 
 const flags = (deleted: boolean) => ({ edited: false, outdated: false, deleted_on_github: deleted, body_cut: false });
 
@@ -56,5 +57,22 @@ describe("externalFindings.json", () => {
     for (const s of strings) {
       expect(s!.replace(/\{[a-z]+\}/g, "")).not.toMatch(/[{}]/);
     }
+  });
+});
+
+describe("countedFindings", () => {
+  const f = (id: string, over = {}) => ({ id, accepted_at: null, dismissed_at: null, flags: null, ...over });
+  const rev = (id: string, over: object, findings: unknown[]) =>
+    ({ id, kind: "review", agent_id: "a1", created_at: "2026-12-01T00:00:00Z", findings, ...over }) as unknown as ReviewRecord;
+
+  it("counts only the newest run per agent and skips undecided deleted comments", () => {
+    const out = countedFindings([
+      rev("old", { created_at: "2026-12-01T00:00:00Z" }, [f("o1"), f("o2")]),
+      rev("new", { created_at: "2026-12-02T00:00:00Z" }, [f("n1")]),
+      rev("other", { agent_id: "a2" }, [f("x1")]),
+      rev("cp", { source: "copilot", agent_id: null }, [f("c1"), f("c2", { flags: { deleted_on_github: true } }), f("c3", { flags: { deleted_on_github: true }, dismissed_at: "t" })]),
+    ]);
+    // old run of a1 is history; c2 is deleted and undecided (hidden); c3 was decided (kept)
+    expect(out.map((x) => x.id).sort()).toEqual(["c1", "c3", "n1", "x1"]);
   });
 });

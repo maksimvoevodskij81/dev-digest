@@ -66,27 +66,21 @@ export function FindingCard({
 
   return (
     <div data-finding-id={f.id} style={s.card(!!focused, sevColor, muted)}>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={expanded}
-        onClick={() => setExpanded((e) => !e)}
-        onKeyDown={(e) => {
-          // Only the header itself toggles; Enter/Space on a nested link or button keeps its own job.
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setExpanded((x) => !x);
-          }
-        }}
-        style={s.header}
-      >
+      <div style={s.header}>
         <div style={s.badgeWrap}>
           <SeverityBadge severity={f.severity as Severity} compact />
         </div>
         <div style={s.headerMain}>
           <div style={s.titleRow}>
-            <span style={s.title(muted, dismissed)}>{f.title}</span>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((e) => !e)}
+              style={s.toggle}
+            >
+              <span style={s.title(muted, dismissed)}>{f.title}</span>
+              <Icon.ChevronDown size={16} style={s.chevron(expanded)} />
+            </button>
             {external ? (
               <span style={s.sourceBadge}>{sourceName}</span>
             ) : (
@@ -116,7 +110,6 @@ export function FindingCard({
                 href={commentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
                 style={s.commentLink}
               >
                 {te("openOnGithub")}
@@ -125,7 +118,6 @@ export function FindingCard({
             {!external && <ConfidenceNum value={f.confidence} />}
           </div>
         </div>
-        <Icon.ChevronDown size={16} style={s.chevron(expanded)} />
       </div>
 
       {expanded && (

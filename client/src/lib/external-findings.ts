@@ -41,4 +41,31 @@ export function isHiddenDeleted(f: Pick<FindingRecord, "accepted_at" | "dismisse
   return f.flags?.deleted_on_github === true && decisionOf(f) === "open";
 }
 
+/**
+ * Reviews that count: every external review, plus only the newest `kind='review'` DevDigest
+ * review per agent (older runs of the same agent are history, not open findings).
+ */
+export function countedReviews(reviews: ReviewRecord[]): ReviewRecord[] {
+  const latest = new Map<string | null, ReviewRecord>();
+  const external: ReviewRecord[] = [];
+  for (const r of reviews) {
+    if (isExternal(r)) {
+      external.push(r);
+      continue;
+    }
+    if (r.kind !== "review") continue;
+    const key = r.agent_id ?? null;
+    const cur = latest.get(key);
+    if (!cur || new Date(r.created_at).getTime() > new Date(cur.created_at).getTime()) latest.set(key, r);
+  }
+  return [...latest.values(), ...external];
+}
+
+/** Findings shown in totals: counted reviews, without comments deleted on GitHub that nobody decided on. */
+export function countedFindings(reviews: ReviewRecord[]): FindingRecord[] {
+  return countedReviews(reviews)
+    .flatMap((r) => r.findings)
+    .filter((f) => !isHiddenDeleted(f));
+}
+
 export type { ReviewRecord };
