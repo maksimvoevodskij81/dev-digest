@@ -1,4 +1,4 @@
-import type { MasonErrorCode, MasonErrorDetails } from '../vendor/shared/contracts/mason.js';
+import type { MasonErrorCode, MasonErrorDetails } from '@devdigest/shared/contracts/mason.js';
 import { AppError } from './errors.js';
 
 /** Mason error code -> HTTP status (spec "Error to HTTP table"). */
