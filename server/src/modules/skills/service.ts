@@ -1,4 +1,5 @@
 import type { Skill } from '@devdigest/shared';
+import type { FindingSkillDraft } from '@devdigest/shared/contracts/external-findings.js';
 import type {
   SkillCreateInput,
   SkillImportPreview,
@@ -14,7 +15,9 @@ import { isUniqueViolation } from '../../platform/db-errors.js';
 import type { SkillsRepository } from './repository.js';
 import { INITIAL_SKILL_VERSION } from './constants.js';
 import {
+  buildFindingSkillDraft,
   buildImportPreview,
+  findingChangeNote,
   nextVersion,
   toSkillDto,
   toSkillListItem,
@@ -78,6 +81,17 @@ export class SkillsService {
         await this.assertNameFree(workspaceId, patch.name, id, tx);
       }
       const { bodyChanged, version } = nextVersion(existing, patch);
+      // from_finding only counts when the body changes; unknown finding -> 404, nothing written.
+      let origin: { changeNote: string; sourceFindingId: string } | undefined;
+      if (bodyChanged && patch.from_finding) {
+        const finding = await this.repo.getFindingInWorkspace(
+          workspaceId,
+          patch.from_finding.finding_id,
+          tx,
+        );
+        if (!finding) throw new NotFoundError('Finding not found');
+        origin = { changeNote: findingChangeNote(finding), sourceFindingId: finding.id };
+      }
       const updated = await this.repo.update(
         workspaceId,
         id,
@@ -90,10 +104,26 @@ export class SkillsService {
         },
         tx,
       );
-      if (bodyChanged) await this.repo.insertVersion(id, version, patch.body!, tx);
+      if (bodyChanged) await this.repo.insertVersion(id, version, patch.body!, tx, origin);
       return updated ?? existing;
     }).catch((err: unknown) => rethrowNameClash(err, patch.name ?? ''));
     return toSkillDto(row);
+  }
+
+  /** AC-71 — text to add to a skill, built from a finding. Writes nothing. */
+  async findingDraft(workspaceId: string, findingId: string): Promise<FindingSkillDraft> {
+    const f = await this.repo.getFindingInWorkspace(workspaceId, findingId);
+    if (!f) throw new NotFoundError('Finding not found');
+    const { text, change_note } = buildFindingSkillDraft({
+      id: f.id,
+      title: f.title,
+      rationale: f.rationale,
+      file: f.file,
+      startLine: f.startLine,
+      source: f.source,
+      htmlUrl: f.htmlUrl,
+    });
+    return { finding_id: f.id, source: f.source, text, change_note };
   }
 
   /** R6 — links and versions go with it (FK cascade). */

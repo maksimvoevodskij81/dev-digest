@@ -5,6 +5,7 @@ import * as t from '../../db/schema.js';
 import type { SkillRow, SkillVersionRow } from '../../db/rows.js';
 
 export type { SkillRow, SkillVersionRow };
+export type FindingRow = typeof t.findings.$inferSelect;
 
 /**
  * Skills data access: `skills` + `skill_versions` (+ a grouped read over
@@ -132,8 +133,28 @@ export class SkillsRepository {
     version: number,
     body: string,
     exec: DbExecutor = this.db,
+    origin?: { changeNote: string; sourceFindingId: string },
   ): Promise<void> {
-    await exec.insert(t.skillVersions).values({ skillId, version, body });
+    await exec.insert(t.skillVersions).values({
+      skillId,
+      version,
+      body,
+      ...(origin ? { changeNote: origin.changeNote, sourceFindingId: origin.sourceFindingId } : {}),
+    });
+  }
+
+  /** A finding of this workspace (review carries workspace_id); undefined otherwise. */
+  async getFindingInWorkspace(
+    workspaceId: string,
+    findingId: string,
+    exec: DbExecutor = this.db,
+  ): Promise<FindingRow | undefined> {
+    const [row] = await exec
+      .select({ finding: t.findings })
+      .from(t.findings)
+      .innerJoin(t.reviews, eq(t.reviews.id, t.findings.reviewId))
+      .where(and(eq(t.reviews.workspaceId, workspaceId), eq(t.findings.id, findingId)));
+    return row?.finding;
   }
 
   async listVersions(skillId: string): Promise<SkillVersionRow[]> {
