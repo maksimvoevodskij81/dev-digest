@@ -1,0 +1,123 @@
+import React from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { act, renderHook, render, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const get = vi.fn();
+vi.mock("../api", async (orig) => ({
+  ...(await orig<typeof import("../api")>()),
+  api: { get: (...a: unknown[]) => get(...a) },
+}));
+const notifyError = vi.fn();
+vi.mock("../toast", () => ({
+  ToastProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  notify: { error: (...a: unknown[]) => notifyError(...a) },
+}));
+vi.mock("../repo-context", () => ({
+  RepoProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+import { ApiError } from "../api";
+import { Providers } from "../providers";
+import { masonKeys, useMasonBoard, useMasonTicket } from "./mason";
+
+const board = { tickets: [], skipped: [] };
+
+function setup() {
+  const qc = new QueryClient();
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+  );
+  return { qc, wrapper };
+}
+
+beforeEach(() => {
+  get.mockReset();
+  notifyError.mockReset();
+  vi.useFakeTimers();
+});
+afterEach(() => vi.useRealTimers());
+
+describe("useMasonBoard", () => {
+  it("fetches once on mount and polls again after 30 s", async () => {
+    get.mockResolvedValue(board);
+    const { wrapper } = setup();
+    renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    // expected: one request on mount, to the board route
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith("/mason/board");
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    // expected: the 30 s tick adds a second request
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps one request in flight on an interval tick and on refresh()", async () => {
+    get.mockReturnValue(new Promise(() => {})); // never resolves
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    // expected: the tick did not start a second request
+    expect(get).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      void result.current.refresh();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // expected: refresh() did not cancel and restart the pending request
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("exposes an ApiError, does not retry and stops polling in the error state", async () => {
+    const err = new ApiError("boom", 502, "MASON_TIMEOUT");
+    get.mockRejectedValue(err);
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    // expected: the error is exposed as is, after one request only
+    expect(result.current.error).toBe(err);
+    expect(get).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    // expected: no polling while in error
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useMasonTicket", () => {
+  it("makes no request for a key that does not match the key pattern", async () => {
+    const { wrapper } = setup();
+    renderHook(() => useMasonTicket("abc"), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    // expected: disabled query, no request
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("requests a valid key under its own cache key", async () => {
+    get.mockResolvedValue({});
+    const { wrapper, qc } = setup();
+    renderHook(() => useMasonTicket("ABC-1"), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    // expected: one request to the ticket route; data sits under ["mason","ticket",key]
+    expect(get).toHaveBeenCalledWith("/mason/tickets/ABC-1");
+    expect(qc.getQueryData(masonKeys.ticket("ABC-1"))).toEqual({});
+  });
+});
+
+describe("global QueryCache.onError", () => {
+  it("does not toast a failing mason query (silentError)", async () => {
+    get.mockRejectedValue(new ApiError("down", 500, "MASON_CLI_ERROR"));
+    function Probe() {
+      useMasonBoard();
+      return null;
+    }
+    render(
+      <Providers>
+        <Probe />
+      </Providers>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    // expected: the request failed with a 5xx, yet no toast
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(notifyError).not.toHaveBeenCalled();
+  });
+});
