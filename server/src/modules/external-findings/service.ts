@@ -155,7 +155,7 @@ export class ExternalFindingsService {
 
     return this.container.db.transaction(async (tx) => {
       await this.repo.lockImport(tx, prId);
-      // A newer read already applied while this one waited: this snapshot is older, skip the write.
+      // A read that STARTED later already applied while this one waited: this snapshot is older, skip the write.
       const state = await this.repo.getState(workspaceId, prId, tx);
       if (state?.lastSuccessAt && state.lastSuccessAt.getTime() > attemptedAt.getTime()) {
         return (state.lastResult as ExternalImportResult | null) ?? {
@@ -195,13 +195,15 @@ export class ExternalFindingsService {
         skipped_by_author,
         truncated: fetched.truncated,
       };
-      // Only a full read counts as a success; a truncated one keeps the earlier success and result.
+      // lastSuccessAt is the read START of the applied snapshot, so the stale check above compares
+      // like with like. Only a full read counts as a success; a truncated one still reports its
+      // result (truncated: true) and clears the old error, but keeps the earlier success time.
       await this.repo.saveState(
         workspaceId,
         prId,
         fetched.truncated
-          ? { lastAttemptAt: attemptedAt }
-          : { lastAttemptAt: attemptedAt, lastSuccessAt: this.now(), lastError: null, lastResult: result },
+          ? { lastAttemptAt: attemptedAt, lastError: null, lastResult: result }
+          : { lastAttemptAt: attemptedAt, lastSuccessAt: attemptedAt, lastError: null, lastResult: result },
         tx,
       );
       return result;

@@ -259,17 +259,19 @@ describe('ExternalFindingsService poll: rate limit and limit', () => {
 });
 
 describe('ExternalFindingsService: truncated read and stale snapshot', () => {
-  it('a truncated read keeps last_success_at and last_result of an earlier full read', async () => {
+  it('a truncated read keeps last_success_at of an earlier full read but reports its own result', async () => {
     const f = fakeRepo();
     const full = new MockGitHubClient({ comments: [comment(1, 'Copilot')] });
     await new ExternalFindingsService({ github: async () => full, db } as unknown as Container, f.repo).importForPr('ws', 'pr1');
     const before = { success: f.stored.lastSuccessAt, result: f.stored.lastResult };
     const cut = new MockGitHubClient({ comments: [comment(1, 'Copilot'), comment(2, 'Copilot')], truncated: true });
     const r = await new ExternalFindingsService({ github: async () => cut, db } as unknown as Container, f.repo).importForPr('ws', 'pr1');
-    // expected: result says truncated, but the stored success time and result are those of the full read
+    // expected: the success time stays that of the full read; the status shows the truncated result, no error
     expect(r.truncated).toBe(true);
     expect(f.stored.lastSuccessAt).toBe(before.success);
-    expect(f.stored.lastResult).toBe(before.result);
+    expect(f.stored.lastResult).not.toBe(before.result);
+    expect((f.stored.lastResult as { truncated: boolean }).truncated).toBe(true);
+    expect(f.stored.lastError).toBeNull();
     expect(f.stored.lastAttemptAt).toBeInstanceOf(Date);
   });
 
@@ -301,6 +303,32 @@ describe('ExternalFindingsService: truncated read and stale snapshot', () => {
     gate.release();
     await first;
     // expected: the late, older snapshot was skipped; the newer text stays
+    expect(f.findings).toHaveLength(1);
+    expect(f.findings[0]!.rationale).toBe('new text');
+  });
+
+  it('a later-started import is not skipped when an earlier-started one finishes first', async () => {
+    const f = fakeRepo();
+    let tick = 0;
+    const now = () => new Date(Date.UTC(2026, 11, 20, 0, 0, tick++));
+    const gate = { release: () => {} };
+    const gateP = new Promise<void>((res) => (gate.release = res));
+    const oldGh = new MockGitHubClient({ comments: [comment(1, 'Copilot', { body: 'old text' })] });
+    const newGh = new MockGitHubClient({ comments: [comment(1, 'Copilot', { body: 'new text' })] });
+    const slow = newGh.listAllReviewComments.bind(newGh);
+    newGh.listAllReviewComments = async (...a) => {
+      const r = await slow(...a);
+      await gateP; // the later read waits until the earlier one has applied
+      return r;
+    };
+    const mk = (gh: MockGitHubClient) => new ExternalFindingsService({ github: async () => gh, db } as unknown as Container, f.repo, now);
+    const pollRead = mk(oldGh); // starts first (e.g. a poll)
+    const p1 = pollRead.importForPr('ws', 'pr1');
+    const p2 = mk(newGh).importForPr('ws', 'pr1'); // starts later (e.g. the Import button)
+    await p1; // the earlier-started read applies first
+    gate.release();
+    await p2;
+    // expected: the later-started read is applied, not skipped; the newest text wins
     expect(f.findings).toHaveLength(1);
     expect(f.findings[0]!.rationale).toBe('new text');
   });
