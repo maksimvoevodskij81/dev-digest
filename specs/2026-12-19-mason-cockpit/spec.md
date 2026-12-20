@@ -192,7 +192,7 @@ Existing building blocks (checked 2026-12-20): accept/dismiss routes (AC-31); ev
 | Open items of all tickets | Mason CLI `inbox --json` (new, additive, AC-43), plus `explain` per ticket for files and choices | as above |
 | Cost USD per ticket | `status --json` `costUsd` (the "at API prices" figure, notional on a subscription); `explain.tokens` has tokens only | AC-42 |
 | Approve / reject / run result | Mason CLI exit code and output | AC-15, AC-27 |
-| CLI path | setting or env `FLOW_ENGINE`, default `$HOME/flow-engine/bin/flow-engine` | AC-11 |
+| CLI path | env `FLOW_ENGINE` only (AC-9), default `$HOME/flow-engine/bin/flow-engine` | AC-11 |
 | `FLOW_HOME` | env `FLOW_HOME`, default `~/flow` (same rule as Mason) | AC-12 |
 | Phase 2 switch | non-secret setting, default off | AC-29 |
 | Finding id | DevDigest review DB; sent by Mason as path param | 404 (AC-31) |
