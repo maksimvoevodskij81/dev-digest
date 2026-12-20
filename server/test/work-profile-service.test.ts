@@ -14,7 +14,9 @@ function fake(state: { owners: string[]; models?: WorkModels; personalModels?: P
     }),
     forkInfo: async (_ws: string, names: string[]) => {
       calls.forkInfo++;
-      return (state.repos ?? []).filter((r) => names.includes(r.fullName));
+      // like the DB query: case-insensitive on fullName
+      const lower = names.map((n) => n.toLowerCase());
+      return (state.repos ?? []).filter((r) => lower.includes(r.fullName.toLowerCase()));
     },
   };
   return { svc: new WorkProfileService(undefined as never, repo), calls };
@@ -125,9 +127,9 @@ describe('WorkProfileService', () => {
     });
     const r = await svc.classify('w', [
       { owner: 'me', fullName: 'me/app', forkCheck: 'not_fork' },
-      { owner: 'colleague', fullName: 'colleague/api', ref: true },
+      { owner: 'Colleague', fullName: 'Colleague/API', ref: true },
     ]);
-    // expected: the stored fork root is a work owner, so the whole context is work
+    // expected: the stored fork root (stored as colleague/api, written as Colleague/API in the PR body) is a work owner, so the whole context is work
     expect(r.profile).toBe('work');
     // expected: one DB lookup for the reference
     expect(calls.forkInfo).toBe(1);
