@@ -258,6 +258,32 @@ describe('MasonService inbox', () => {
       await vi.advanceTimersByTimeAsync(10);
       expect(started).toHaveLength(2);
     });
+
+    it('stops the other worker when one explain fails with an infrastructure error', async () => {
+      const many = {
+        items: ['ABC-1', 'ABC-2', 'ABC-3', 'ABC-4', 'ABC-5'].map((t, n) => ({
+          id: `${t}-1`, ticket: t, kind: 'question', title: 't', createdAt: `2026-12-0${n + 1}T10:00:00Z`,
+        })),
+      };
+      const started: string[] = [];
+      let releaseSlow: (v: unknown) => void = () => undefined;
+      const cli: MasonCli = {
+        read(cmd: MasonReadCommand) {
+          if (cmd.cmd === 'inbox') return Promise.resolve(many);
+          if (cmd.cmd !== 'explain') return Promise.reject(new Error('unexpected'));
+          started.push(cmd.key);
+          // the first explain hangs a little, the second fails at once with a busy CLI
+          if (started.length === 1) return new Promise<unknown>((r) => (releaseSlow = r));
+          return Promise.reject(new MasonCliError('MASON_BUSY', 'busy'));
+        },
+      };
+      // expected: the inbox fails with the infrastructure error
+      expect(await codeOf(mk(cli).getInbox())).toBe('MASON_BUSY');
+      releaseSlow(ticket('ABC-1'));
+      await new Promise((r) => setTimeout(r, 10));
+      // expected: the hung worker finished its own read but started no new explain afterwards
+      expect(started).toHaveLength(2);
+    });
   });
 
   it.each(['MASON_NOT_INSTALLED', 'MASON_HOME_MISSING', 'MASON_TIMEOUT'] as const)(

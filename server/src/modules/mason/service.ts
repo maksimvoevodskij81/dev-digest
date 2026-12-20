@@ -122,6 +122,8 @@ export class MasonService {
     try {
       await Promise.race([work, deadline]);
     } finally {
+      // Stop the other workers too: after a worker throws (or the deadline passes) nothing new may start.
+      expired = true;
       clearTimeout(timer);
     }
     return new Map(tickets);

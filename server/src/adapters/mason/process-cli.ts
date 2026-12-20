@@ -78,6 +78,9 @@ function killGroup(pid: number | undefined): void {
 }
 
 /** Process groups of live CLI children (the child is a group leader: `detached: true`). */
+// shortcut: a pid leaves this set on 'close' (pipes closed), not on 'exit'. A grandchild in another group that
+// keeps a pipe open leaves a short window where the pid could be reused; removing it on 'exit' instead would stop
+// killing same-group grandchildren on shutdown. Accepted for a local single-user tool (review 2026-12-20).
 const liveGroups = new Set<number>();
 let exitHookInstalled = false;
 

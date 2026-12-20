@@ -148,4 +148,24 @@ describe("MasonBoardView", () => {
     // no filter buttons on archive
     expect(screen.queryByRole("button", { name: "Needs you" })).toBeNull();
   });
+  it("moves between tabs with the arrow keys and links only the selected tab to the panel", () => {
+    h.board = {
+      ...base,
+      data: { tickets: [item({ key: "TA-706", stage: "gate", openItems: 1 }), item({ key: "DONE-1", stage: "done" })], skipped: [] },
+      refresh: h.refresh,
+    };
+    setup();
+    const active = screen.getByRole("tab", { name: "Active (1)" });
+    // expected: only the selected tab points at the panel that is in the DOM
+    expect(active).toHaveAttribute("aria-controls", "mason-panel-active");
+    expect(screen.getByRole("tab", { name: "Archive (1)" })).not.toHaveAttribute("aria-controls");
+    fireEvent.keyDown(active, { key: "ArrowRight" });
+    const archive = screen.getByRole("tab", { name: "Archive (1)" });
+    // expected: ArrowRight selects and focuses Archive
+    expect(archive).toHaveAttribute("aria-selected", "true");
+    expect(archive).toHaveFocus();
+    fireEvent.keyDown(archive, { key: "Home" });
+    // expected: Home goes back to Active
+    expect(screen.getByRole("tab", { name: "Active (1)" })).toHaveAttribute("aria-selected", "true");
+  });
 });

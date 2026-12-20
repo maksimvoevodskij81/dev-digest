@@ -60,9 +60,17 @@ export function MasonBoardView() {
                 role="tab"
                 id={`mason-tab-${k}`}
                 aria-selected={tab === k}
-                aria-controls={`mason-panel-${k}`}
+                aria-controls={tab === k ? `mason-panel-${k}` : undefined}
                 tabIndex={tab === k ? 0 : -1}
                 onClick={() => setTab(k)}
+                onKeyDown={(e) => {
+                  // roving tabs: arrows, Home and End move between Active and Archive
+                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                  e.preventDefault();
+                  const next = e.key === "Home" ? "active" : e.key === "End" ? "archive" : k === "active" ? "archive" : "active";
+                  setTab(next);
+                  document.getElementById(`mason-tab-${next}`)?.focus();
+                }}
                 style={s.tab(tab === k)}
               >
                 {t(`tabs.${k}`, { count: k === "archive" ? split.archive.length + split.oldFlow.length : split.active.length })}
