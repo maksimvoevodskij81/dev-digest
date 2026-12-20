@@ -52,7 +52,8 @@ d('ExternalFindingsRepository', () => {
 
   /** One full import pass as the service will do it: lock, read, plan, write. */
   const runImport = (incoming: ReturnType<typeof comment>[], source = 'copilot') =>
-    repo.withImportLock(prA, async (tx) => {
+    pg.handle.db.transaction(async (tx) => {
+      await repo.lockImport(tx, prA);
       const existing = await repo.findExternalFindings(tx, wsA, prA);
       const plan = planImport(existing, incoming, true);
       if (incoming.length === 0 && existing.length === 0) return plan;
@@ -135,13 +136,13 @@ d('ExternalFindingsRepository', () => {
     expect(await repo.listStates(wsA, [prA])).toHaveLength(1);
   });
 
-  it('falls back to default sources when the setting is missing or invalid', async () => {
-    // expected: defaults on missing/invalid, stored map when valid
-    expect((await repo.getSources(wsA)).map((s) => s.source)).toEqual(['copilot', 'aikido']);
+  it('returns null when the setting is missing or invalid', async () => {
+    // expected: null on missing/invalid (defaults are chosen in helpers), stored map when valid
+    expect(await repo.getSources(wsA)).toBeNull();
     await pg.handle.db
       .insert(t.settings)
       .values({ workspaceId: wsA, key: 'external_review_sources', value: 'nope' });
-    expect((await repo.getSources(wsA)).map((s) => s.source)).toEqual(['copilot', 'aikido']);
+    expect(await repo.getSources(wsA)).toBeNull();
     await pg.handle.db
       .update(t.settings)
       .set({ value: [{ login: 'x-bot', source: 'xbot' }] })

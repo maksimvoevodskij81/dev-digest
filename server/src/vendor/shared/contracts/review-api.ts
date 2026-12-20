@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Finding, Verdict } from './findings.js';
+import { Finding, FindingCategory, Verdict } from './findings.js';
 import { Intent, SmartDiff } from './brief.js';
 import { ExternalFindingFields } from './external-findings.js';
 
@@ -14,6 +14,8 @@ import { ExternalFindingFields } from './external-findings.js';
  */
 
 export const FindingRecord = Finding.extend({
+  /** 'external' = imported PR comment, never produced by an LLM. */
+  category: z.union([FindingCategory, z.literal('external')]),
   review_id: z.string(),
   accepted_at: z.string().nullable(),
   dismissed_at: z.string().nullable(),

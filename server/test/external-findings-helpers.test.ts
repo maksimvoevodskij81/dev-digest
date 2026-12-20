@@ -5,6 +5,7 @@ import {
   classifyComment,
   toFindingFields,
   planImport,
+  resolveSources,
   selectPrsForPoll,
   tallySkips,
   type ExistingExternal,
@@ -216,5 +217,14 @@ describe('selectPrsForPoll', () => {
     expect(picked.slice(0, 5)).toEqual(['p55', 'p56', 'p57', 'p58', 'p59']);
     expect(picked[5]).toBe('p54');
     expect(picked).not.toContain('p0');
+  });
+});
+
+describe('resolveSources', () => {
+  it('uses the default map only when nothing valid is stored', () => {
+    // Expected: null -> defaults; a stored map wins.
+    expect(resolveSources(null)).toBe(DEFAULT_EXTERNAL_REVIEW_SOURCES);
+    const own = [{ login: 'x-bot', source: 'xbot' }];
+    expect(resolveSources(own)).toBe(own);
   });
 });

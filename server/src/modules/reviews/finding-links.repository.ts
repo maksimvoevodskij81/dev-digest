@@ -20,12 +20,12 @@ export interface SkillNoteLinkRow {
 export class FindingLinksRepository {
   constructor(private db: Db) {}
 
-  async findingIdsForPull(prId: string): Promise<string[]> {
+  async findingIdsForPull(workspaceId: string, prId: string): Promise<string[]> {
     const rows = await this.db
       .select({ id: t.findings.id })
       .from(t.findings)
       .innerJoin(t.reviews, eq(t.findings.reviewId, t.reviews.id))
-      .where(eq(t.reviews.prId, prId));
+      .where(and(eq(t.reviews.workspaceId, workspaceId), eq(t.reviews.prId, prId)));
     return rows.map((r) => r.id);
   }
 

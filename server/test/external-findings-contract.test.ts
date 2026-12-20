@@ -8,6 +8,7 @@ import {
   FindingSkillDraft,
   EXTERNAL_SOURCE_DEVDIGEST,
 } from '@devdigest/shared/contracts/external-findings.js';
+import { Finding } from '@devdigest/shared/contracts/findings.js';
 import { FindingRecord, ReviewRecord } from '@devdigest/shared/contracts/review-api.js';
 import { PrReviewComment, SettingsKnown } from '@devdigest/shared/contracts/platform.js';
 import { SkillUpdateInput, SkillVersion } from '@devdigest/shared/contracts/skills.js';
@@ -71,6 +72,13 @@ describe('external findings contracts', () => {
     });
     expect(r.success).toBe(true);
     expect(EXTERNAL_SOURCE_DEVDIGEST).toBe('devdigest');
+  });
+
+  it("allows category 'external' on a FindingRecord but not on an LLM Finding", () => {
+    // Expected: imported comments parse as records; the LLM output schema stays closed.
+    expect(FindingRecord.safeParse({ ...oldFinding, category: 'external' }).success).toBe(true);
+    expect(FindingRecord.safeParse({ ...oldFinding, category: 'nope' }).success).toBe(false);
+    expect(Finding.safeParse({ ...oldFinding, category: 'external' }).success).toBe(false);
   });
 
   it('defaults external_review_sources in settings', () => {

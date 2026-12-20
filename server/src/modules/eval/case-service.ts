@@ -279,7 +279,7 @@ export class EvalCaseService {
     if (!ctx || ctx.review.workspaceId !== ws || ctx.pull.workspaceId !== ws) {
       throw new NotFoundError('Finding not found');
     }
-    const reviewSource = (ctx.review as { source?: string | null }).source ?? 'devdigest';
+    const reviewSource = ctx.review.source;
     const external = !ctx.review.agentId && reviewSource !== 'devdigest';
     if (!ctx.review.agentId && !external) {
       throw new NotFoundError('The agent that produced this finding no longer exists');

@@ -24,6 +24,9 @@ const comment = (id: number, user: string, over: Partial<PrReviewComment> = {}):
   ...over,
 });
 
+/** Fake db: only `transaction` is used by the service. */
+const db = { transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn({}) };
+
 /** In-memory stand-in for the repository: same methods the service calls. */
 function fakeRepo(prAuthor = 'dev1') {
   const reviews = new Map<string, string>(); // source -> reviewId
@@ -34,11 +37,11 @@ function fakeRepo(prAuthor = 'dev1') {
       prId === 'missing'
         ? undefined
         : { pr: { id: prId, number: 1, author: prAuthor }, repo: { owner: 'acme', name: 'r' } },
-    getSources: async () => [
+    getSources: async (): Promise<{ login: string; source: string }[] | null> => [
       { login: 'Copilot', source: 'copilot' },
       { login: 'aikido-pr-checks[bot]', source: 'aikido' },
     ],
-    withImportLock: async <T>(_id: string, fn: (tx: unknown) => Promise<T>) => fn({}),
+    lockImport: async () => undefined,
     findExternalFindings: async () => findings.map((f) => ({ ...f })),
     upsertReview: async (_tx: unknown, _ws: string, _pr: string, source: string) => {
       if (!reviews.has(source)) reviews.set(source, `rev-${source}`);
@@ -68,7 +71,7 @@ function fakeRepo(prAuthor = 'dev1') {
 
 function setup(gh: MockGitHubClient, prAuthor?: string) {
   const f = fakeRepo(prAuthor);
-  const container = { github: async () => gh } as unknown as Container;
+    const container = { github: async () => gh, db } as unknown as Container;
   return { ...f, service: new ExternalFindingsService(container, f.repo) };
 }
 
@@ -123,13 +126,13 @@ describe('ExternalFindingsService.importForPr', () => {
     await a.service.importForPr('ws', 'pr1');
     // expected: comment 2 gone and the fetch was complete -> flagged
     const gone = new MockGitHubClient({ comments: [comment(1, 'Copilot')] });
-    const s2 = new ExternalFindingsService({ github: async () => gone } as unknown as Container, a.repo);
+    const s2 = new ExternalFindingsService({ github: async () => gone, db } as unknown as Container, a.repo);
     expect((await s2.importForPr('ws', 'pr1')).flagged_deleted).toBe(1);
 
     const b = setup(new MockGitHubClient({ comments: [comment(1, 'Copilot'), comment(2, 'Copilot')] }));
     await b.service.importForPr('ws', 'pr1');
     const trunc = new MockGitHubClient({ comments: [comment(1, 'Copilot')], truncated: true });
-    const s3 = new ExternalFindingsService({ github: async () => trunc } as unknown as Container, b.repo);
+    const s3 = new ExternalFindingsService({ github: async () => trunc, db } as unknown as Container, b.repo);
     // expected: truncated fetch -> no deleted flag
     expect((await s3.importForPr('ws', 'pr1')).flagged_deleted).toBe(0);
   });
@@ -185,6 +188,7 @@ describe('ExternalFindingsService.importForPoll', () => {
         if (++n === 2) throw new Error('down');
         return gh;
       },
+      db,
     } as unknown as Container;
     const service = new ExternalFindingsService(container, f.repo);
     const r = await service.importForPoll('ws', { owner: 'acme', name: 'r' }, [

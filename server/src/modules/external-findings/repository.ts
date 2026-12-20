@@ -2,7 +2,6 @@ import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { Db, DbTx } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import {
-  DEFAULT_EXTERNAL_REVIEW_SOURCES,
   ExternalReviewSources,
   EXTERNAL_SOURCE_DEVDIGEST,
   type ExternalImportResult,
@@ -45,24 +44,21 @@ export class ExternalFindingsRepository {
     return row;
   }
 
-  /** Source map from settings `external_review_sources`; invalid or missing -> defaults. */
-  async getSources(workspaceId: string): Promise<ExternalReviewSource[]> {
+  /** Source map from settings `external_review_sources`; `null` when missing or invalid (the default is chosen in helpers). */
+  async getSources(workspaceId: string): Promise<ExternalReviewSource[] | null> {
     const [row] = await this.db
       .select({ value: t.settings.value })
       .from(t.settings)
       .where(and(eq(t.settings.workspaceId, workspaceId), eq(t.settings.key, 'external_review_sources')))
       .limit(1);
-    if (!row) return DEFAULT_EXTERNAL_REVIEW_SOURCES;
+    if (!row) return null;
     const parsed = ExternalReviewSources.safeParse(row.value);
-    return parsed.success ? parsed.data : DEFAULT_EXTERNAL_REVIEW_SOURCES;
+    return parsed.success ? parsed.data : null;
   }
 
-  /** Run `fn` in a transaction holding a per-PR advisory lock: imports of one PR run one by one. */
-  async withImportLock<T>(prId: string, fn: (tx: DbTx) => Promise<T>): Promise<T> {
-    return this.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${prId}))`);
-      return fn(tx);
-    });
+  /** Take the per-PR advisory lock for the rest of `tx`: imports of one PR run one by one. */
+  async lockImport(tx: Db | DbTx, prId: string): Promise<void> {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${prId}))`);
   }
 
   /** All imported (non-devdigest) findings of the PR. */

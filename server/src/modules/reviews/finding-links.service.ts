@@ -18,7 +18,7 @@ export class FindingLinksService {
     const pull = await this.pulls.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
 
-    const ids = await this.links.findingIdsForPull(prId);
+    const ids = await this.links.findingIdsForPull(workspaceId, prId);
     const [cases, notes] = await Promise.all([
       this.links.evalCases(workspaceId, ids),
       this.links.skillNotes(workspaceId, ids),

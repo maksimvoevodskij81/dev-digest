@@ -7,6 +7,7 @@ import { IMPORT_MAX_COMMENTS, POLL_CONCURRENCY, POLL_MAX_PRS } from './constants
 import {
   classifyComment,
   planImport,
+  resolveSources,
   selectPrsForPoll,
   tallySkips,
   toFindingFields,
@@ -122,7 +123,7 @@ export class ExternalFindingsService {
     prAuthorLogin: string,
     fetched: { comments: PrReviewComment[]; truncated: boolean },
   ): Promise<ExternalImportResult> {
-    const sources = await this.repo.getSources(workspaceId);
+    const sources = resolveSources(await this.repo.getSources(workspaceId));
     const authorComment = fetched.comments.find((c) => c.user.toLowerCase() === prAuthorLogin.toLowerCase());
     const prAuthor = { login: prAuthorLogin, user_type: authorComment?.user_type ?? null };
 
@@ -142,7 +143,8 @@ export class ExternalFindingsService {
     }
     const skipped_by_author = tallySkips(skips);
 
-    return this.repo.withImportLock(prId, async (tx) => {
+    return this.container.db.transaction(async (tx) => {
+      await this.repo.lockImport(tx, prId);
       const existing = await this.repo.findExternalFindings(tx, workspaceId, prId);
       const plan = planImport(existing, incoming, !fetched.truncated);
 

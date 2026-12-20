@@ -1,8 +1,16 @@
 import type { PrReviewComment } from '@devdigest/shared';
-import type { ExternalReviewSource } from '@devdigest/shared/contracts/external-findings.js';
+import {
+  DEFAULT_EXTERNAL_REVIEW_SOURCES,
+  type ExternalReviewSource,
+} from '@devdigest/shared/contracts/external-findings.js';
 import { BODY_MAX, HUMAN_SOURCE, POLL_MAX_PRS, TITLE_MAX } from './constants.js';
 
 /** Pure rules of the external-comment import: no DB, no GitHub, no clock reads. */
+
+/** Stored source map, or the default one when none is stored (or it was invalid). */
+export function resolveSources(stored: ExternalReviewSource[] | null): ExternalReviewSource[] {
+  return stored ?? DEFAULT_EXTERNAL_REVIEW_SOURCES;
+}
 
 export type SkipReason = 'reply' | 'pr_author' | 'unknown_bot';
 
