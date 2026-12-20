@@ -2,6 +2,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export const READ_TIMEOUT_MS = 15_000;
+/** Longest a read may wait for a free CLI slot before it fails with MASON_BUSY. */
+export const QUEUE_WAIT_TIMEOUT_MS = 15_000;
 export const MAX_STDOUT_BYTES = 4 * 1024 * 1024;
 export const MAX_STDERR_BYTES = 64 * 1024;
 export const MAX_CONCURRENT_READS = 2;

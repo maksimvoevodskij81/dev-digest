@@ -1,1 +1,1 @@
-export { ProcessMasonCli, type ProcessMasonCliOptions } from './process-cli.js';
+export { ProcessMasonCli, killAllMasonChildren, type ProcessMasonCliOptions } from './process-cli.js';

@@ -13,8 +13,11 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/Basic\s+[A-Za-z0-9+/=]{8,}/g, '[REDACTED]'],
   [/AccountKey=[^;\s]+/g, '[REDACTED]'],
   [/ATATT[A-Za-z0-9_=-]{20,}/g, '[REDACTED]'],
-  [/sk-[A-Za-z0-9_-]{10,}/g, '[REDACTED]'],
-  [/xox[abp]-[A-Za-z0-9-]{10,}/g, '[REDACTED]'],
+  // JWT: three base64url parts, the header starts with eyJ (= `{"`)
+  [/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/g, '[REDACTED]'],
+  // not inside a word or a dashed name: "task-board" and "a-sk-b-c" paths are not keys
+  [/(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{10,}/g, '[REDACTED]'],
+  [/\bxox[a-z]-[A-Za-z0-9-]{10,}/g, '[REDACTED]'],
   [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, '[REDACTED]'],
   [/([?&]sig=)[^&\s"']+/gi, '$1[REDACTED]'],
   [/\b([A-Za-z0-9_]*(?:key|token|secret|password|pwd))(\s*[=:]\s*)[^\s;,"']+/gi, '$1$2[REDACTED]'],

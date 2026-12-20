@@ -14,6 +14,10 @@ const SECRETS: Array<[string, string]> = [
   ['access token', 'x-access-token:abc123'],
   ['basic', 'Basic dXNlcjpwdw=='],
   ['aws key', 'AKIA' + 'ABCDEFGHIJKLMNOP'],
+  ['jwt', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpM'],
+  ['slack token', 'xoxs-1234567890-abcdefghij'],
+  ['slack bot token', 'xoxb-1234567890-abcdefghij'],
+  ['plain sk key', 'sk-' + 'Ab1Cd2Ef3Gh4'],
   ['pem', '-----BEGIN RSA PRIVATE KEY-----\nMIIFAKEFAKE\n-----END RSA PRIVATE KEY-----'],
 ];
 
@@ -28,6 +32,12 @@ describe('redactText', () => {
       expect(out).toContain('after');
     });
   }
+
+  it('leaves task-board and a path with -sk- alone', () => {
+    const text = 'task-board /repo/ask-something-long-name/risk-assessment-notes.md a-sk-abcdefghijkl';
+    // words that merely contain "sk-" are not mangled
+    expect(redactText(text, Infinity)).toBe(text);
+  });
 
   it('masks the value of key/token/secret/password pairs', () => {
     const out = redactText('api_key: zzz999 token=qqq888 secret = www777', Infinity);

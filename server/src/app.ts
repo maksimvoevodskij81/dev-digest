@@ -16,6 +16,7 @@ import { createDb, type Db } from './db/client.js';
 import { Container, type ContainerOverrides } from './platform/container.js';
 import { AppError } from './platform/errors.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
+import { killAllMasonChildren } from './adapters/mason/index.js';
 import { modules } from './modules/index.js';
 import { ReviewService } from './modules/reviews/service.js';
 import { EvalRunService } from './modules/eval/run-service.js';
@@ -192,6 +193,9 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   for (const plugin of Object.values(modules)) {
     await app.register(plugin);
   }
+
+  // Do not leave flow-engine children behind on shutdown.
+  app.addHook('onClose', async () => killAllMasonChildren());
 
   // Close the db handle we created on shutdown.
   if (handle) app.addHook('onClose', async () => handle.close());

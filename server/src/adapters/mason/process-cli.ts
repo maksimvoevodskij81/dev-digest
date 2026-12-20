@@ -20,6 +20,7 @@ import {
   MAX_CONCURRENT_READS,
   MAX_STDERR_BYTES,
   MAX_STDOUT_BYTES,
+  QUEUE_WAIT_TIMEOUT_MS,
   READ_TIMEOUT_MS,
   STDOUT_HINT,
 } from './constants.js';
@@ -30,6 +31,8 @@ export interface ProcessMasonCliOptions {
   timeoutMs?: number;
   maxStdoutBytes?: number;
   maxConcurrent?: number;
+  /** Max wait for a free slot; then MASON_BUSY and the queued read never spawns. */
+  queueTimeoutMs?: number;
   /** Source of the env allowlist. Defaults to `process.env`. */
   baseEnv?: NodeJS.ProcessEnv;
 }
@@ -74,6 +77,22 @@ function killGroup(pid: number | undefined): void {
   }
 }
 
+/** Process groups of live CLI children (the child is a group leader: `detached: true`). */
+const liveGroups = new Set<number>();
+let exitHookInstalled = false;
+
+/** Kill every live CLI process group. Used on Fastify close and on process exit. */
+export function killAllMasonChildren(): void {
+  for (const pid of liveGroups) killGroup(pid);
+  liveGroups.clear();
+}
+
+function installExitHook(): void {
+  if (exitHookInstalled) return;
+  exitHookInstalled = true;
+  process.on('exit', killAllMasonChildren);
+}
+
 interface RunResult {
   code: number | null;
   stdout: string;
@@ -85,6 +104,7 @@ export class ProcessMasonCli implements MasonCli {
   private readonly timeoutMs: number;
   private readonly maxStdoutBytes: number;
   private readonly maxConcurrent: number;
+  private readonly queueTimeoutMs: number;
   private readonly baseEnv: NodeJS.ProcessEnv;
   private running = 0;
   private waiters: Array<() => void> = [];
@@ -94,6 +114,7 @@ export class ProcessMasonCli implements MasonCli {
     this.timeoutMs = opts.timeoutMs ?? READ_TIMEOUT_MS;
     this.maxStdoutBytes = opts.maxStdoutBytes ?? MAX_STDOUT_BYTES;
     this.maxConcurrent = opts.maxConcurrent ?? MAX_CONCURRENT_READS;
+    this.queueTimeoutMs = opts.queueTimeoutMs ?? QUEUE_WAIT_TIMEOUT_MS;
     this.baseEnv = opts.baseEnv ?? process.env;
   }
 
@@ -154,7 +175,19 @@ export class ProcessMasonCli implements MasonCli {
       this.running++;
       return Promise.resolve();
     }
-    return new Promise((resolve) => this.waiters.push(resolve));
+    return new Promise((resolve, reject) => {
+      const waiter = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      // The caller gives up: leave the queue so the slot is never handed to a dead request.
+      const timer = setTimeout(() => {
+        const i = this.waiters.indexOf(waiter);
+        if (i >= 0) this.waiters.splice(i, 1);
+        reject(new MasonCliError('MASON_BUSY', 'flow-engine is busy, try again'));
+      }, this.queueTimeoutMs);
+      this.waiters.push(waiter);
+    });
   }
 
   private release(): void {
@@ -180,11 +213,16 @@ export class ProcessMasonCli implements MasonCli {
         return;
       }
       const pid = child.pid;
+      if (pid !== undefined) {
+        liveGroups.add(pid);
+        installExitHook();
+      }
       let settled = false;
       const settle = (fn: () => void) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        if (pid !== undefined) liveGroups.delete(pid);
         fn();
       };
       const timer = setTimeout(() => {
@@ -214,6 +252,14 @@ export class ProcessMasonCli implements MasonCli {
         errText += chunk.toString('utf8');
         if (errText.length > MAX_STDERR_BYTES) errText = errText.slice(-MAX_STDERR_BYTES); // keep the tail
       });
+      const streamError = () => {
+        killGroup(pid);
+        settle(() =>
+          reject(new MasonCliError('MASON_CLI_ERROR', 'flow-engine output stream failed')),
+        );
+      };
+      child.stdout.on('error', streamError);
+      child.stderr.on('error', streamError);
       child.on('error', (e) => {
         killGroup(pid);
         settle(() => reject(this.spawnError(e)));
@@ -248,11 +294,8 @@ export class ProcessMasonCli implements MasonCli {
         );
       }
     }
-    if (
-      res.code === 2 &&
-      cmd.cmd === 'explain' &&
-      res.stderr.trimStart().startsWith('no such ticket:')
-    ) {
+    // Per line: a warning line may come before the message.
+    if (res.code === 2 && cmd.cmd === 'explain' && /^no such ticket:/m.test(res.stderr)) {
       throw new NotFoundError('Ticket not found');
     }
     if (res.code === 3) {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MasonCli, MasonReadCommand } from '@devdigest/shared/contracts/mason.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MockMasonCli } from '../src/adapters/mocks.js';
@@ -188,6 +189,75 @@ describe('MasonService inbox', () => {
     expect(out.items).toHaveLength(3);
     // the failed ticket's item has the defaults
     expect(out.items.find((i) => i.id === 'ABC-2-1')).toMatchObject({ files: [], choices: [], depth: 'short' });
+  });
+
+  it('drops an item whose ticket is not a valid key', async () => {
+    const bad = { items: [...list.items, { id: 'X-1', ticket: 'abc; rm', kind: 'question', title: 'bad', createdAt: '2026-12-04T10:00:00Z' }] };
+    const cli = new MockMasonCli({ inbox: bad, explain: explainMap() });
+    const out = await setup(cli).service.getInbox();
+    // the bad item is gone
+    expect(out.items.map((i) => i.id)).not.toContain('X-1');
+    // and no explain was tried for it
+    expect(cli.calls.filter((c) => c.cmd === 'explain')).toHaveLength(2);
+  });
+
+  describe('fan-out deadline', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const mk = (cli: MasonCli) =>
+      new MasonService({ config: { masonCliPath: '/x' }, masonCli: cli, db: {} } as unknown as Container, {
+        fanoutDeadlineMs: 1000,
+      });
+
+    it('returns defaults for tickets not explained in time and starts no more reads', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-20T00:00:00Z'));
+      const started: string[] = [];
+      const cli: MasonCli = {
+        read(cmd: MasonReadCommand) {
+          if (cmd.cmd === 'inbox') return Promise.resolve(list);
+          if (cmd.cmd === 'explain') started.push(cmd.key);
+          return new Promise<unknown>(() => undefined);
+        },
+      };
+      const p = mk(cli).getInbox();
+      await vi.advanceTimersByTimeAsync(1000);
+      const out = await p;
+      // all items are still listed, with default extras
+      expect(out.items).toHaveLength(3);
+      expect(out.items.every((i) => i.files.length === 0 && i.depth === 'short')).toBe(true);
+      await vi.advanceTimersByTimeAsync(5000);
+      // both tickets were started once, nothing new after the deadline
+      expect([...started].sort()).toEqual(['ABC-1', 'ABC-2']);
+    });
+
+    it('does not start queued explains once the deadline passed', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-20T00:00:00Z'));
+      const many = {
+        items: ['ABC-1', 'ABC-2', 'ABC-3', 'ABC-4'].map((t, n) => ({
+          id: `${t}-1`, ticket: t, kind: 'question', title: 't', createdAt: `2026-12-0${n + 1}T10:00:00Z`,
+        })),
+      };
+      const started: string[] = [];
+      const resolvers: Array<(v: unknown) => void> = [];
+      const cli: MasonCli = {
+        read(cmd: MasonReadCommand) {
+          if (cmd.cmd === 'inbox') return Promise.resolve(many);
+          if (cmd.cmd === 'explain') started.push(cmd.key);
+          return new Promise<unknown>((r) => resolvers.push(r));
+        },
+      };
+      const p = mk(cli).getInbox();
+      await vi.advanceTimersByTimeAsync(1000);
+      await p;
+      // the two hung reads finish late: the two still waiting must not start now
+      resolvers.forEach((r) => r(ticket('ABC-1')));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(started).toHaveLength(2);
+    });
   });
 
   it.each(['MASON_NOT_INSTALLED', 'MASON_HOME_MISSING', 'MASON_TIMEOUT'] as const)(

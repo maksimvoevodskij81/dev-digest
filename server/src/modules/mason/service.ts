@@ -9,7 +9,7 @@ import type { Container } from '../../platform/container.js';
 import { AppError, ValidationError } from '../../platform/errors.js';
 import { MasonCliError } from '../../platform/mason-errors.js';
 import { redactText } from '../../platform/redact-text.js';
-import { CACHE_TTL_MS } from './constants.js';
+import { CACHE_TTL_MS, INBOX_FANOUT_CONCURRENCY, INBOX_FANOUT_DEADLINE_MS } from './constants.js';
 import { TtlCache, isValidKey, mergeInbox, zodIssueExcerpt } from './helpers.js';
 
 /** Fields that are identifiers, not free text: never redacted (AC-18). */
@@ -37,11 +37,13 @@ function redactDto<T>(value: T): T {
  */
 export class MasonService {
   private readonly cache: TtlCache<unknown>;
+  private readonly fanoutDeadlineMs: number;
 
   constructor(
     private readonly container: Container,
-    opts: { now?: () => number; ttlMs?: number } = {},
+    opts: { now?: () => number; ttlMs?: number; fanoutDeadlineMs?: number } = {},
   ) {
+    this.fanoutDeadlineMs = opts.fanoutDeadlineMs ?? INBOX_FANOUT_DEADLINE_MS;
     this.cache = new TtlCache<unknown>(opts.ttlMs ?? CACHE_TTL_MS, opts.now);
   }
 
@@ -77,20 +79,52 @@ export class MasonService {
         excerpt: redactText(zodIssueExcerpt(parsed.error), 300),
       });
     }
-    const keys = [...new Set(parsed.data.items.map((i) => i.ticket))].filter(isValidKey);
+    // Defense in depth: an item whose ticket is not a valid key is dropped, never read or shown.
+    const items = parsed.data.items.filter((i) => isValidKey(i.ticket));
+    const keys = [...new Set(items.map((i) => i.ticket))];
+    const tickets = await this.explainAll(keys);
+    return redactDto({ items: mergeInbox(items, tickets) });
+  }
+
+  /**
+   * Explain every key with a small worker pool under one overall deadline. After the deadline
+   * no new read starts and the tickets still missing simply get defaults in `mergeInbox`.
+   */
+  private async explainAll(keys: string[]): Promise<Map<string, MasonTicket>> {
     const tickets = new Map<string, MasonTicket>();
-    await Promise.all(
-      keys.map(async (key) => {
+    const queue = [...keys];
+    let expired = false;
+    const worker = async () => {
+      while (!expired) {
+        const key = queue.shift();
+        if (key === undefined) return;
         try {
-          tickets.set(key, await this.fetchTicket(key));
+          const t = await this.fetchTicket(key);
+          if (!expired) tickets.set(key, t);
         } catch (err) {
           // A broken explain only costs that ticket its extras; infrastructure errors fail the inbox.
-          if (err instanceof AppError && PARTIAL_EXPLAIN_CODES.has(err.code)) return;
+          if (err instanceof AppError && PARTIAL_EXPLAIN_CODES.has(err.code)) continue;
           throw err;
         }
-      }),
+      }
+    };
+    const work = Promise.all(
+      Array.from({ length: Math.min(INBOX_FANOUT_CONCURRENCY, keys.length) }, worker),
     );
-    return redactDto({ items: mergeInbox(parsed.data.items, tickets) });
+    work.catch(() => undefined); // a late failure after the deadline must not be unhandled
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        expired = true;
+        resolve();
+      }, this.fanoutDeadlineMs);
+    });
+    try {
+      await Promise.race([work, deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+    return new Map(tickets);
   }
 
   /** Parsed, schema-checked, NOT yet redacted. */

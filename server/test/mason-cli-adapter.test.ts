@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { ProcessMasonCli } from '../src/adapters/mason/index.js';
+import { ProcessMasonCli, killAllMasonChildren } from '../src/adapters/mason/index.js';
 import { DEFAULT_CLI_PATH } from '../src/adapters/mason/constants.js';
 import { MockMasonCli } from '../src/adapters/mocks.js';
 import { loadConfig } from '../src/platform/config.js';
@@ -172,6 +172,20 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
   });
 
   describe('exit codes', () => {
+    it('finds "no such ticket:" on its own line after a warning line', async () => {
+      const cli = fake.script('fe', 'echo "warn: stale cache" >&2\necho "no such ticket: ABC-9" >&2\nexit 2');
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
+      // A warning before the message must not turn the 404 into a 502.
+      expect(err).toBeInstanceOf(NotFoundError);
+    });
+
+    it('does not treat "no such ticket:" in the middle of a line as a 404', async () => {
+      const cli = fake.script('fe', 'echo "oops no such ticket: ABC-9" >&2\nexit 2');
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
+      // Only a line that starts with the message counts.
+      expect(err.code).toBe('MASON_CLI_ERROR');
+    });
+
     it('exit 2 + "no such ticket:" -> 404', async () => {
       const cli = fake.script('fe', 'echo "no such ticket: ABC-9" >&2\nexit 2');
       const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
@@ -270,6 +284,47 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       // All 5 ran, never more than 2 at the same time.
       expect(lines(log).filter((m) => m === 'start')).toHaveLength(5);
       expect(max).toBeLessThanOrEqual(2);
+    });
+
+
+    it('a queued read that waits too long fails with MASON_BUSY and never spawns', async () => {
+      const log = join(fake.root, 'spawns');
+      const cli = fake.script('fe', `echo run >> '${log}'\nsleep 0.6\necho '{}'`);
+      const adapter = make(cli, { maxConcurrent: 1, queueTimeoutMs: 150 });
+      const first = adapter.read({ cmd: 'status' });
+      const second = thrown(() => adapter.read({ cmd: 'status' }));
+      // The waiter gave up after 150 ms: busy error (409).
+      expect((await second).code).toBe('MASON_BUSY');
+      await first;
+      // Give a wrongly kept waiter time to spawn; only the first read ever started the CLI.
+      await new Promise((r) => setTimeout(r, 100));
+      expect(lines(log)).toHaveLength(1);
+      // The slot is free again for a later read.
+      expect(await adapter.read({ cmd: 'status' })).toEqual({});
+    });
+  });
+
+  describe('shutdown', () => {
+    it('killAllMasonChildren kills the live process group', async () => {
+      const pidFile = join(fake.root, 'pid');
+      const cli = fake.script('fe', `echo $$ > '${pidFile}'\nsleep 30`);
+      const read = thrown(() => make(cli, { timeoutMs: 10_000 }).read({ cmd: 'status' }));
+      for (let i = 0; i < 100 && lines(pidFile).length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+      killAllMasonChildren();
+      // The read ends at once (not after 10 s) with a CLI error.
+      expect((await read).code).toBe('MASON_CLI_ERROR');
+      const pid = Number(lines(pidFile)[0]);
+      let alive = true;
+      for (let i = 0; i < 20 && alive; i++) {
+        try {
+          process.kill(pid, 0);
+          await new Promise((r) => setTimeout(r, 50));
+        } catch {
+          alive = false;
+        }
+      }
+      // The CLI process is gone.
+      expect(alive).toBe(false);
     });
   });
 });
