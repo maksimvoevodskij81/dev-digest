@@ -1,0 +1,72 @@
+{
+  "groups": {
+    "agents": "DevDigest agents",
+    "external": "External reviews",
+    "sourceHeading": "{source} ({count})",
+    "copilot": "Copilot",
+    "aikido": "Aikido",
+    "devdigest": "DevDigest"
+  },
+  "counts": {
+    "open": "{count} open",
+    "accepted": "{count} accepted",
+    "dismissed": "{count} dismissed",
+    "total": "{count} findings"
+  },
+  "filter": {
+    "label": "Filter findings",
+    "sources": "Source",
+    "decisions": "Decision",
+    "all": "All",
+    "open": "Open",
+    "accepted": "Accepted",
+    "dismissed": "Dismissed",
+    "clear": "Clear filters"
+  },
+  "flags": {
+    "edited": "edited",
+    "outdated": "outdated",
+    "deleted": "deleted on GitHub",
+    "cut": "cut"
+  },
+  "author": "by {author}",
+  "openOnGithub": "Open on GitHub",
+  "import": {
+    "button": "Import comments",
+    "importing": "Importing comments...",
+    "lastSuccess": "Imported {time}",
+    "lastFailed": "Import failed",
+    "retry": "Retry",
+    "summary": "{imported} new, {updated} updated, {unchanged} unchanged",
+    "truncated": "Only the first comments were imported (limit reached).",
+    "skippedByAuthor": "Skipped {count} comments by {author}"
+  },
+  "empty": {
+    "noRun": "No agent has reviewed this pull request yet.",
+    "noFindings": "The agents found no problems.",
+    "nothingImported": "No comments were imported from {source}.",
+    "importFailed": "Import from {source} failed."
+  },
+  "addToSkill": {
+    "button": "Add to skill",
+    "title": "Add to skill",
+    "skillLabel": "Skill",
+    "draftLabel": "Text to add",
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "loadingDraft": "Loading draft...",
+    "draftError": "Could not load the draft.",
+    "createSkillFirst": "Create a skill first",
+    "createSkillLink": "Go to Skills",
+    "saved": "Added to {skill}"
+  },
+  "owner": {
+    "label": "Owner of the eval case",
+    "kind": "Owner type",
+    "agent": "Agent",
+    "skill": "Skill",
+    "pick": "Choose an owner",
+    "required": "Choose an owner for this external finding."
+  }
+}
