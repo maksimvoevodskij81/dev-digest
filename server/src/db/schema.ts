@@ -26,6 +26,7 @@ export * from './schema/runs';
 export * from './schema/ops';
 export * from './schema/repo-intel';
 export * from './schema/project-context';
+export * from './schema/external-imports';
 
 import { users, workspaces, workspaceMembers, settings } from './schema/core';
 import { repos } from './schema/repos';
@@ -40,6 +41,7 @@ import { ciInstallations, ciRuns } from './schema/ci';
 import { agentRuns, runTraces, multiAgentRuns } from './schema/runs';
 import { jobs, installedPlugins, digests } from './schema/ops';
 import { projectDocAttachments } from './schema/project-context';
+import { prExternalImports } from './schema/external-imports';
 import {
   repoIndexState,
   fileEdges,
@@ -96,4 +98,5 @@ export const schema = {
   fileRank,
   repoMapCache,
   projectDocAttachments,
+  prExternalImports,
 };

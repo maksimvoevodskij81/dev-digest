@@ -31,6 +31,9 @@ export const skillVersions = pgTable(
       .references(() => skills.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
     body: text('body').notNull(),
+    changeNote: text('change_note'),
+    // No FK on purpose: deleting a review must not block or rewrite skill history.
+    sourceFindingId: uuid('source_finding_id'),
     createdAt: now(),
   },
   (t) => ({ pk: primaryKey({ columns: [t.skillId, t.version] }) }),

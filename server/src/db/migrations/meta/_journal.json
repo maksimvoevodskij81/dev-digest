@@ -141,6 +141,13 @@
       "when": 1797694686229,
       "tag": "0019_chilly_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797760083603,
+      "tag": "0020_opposite_guardsmen",
+      "breakpoints": true
     }
   ]
 }
