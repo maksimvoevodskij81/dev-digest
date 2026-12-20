@@ -65,8 +65,10 @@ export class WorkProfileService {
     const filled = subjects.map((s) => {
       if (s.forkCheck !== undefined) return s;
       const row = byName.get(s.fullName);
-      // Not found in the DB: forkCheck stays undefined -> work with a reason (fail safe).
-      return row ? { ...s, forkParentOwner: row.forkParentOwner, forkSourceOwner: row.forkSourceOwner, forkCheck: row.forkCheck } : s;
+      if (row) return { ...s, forkParentOwner: row.forkParentOwner, forkSourceOwner: row.forkSourceOwner, forkCheck: row.forkCheck };
+      // Not found in the DB: a PR-body reference counts as not a fork (AC-2c); a studio repo stays
+      // undefined -> work with a reason (fail safe).
+      return s.ref ? { ...s, forkCheck: 'not_fork' as const } : s;
     });
     return combineProfiles(filled.map((s) => classifyRepo(s, owners)));
   }
