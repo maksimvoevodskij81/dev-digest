@@ -96,7 +96,9 @@ export class RepoService {
       const gh = await this.container.github(repo.owner);
       const res = await gh.getRepoFork({ owner: repo.owner, name: repo.name });
       info = res.fork
-        ? { forkParentOwner: res.parentOwner, forkSourceOwner: res.sourceOwner, forkCheck: 'fork' }
+        ? // '' = root checked but not returned (private or deleted): still unknown -> work (fail safe),
+          // but not re-checked on every call (NF-3)
+          { forkParentOwner: res.parentOwner, forkSourceOwner: res.sourceOwner ?? '', forkCheck: 'fork' }
         : { forkParentOwner: null, forkSourceOwner: null, forkCheck: 'not_fork' };
     } catch {
       info = { forkParentOwner: null, forkSourceOwner: null, forkCheck: 'failed' };
@@ -117,7 +119,8 @@ export class RepoService {
     forkSourceOwner?: string | null;
   }): Promise<void> {
     // A fork row checked before forkSourceOwner existed has a null root: re-check it once.
-    const needsRoot = repo.forkCheck === 'fork' && !repo.forkSourceOwner;
+    // '' means the root was checked and GitHub did not return it: do not ask again.
+    const needsRoot = repo.forkCheck === 'fork' && repo.forkSourceOwner == null;
     if (repo.forkCheck !== 'pending' && repo.forkCheck !== 'failed' && !needsRoot) return;
     await this.syncForkInfo(repo);
   }

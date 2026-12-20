@@ -80,6 +80,12 @@ describe('classifyRepo', () => {
     expect(r.reason).toMatch(/fork root not checked/);
   });
 
+  it('fork whose root GitHub did not return (stored as empty) -> work (fail safe)', () => {
+    const r = classifyRepo(repo({ forkCheck: 'fork', forkParentOwner: 'friend', forkSourceOwner: '' }), OWNERS);
+    // expected: a private or deleted root cannot be cleared, so the repo stays work
+    expect(r.profile).toBe('work');
+  });
+
   it('pending / failed / unknown -> work with a reason (fail safe)', () => {
     for (const forkCheck of ['pending', 'failed', undefined] as const) {
       const r = classifyRepo(repo({ forkCheck }), OWNERS);

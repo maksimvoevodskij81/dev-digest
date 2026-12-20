@@ -104,4 +104,14 @@ describe('RepoService fork sync', () => {
       forkCheck: 'fork',
     });
   });
+
+  it('a fork whose root GitHub does not return is stored as checked-unknown and not asked again', async () => {
+    const { service, owners } = setup({ fork: { fork: true, parentOwner: 'friend', sourceOwner: null } });
+    await service.syncForkInfo({ id: 'r8', owner: 'me', name: 'api' });
+    // expected: '' marks "root checked, not returned" (private or deleted root)
+    expect(update).toHaveBeenCalledWith('r8', { forkParentOwner: 'friend', forkSourceOwner: '', forkCheck: 'fork' });
+    await service.syncForkInfoIfNeeded({ id: 'r8', owner: 'me', name: 'api', forkCheck: 'fork', forkSourceOwner: '' });
+    // expected: only the first call went to GitHub; the next PR list or poll does not ask again (NF-3)
+    expect(owners).toEqual(['me']);
+  });
 });
