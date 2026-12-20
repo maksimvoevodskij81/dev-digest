@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { Icon, Badge, Button, SectionLabel, EmptyState } from "@devdigest/ui";
+import { Icon, Badge, Button, SectionLabel } from "@devdigest/ui";
+import { useImportComments } from "@/lib/hooks/external-findings";
 import { RunStatus } from "../RunStatus";
 import { RunHistory } from "../RunHistory/RunHistory";
-import { ReviewRunAccordion } from "../ReviewRunAccordion";
+import { SourceGroups } from "../SourceGroups";
 import { s } from "./styles";
 import type { FindingRecord, ReviewRecord, RunSummary, PrCommit } from "@devdigest/shared";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -24,6 +25,8 @@ interface FindingsTabProps {
   onOpenTrace: (id: string) => void;
   onDelete: (id: string) => void;
   onRunDone: () => void;
+  /** State of the import started when the page opened (page-owned). */
+  openImport?: { isPending: boolean; error: string | null };
 }
 
 export function FindingsTab({
@@ -40,7 +43,11 @@ export function FindingsTab({
   onOpenTrace,
   onDelete,
   onRunDone,
+  openImport,
 }: FindingsTabProps) {
+  const importComments = useImportComments(prId);
+  const { mutate: runImport } = importComments;
+  const handleImport = useCallback(() => runImport(), [runImport]);
   const handleCancelAll = useCallback(() => {
     liveRunIds.forEach((id) => cancelMutation.mutate(id));
   }, [liveRunIds, cancelMutation]);
@@ -140,32 +147,23 @@ export function FindingsTab({
 
       <SectionLabel
         icon="AlertOctagon"
-        right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>grouped by run · newest first</span>}
+        right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>grouped by source · newest first</span>}
       >
         Review runs
       </SectionLabel>
-      {runs.length === 0 ? (
-        reviewRunning || liveRunIds.length > 0 ? null : (
-          <EmptyState
-            icon="Sparkles"
-            title="No findings yet"
-            body="Run a review to generate findings. Use Run Review ▾ above (run all enabled agents or a specific one)."
-          />
-        )
-      ) : (
-        prId &&
-        runs.map((review, i) => (
-          <ReviewRunAccordion
-            key={review.id}
-            review={review}
-            prId={prId}
-            defaultOpen={i === 0}
-            repoFullName={repoFullName}
-            headSha={headSha}
-            targetRunId={target?.runId ?? null}
-            targetNonce={target?.n ?? 0}
-          />
-        ))
+      {prId && (
+        <SourceGroups
+          reviews={runs}
+          prId={prId}
+          repoFullName={repoFullName}
+          headSha={headSha}
+          agentRunning={reviewRunning || liveRunIds.length > 0}
+          targetRunId={target?.runId ?? null}
+          targetNonce={target?.n ?? 0}
+          importPending={!!openImport?.isPending || importComments.isPending}
+          importError={importComments.isError ? importComments.error.message : (openImport?.error ?? null)}
+          onImport={handleImport}
+        />
       )}
     </section>
   );

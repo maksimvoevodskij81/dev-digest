@@ -28,3 +28,16 @@ describe("selectLatestReview", () => {
     expect(selectLatestReview(undefined)).toBeNull();
   });
 });
+
+describe("selectLatestReview with external reviews", () => {
+  it("ignores an external review: it has no verdict", () => {
+    const external = review({ verdict: null, source: "copilot", agent_name: null } as Partial<ReviewRecord>);
+    expect(selectLatestReview([external])).toBeNull();
+  });
+
+  it("keeps the agent verdict when a newer external review comes first", () => {
+    const external = review({ verdict: null, source: "copilot", agent_name: null } as Partial<ReviewRecord>);
+    // expected: the newest-first list starts with the external review, but the brief shows the agent run
+    expect(selectLatestReview([external, review({ verdict: "approve" })])?.verdict).toBe("approve");
+  });
+});
