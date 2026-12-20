@@ -65,6 +65,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-19 · `server/tsconfig.json` includes only `src/**`, so test fakes are NOT typechecked: after making a container port method required, grep the tests for `workProfile:` fakes by hand. A test that builds `Container` with `db = {}` and calls a ctx-routed `llm()` fails with `this.db.select is not a function` until it gets a `workProfile.resolveRoute` fake · evidence: server/test/brief-service.test.ts (setup)
 - 2026-12-19 · `ci-routes.test.ts` builds the real container with no DB: any DB read placed before the pure 422 validations turns them into 500. Keep cheap validations first, DB-backed checks after · evidence: server/src/modules/ci/export-service.ts (prepare)
 - 2026-12-20 · `pnpm dev` (tsx watch) restarts on every server file edit, so a review started while subagents edit files fails with "Interrupted by a server restart" (and the MCP call reports the API unreachable). Run live DevDigest reviews only when no agent is editing server/ · evidence: server/package.json (dev script)
+- 2026-12-20 · `project-context-service.test.ts` "500 files in under 2 s" fails when several agents run test suites at once; it passes alone - rerun it alone before treating it as a regression · evidence: server/test/project-context-service.test.ts
 
 ## Session Notes
 - 2026-12-08 · L05 Project Context + PR Brief via SDD (spec-creator -> implementation-planner -> /run-plan -> reviewers) · appended 4 entries (reasoning model vs output cap, 422, flaky reviews IT, Anthropic repair turn); unit 615/615, integration 76/76
@@ -82,6 +83,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-18 · Anthropic temperature 400 on Sonnet 5.5: cherry-picked 555e9ad onto main (PR #24) · appended 1 entry; unit 999/999
 - 2026-12-19 · per-owner routing (work_owners -> Anthropic + GITHUB_TOKEN_WORK only), /run-plan multi, 17 tasks · appended 3 entries; review caught linked-issue leak (brief/intent) before PR; unit 1103/1103, IT 127/127
 - 2026-12-20 · Mason cockpit Part A (external findings import, PR page by source): appended 3 entries (review readers by source, partial-index upsert, dev restart kills runs).
+- 2026-12-20 · Mason cockpit B1 (CLI adapter, read routes): appended 1 entry (timing test flakes under parallel load).
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)

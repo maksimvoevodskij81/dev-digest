@@ -45,14 +45,14 @@ Terms: *Mason CLI* = the flow-engine executable run as a subprocess. *FLOW_HOME*
 
 Phase 1 - read-only board and ticket page
 - AC-1 When the owner opens the Mason board, the cockpit shall list every ticket known to the Mason CLI with key, kind, stage, park reason (if any), number of open items, token usage and cost in USD, all taken from `status --json` (AC-42). (US-1)
-- AC-2 The board shall group or filter tickets by whether they need the owner (open items > 0 or parked) and shall show an empty state when there are no tickets. (US-1)
+- AC-2 The board shall have two tabs, Active (tickets whose stage is not `done`) and Archive (tickets in stage `done` plus old-flow folders); Active shall filter tickets by whether they need the owner (open items > 0 or parked), and each tab shall show its own empty state. The sidebar MASON section shall have the items Tickets (`/mason`) and Inbox (`/mason/inbox`). (US-1) (changed 2026-12-20, owner)
 - AC-3 When the owner opens a ticket, the cockpit shall show the output of `explain <KEY> --json` (schema `explain.v1`): stage and stage list, park, children (id, repo, title, status, PR number, depends on), open items (id, kind, child, title, created at, files, choices, depth), decided-not-handled ids, tokens, traps and the next command with its `paid` flag. (US-2)
 - AC-4 The cockpit shall run the Mason CLI only as a subprocess with an argument list (no shell string), and only the allowlisted subcommands `status`, `inbox`, `explain`, `approve`, `run`. (US-8)
 - AC-5 The cockpit shall accept a ticket key only if it matches `^[A-Z]+-\d+$` and an item id only if it matches the CLI's id format (letters, digits, `-`; max 40 chars), and shall refuse any other value with a validation error before any process starts. (US-8)
-- AC-6 The cockpit shall start the CLI with the environment the DevDigest server already has plus `FLOW_HOME` when configured, and shall add no token, key or secret from the DevDigest secrets store to that environment. (US-8)
+- AC-6 The cockpit shall start the CLI with an allowlisted environment only: `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LC_*`, `TMPDIR`, `TERM`, `REPOS_ROOT` and `FLOW_*` except `FLOW_DRY_RUN`, taken from the server's environment, plus `FLOW_HOME` when configured; no `*_API_KEY`, `*_TOKEN`, `DATABASE_URL` or any other variable, and nothing from the DevDigest secrets store. (US-8) (changed 2026-12-20, owner: the server env holds the work Anthropic key and other provider keys, and flow-engine refuses builds when it sees `ANTHROPIC_API_KEY`)
 - AC-7 The cockpit shall keep no copy of ticket, plan, inbox or trace data in the DevDigest database, repo or files; every response is built from a fresh CLI call (short in-memory cache allowed, <= 10 s, never persisted). (G3)
 - AC-8 While phase 1 only is enabled, the cockpit shall expose no route that changes Mason state. (US-1, US-2)
-- AC-9 The cockpit shall locate the Mason CLI from the non-secret setting or env `FLOW_ENGINE` (default `$HOME/flow-engine/bin/flow-engine`, the same default the `/mason` skill uses) and shall show the resolved path (never its environment) on the error state. (US-5)
+- AC-9 The cockpit shall locate the Mason CLI from env `FLOW_ENGINE` only, read once at server start, never from a setting the API can change (changed 2026-12-20, owner: `PUT /settings` has no login, so a DB path would let any local process choose what the server runs) (default `$HOME/flow-engine/bin/flow-engine`, the same default the `/mason` skill uses) and shall show the resolved path (never its environment) on the error state. (US-5)
 - AC-10 While a board or ticket page is visible, the client shall refresh it every 30 s and on a manual refresh, with at most one request in flight per view. (US-1)
 
 Errors and limits (all phases)
@@ -100,7 +100,7 @@ Machine-readable Mason CLI output (change in flow-engine, additive; owner decisi
 - AC-42 When `status --json` is run, the Mason CLI shall print one JSON object `{ tickets: [{ key, kind, stage, park, openItems, tokens: { input, output, cacheRead, cacheWrite }, costUsd }], skipped: [{ key, reason }] }`, where `costUsd` is the ticket's cost at API prices in USD (a number, 0 when there is no usage), and shall leave the existing text output of `status` unchanged. (US-1)
 - AC-43 When `inbox --json` is run, the Mason CLI shall print one JSON object `{ items: [{ id, ticket, kind, title, createdAt }] }` and shall leave the text output of `inbox` unchanged. (US-3)
 - AC-44 If a ticket folder cannot be read (old flow, invalid record), then `status --json` shall list it under `skipped` with a short reason (no stack, no secret) and still list every other ticket, with exit code 0. (US-1, US-5)
-- AC-45 When the board has skipped tickets, the cockpit shall show a note "N skipped" with each skipped key and its reason, and shall still show all other tickets. (US-1, US-5)
+- AC-45 When the board has skipped folders, the cockpit shall show skipped folders with reason `old-flow` only on the Archive tab, as a collapsed list "N old-flow folders" with each key; every other skipped folder (any other reason) shall be shown on the Active tab as a warning "N skipped" with each key and its reason; all other tickets are still shown. (US-1, US-5) (changed 2026-12-20, owner: 51 old-flow folders hid the board)
 
 External PR review comments as findings (Copilot, Aikido) - owner decision 2026-12-20
 Terms: *External finding* = a DevDigest finding made from a GitHub inline review comment written by a configured bot or by a person (source `human`), not by a DevDigest agent. *Source* = its label: `devdigest` (all findings that exist today), `copilot`, `aikido`, `human`, or another label from the setting. *Import* = reading the PR's comments from GitHub and storing them as external findings.
@@ -192,7 +192,7 @@ Existing building blocks (checked 2026-12-20): accept/dismiss routes (AC-31); ev
 | Open items of all tickets | Mason CLI `inbox --json` (new, additive, AC-43), plus `explain` per ticket for files and choices | as above |
 | Cost USD per ticket | `status --json` `costUsd` (the "at API prices" figure, notional on a subscription); `explain.tokens` has tokens only | AC-42 |
 | Approve / reject / run result | Mason CLI exit code and output | AC-15, AC-27 |
-| CLI path | setting or env `FLOW_ENGINE`, default `$HOME/flow-engine/bin/flow-engine` | AC-11 |
+| CLI path | env `FLOW_ENGINE` only (AC-9), default `$HOME/flow-engine/bin/flow-engine` | AC-11 |
 | `FLOW_HOME` | env `FLOW_HOME`, default `~/flow` (same rule as Mason) | AC-12 |
 | Phase 2 switch | non-secret setting, default off | AC-29 |
 | Finding id | DevDigest review DB; sent by Mason as path param | 404 (AC-31) |
@@ -241,7 +241,7 @@ Contract shapes (new shared contract, additive; both `vendor/shared` copies iden
 - `MasonActionRequest { itemId: string; reject?: boolean }`; `MasonActionResult { ok: boolean; exitCode: number; output: string }` (output redacted, capped)
 - `MasonRunJob { jobId: string; key: string; state: 'running' | 'finished' | 'failed' | 'cancelled'; exitCode: number | null; tail: string }`
 - `MasonError { code: 'MASON_NOT_INSTALLED' | 'MASON_HOME_MISSING' | 'MASON_TIMEOUT' | 'MASON_BAD_OUTPUT' | 'MASON_UNSUPPORTED_SCHEMA' | 'MASON_BUSY' | 'MASON_ITEM_CLOSED' | 'MASON_CLI_ERROR' | 'MASON_WRITES_DISABLED'; message: string }`
-- Settings (non-secret): `mason_cli_path: string | null`, `mason_writes_enabled: boolean` (default false).
+- Settings (non-secret): `mason_writes_enabled: boolean` (default false). The CLI path is env `FLOW_ENGINE` only (AC-9), not a setting.
 - DevDigest compact verdict (MCP, additive): each finding gets `id: string`.
 - Flow-engine side (a dependency outside DevDigest, decided 2026-12-20): `status --json` and `inbox --json` as in AC-42..AC-44 (additive; text output unchanged). `MasonBoard` is `{ tickets: MasonBoardItem[]; skipped: { key: string; reason: string }[] }` (replaces the earlier `skipped: number`); `costUsd` is a number.
 - Finding (additive, both copies; `GET /pulls/:id/reviews` and the finding DTO): `source: string` (default `'devdigest'`), `external_id: number | null` (GitHub comment id), `html_url: string | null`, `author: string | null`, `flags: { edited: boolean; outdated: boolean; deleted_on_github: boolean; cut: boolean }` (all false on agent findings).
@@ -255,7 +255,7 @@ Contract shapes (new shared contract, additive; both `vendor/shared` copies iden
 - NF-2 Read command timeout 15 s; `approve` timeout 60 s; output cap 4 MiB; excerpts in errors <= 300 chars; run tail <= 2 KB.
 - NF-3 At most 1 write or `run` command per ticket key at a time; at most 2 read subprocesses at once in the server.
 - NF-4 0 secrets in logs, responses, errors and test output (a fake token string placed in CLI stderr is searched in all captured output).
-- NF-5 The subprocess gets 0 added secrets compared with the server's own environment (test: env passed to a fake CLI equals base env plus `FLOW_HOME` only).
+- NF-5 The subprocess gets 0 secrets (test: with `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `DATABASE_URL` and `FLOW_DRY_RUN` in the base env, none of them reaches a fake CLI; only the AC-6 allowlist plus `FLOW_HOME` does).
 - NF-6 a11y: board, ticket page and inbox meet WCAG 2.1 AA (contrast >= 4.5:1, state not by colour only, buttons have text labels, errors announced to screen readers).
 - NF-7 UI strings come from the message files (English only).
 - NF-8 Back-compat: existing server and client suites pass unchanged; changes to shared contracts are additive and identical in both copies (sync test green).
@@ -316,7 +316,7 @@ Contract shapes (new shared contract, additive; both `vendor/shared` copies iden
 
 ## Verification hints
 - AC-1..AC-3, AC-8: service tests with a fake CLI returning canned `status` / `explain` JSON; route test that no write route exists in phase 1; UI test renders board and ticket.
-- AC-4, AC-5, AC-6, NF-5: unit test of the runner - args array, no shell, bad key rejected, env equals base plus `FLOW_HOME`.
+- AC-4, AC-5, AC-6, NF-5: unit test of the runner - args array, no shell, bad key rejected, env is the AC-6 allowlist plus `FLOW_HOME`, no keys or tokens.
 - AC-7: no new DB table or migration; grep of the module for DB imports.
 - AC-9..AC-16: fake CLI variants (missing, exit 2, exit 3, sleep > limit, garbage JSON, wrong `schema`, 5 MiB output); assert error codes and that the process group is killed.
 - AC-17, AC-18, NF-4: render a title with `<img onerror>` and a fake token in stderr; assert plain text and absence in captured output.

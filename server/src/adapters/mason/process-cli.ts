@@ -1,0 +1,313 @@
+import { spawn } from 'node:child_process';
+import { access, constants as fsConstants, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { isAbsolute } from 'node:path';
+import {
+  MASON_KEY_RE,
+  type MasonCli,
+  type MasonReadCommand,
+} from '@devdigest/shared/contracts/mason.js';
+import { MasonCliError } from '../../platform/mason-errors.js';
+import { NotFoundError, ValidationError } from '../../platform/errors.js';
+import { excerptHead, redactText } from '../../platform/redact-text.js';
+import {
+  DEFAULT_CLI_PATH,
+  DEFAULT_FLOW_HOME,
+  ENV_ALLOWLIST_NAMES,
+  ENV_ALLOWLIST_PREFIXES,
+  ENV_DENYLIST_NAMES,
+  ERROR_TEXT_MAX,
+  MAX_CONCURRENT_READS,
+  MAX_STDERR_BYTES,
+  MAX_STDOUT_BYTES,
+  QUEUE_WAIT_TIMEOUT_MS,
+  READ_TIMEOUT_MS,
+  STDOUT_HINT,
+} from './constants.js';
+
+export interface ProcessMasonCliOptions {
+  /** From `config.masonCliPath` (env FLOW_ENGINE, read once). No per-call path exists. */
+  cliPath?: string | null;
+  timeoutMs?: number;
+  maxStdoutBytes?: number;
+  maxConcurrent?: number;
+  /** Max wait for a free slot; then MASON_BUSY and the queued read never spawns. */
+  queueTimeoutMs?: number;
+  /** Source of the env allowlist. Defaults to `process.env`. */
+  baseEnv?: NodeJS.ProcessEnv;
+}
+
+/** Closed switch: the only argv this adapter can ever build. Never `--dry-run`. */
+function buildArgs(cmd: MasonReadCommand): string[] {
+  switch (cmd.cmd) {
+    case 'status':
+      return ['status', '--json'];
+    case 'inbox':
+      return ['inbox', '--json'];
+    case 'explain': {
+      if (typeof cmd.key !== 'string' || !MASON_KEY_RE.test(cmd.key)) {
+        throw new ValidationError('Invalid ticket key');
+      }
+      return ['explain', cmd.key, '--json'];
+    }
+    default:
+      throw new ValidationError('Unsupported Mason command');
+  }
+}
+
+function isAllowedEnvName(name: string): boolean {
+  if (ENV_DENYLIST_NAMES.includes(name)) return false;
+  return (
+    ENV_ALLOWLIST_NAMES.includes(name) || ENV_ALLOWLIST_PREFIXES.some((p) => name.startsWith(p))
+  );
+}
+
+/** Replace the user's home folder with `~` (paths in stderr / details, AC-40). */
+function tildeHome(text: string): string {
+  const home = homedir();
+  return home.length > 1 ? text.split(home).join('~') : text;
+}
+
+function killGroup(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    /* already gone */
+  }
+}
+
+/** Process groups of live CLI children (the child is a group leader: `detached: true`). */
+// shortcut: a pid leaves this set on 'close' (pipes closed), not on 'exit'. A grandchild in another group that
+// keeps a pipe open leaves a short window where the pid could be reused; removing it on 'exit' instead would stop
+// killing same-group grandchildren on shutdown. Accepted for a local single-user tool (review 2026-12-20).
+const liveGroups = new Set<number>();
+let exitHookInstalled = false;
+
+/** Kill every live CLI process group. Used on Fastify close and on process exit. */
+export function killAllMasonChildren(): void {
+  for (const pid of liveGroups) killGroup(pid);
+  liveGroups.clear();
+}
+
+function installExitHook(): void {
+  if (exitHookInstalled) return;
+  exitHookInstalled = true;
+  process.on('exit', killAllMasonChildren);
+}
+
+interface RunResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+export class ProcessMasonCli implements MasonCli {
+  private readonly cliPath: string;
+  private readonly timeoutMs: number;
+  private readonly maxStdoutBytes: number;
+  private readonly maxConcurrent: number;
+  private readonly queueTimeoutMs: number;
+  private readonly baseEnv: NodeJS.ProcessEnv;
+  private running = 0;
+  private waiters: Array<() => void> = [];
+
+  constructor(opts: ProcessMasonCliOptions = {}) {
+    this.cliPath = opts.cliPath || DEFAULT_CLI_PATH;
+    this.timeoutMs = opts.timeoutMs ?? READ_TIMEOUT_MS;
+    this.maxStdoutBytes = opts.maxStdoutBytes ?? MAX_STDOUT_BYTES;
+    this.maxConcurrent = opts.maxConcurrent ?? MAX_CONCURRENT_READS;
+    this.queueTimeoutMs = opts.queueTimeoutMs ?? QUEUE_WAIT_TIMEOUT_MS;
+    this.baseEnv = opts.baseEnv ?? process.env;
+  }
+
+  async read(cmd: MasonReadCommand): Promise<unknown> {
+    // Validate first: a bad key must never reach spawn.
+    const args = buildArgs(cmd);
+    await this.checkCli();
+    const flowHome = this.baseEnv.FLOW_HOME || DEFAULT_FLOW_HOME;
+    await this.checkHome(flowHome);
+    const env = this.buildEnv(flowHome);
+
+    await this.acquire();
+    let res: RunResult;
+    try {
+      res = await this.run(args, env);
+    } finally {
+      this.release();
+    }
+    return this.interpret(cmd, res);
+  }
+
+  private async checkCli(): Promise<void> {
+    const fail = () =>
+      new MasonCliError('MASON_NOT_INSTALLED', 'flow-engine CLI not found or not executable', {
+        cliPath: tildeHome(this.cliPath),
+      });
+    if (!isAbsolute(this.cliPath)) throw fail();
+    try {
+      await access(this.cliPath, fsConstants.X_OK);
+      if (!(await stat(this.cliPath)).isFile()) throw fail();
+    } catch {
+      throw fail();
+    }
+  }
+
+  private async checkHome(flowHome: string): Promise<void> {
+    try {
+      if ((await stat(flowHome)).isDirectory()) return;
+    } catch {
+      /* fall through */
+    }
+    throw new MasonCliError('MASON_HOME_MISSING', 'Mason home folder does not exist', {
+      flowHome: tildeHome(flowHome),
+    });
+  }
+
+  private buildEnv(flowHome: string): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {};
+    for (const [name, value] of Object.entries(this.baseEnv)) {
+      if (value !== undefined && isAllowedEnvName(name)) env[name] = value;
+    }
+    env.FLOW_HOME = flowHome;
+    return env;
+  }
+
+  private acquire(): Promise<void> {
+    if (this.running < this.maxConcurrent) {
+      this.running++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      const waiter = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      // The caller gives up: leave the queue so the slot is never handed to a dead request.
+      const timer = setTimeout(() => {
+        const i = this.waiters.indexOf(waiter);
+        if (i >= 0) this.waiters.splice(i, 1);
+        reject(new MasonCliError('MASON_BUSY', 'flow-engine is busy, try again'));
+      }, this.queueTimeoutMs);
+      this.waiters.push(waiter);
+    });
+  }
+
+  private release(): void {
+    const next = this.waiters.shift();
+    if (next)
+      next(); // the slot passes to the next waiter
+    else this.running--;
+  }
+
+  /** The timeout clock starts here, at spawn, not while queued for a slot. */
+  private run(args: string[], env: NodeJS.ProcessEnv): Promise<RunResult> {
+    return new Promise((resolve, reject) => {
+      let child;
+      try {
+        child = spawn(this.cliPath, args, {
+          shell: false,
+          detached: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env,
+        });
+      } catch (e) {
+        reject(this.spawnError(e));
+        return;
+      }
+      const pid = child.pid;
+      if (pid !== undefined) {
+        liveGroups.add(pid);
+        installExitHook();
+      }
+      let settled = false;
+      const settle = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (pid !== undefined) liveGroups.delete(pid);
+        fn();
+      };
+      const timer = setTimeout(() => {
+        killGroup(pid);
+        settle(() =>
+          reject(
+            new MasonCliError('MASON_TIMEOUT', `flow-engine did not answer in ${this.timeoutMs} ms`),
+          ),
+        );
+      }, this.timeoutMs);
+
+      const out: Buffer[] = [];
+      let outBytes = 0;
+      let errText = '';
+      child.stdout.on('data', (chunk: Buffer) => {
+        outBytes += chunk.length;
+        if (outBytes > this.maxStdoutBytes) {
+          killGroup(pid);
+          settle(() =>
+            reject(new MasonCliError('MASON_BAD_OUTPUT', 'flow-engine output is too large')),
+          );
+          return;
+        }
+        out.push(chunk);
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        errText += chunk.toString('utf8');
+        if (errText.length > MAX_STDERR_BYTES) errText = errText.slice(-MAX_STDERR_BYTES); // keep the tail
+      });
+      const streamError = () => {
+        killGroup(pid);
+        settle(() =>
+          reject(new MasonCliError('MASON_CLI_ERROR', 'flow-engine output stream failed')),
+        );
+      };
+      child.stdout.on('error', streamError);
+      child.stderr.on('error', streamError);
+      child.on('error', (e) => {
+        killGroup(pid);
+        settle(() => reject(this.spawnError(e)));
+      });
+      child.on('close', (code) => {
+        settle(() =>
+          resolve({ code, stdout: Buffer.concat(out).toString('utf8'), stderr: errText }),
+        );
+      });
+    });
+  }
+
+  private spawnError(e: unknown): MasonCliError {
+    const code = (e as NodeJS.ErrnoException)?.code;
+    if (code === 'ENOENT' || code === 'EACCES') {
+      return new MasonCliError('MASON_NOT_INSTALLED', 'flow-engine CLI could not be started', {
+        cliPath: tildeHome(this.cliPath),
+      });
+    }
+    return new MasonCliError('MASON_CLI_ERROR', 'flow-engine could not be started');
+  }
+
+  private interpret(cmd: MasonReadCommand, res: RunResult): unknown {
+    if (res.code === 0) {
+      try {
+        return JSON.parse(res.stdout);
+      } catch {
+        throw new MasonCliError(
+          'MASON_BAD_OUTPUT',
+          `flow-engine returned invalid JSON; ${STDOUT_HINT}`,
+          { excerpt: excerptHead(tildeHome(res.stdout), ERROR_TEXT_MAX) },
+        );
+      }
+    }
+    // Per line: a warning line may come before the message.
+    if (res.code === 2 && cmd.cmd === 'explain' && /^no such ticket:/m.test(res.stderr)) {
+      throw new NotFoundError('Ticket not found');
+    }
+    if (res.code === 3) {
+      throw new MasonCliError('MASON_BUSY', 'flow-engine is busy, try again');
+    }
+    const tail = redactText(tildeHome(res.stderr), ERROR_TEXT_MAX);
+    throw new MasonCliError('MASON_CLI_ERROR', `flow-engine failed: ${tail}`, {
+      exitCode: res.code ?? undefined,
+      excerpt: tail,
+    });
+  }
+}

@@ -37,3 +37,32 @@ PASS after one fix round. Plan-verifier first returned FAIL on AC-75 (finding ca
 
 - The legacy poll route still upserts PRs itself (`modules/polling/routes.ts`); this change added the import call there. Move both into a polling service in a later refactor.
 - The open-time import's pending/error state is not shown in the Findings tab; its failure is visible through the import status row and the retry button.
+
+---
+
+# Verification: Mason cockpit, Part B1 (read-only board, ticket page, inbox)
+
+Plan: `plan.md`, section "# Part B1". DevDigest range: `personal..feat/mason-board`. flow-engine: branch `feat/status-inbox-json` (34d7671, 6ef83ed), built in a worktree so the live Mason on `main` was not touched.
+
+## Verdict
+
+PASS. Architecture review PASS (one minor import path, fixed in 673aabf). Plan verifier: 25/25 B1 ACs and NF-1..NF-8 traced to task, test and commit; its two `cannot-verify` items were then checked by hand (below).
+
+## Checks
+
+- server: typecheck, unit 1322/1322, integration 161/161 (Testcontainers via Colima)
+- client: typecheck, 681/681
+- flow-engine: typecheck, 2302 passed (1 skipped, not new); text goldens for `status` and `inbox` written and passing before `cli.ts` was edited
+- Live, read-only against `~/flow`:
+  - old flow-engine (no `--json`): `GET /mason/board` -> 502 `MASON_BAD_OUTPUT` with the "update flow-engine" hint
+  - new flow-engine: board lists TA-664 ($12.61) and TA-706 ($2.04), the same as the text `status`; 52 skipped (51 old-flow, 1 no state.json)
+  - `/mason/tickets/TA-664`, `TA-706` -> 200; `NOPE-1` -> 404; `abc` -> 422; `/mason/inbox` -> 4 items
+  - `FLOW_ENGINE=/nonexistent` -> 503 `MASON_NOT_INSTALLED` (details: cliPath only); `FLOW_HOME=/nonexistent` -> 503 `MASON_HOME_MISSING` (details: flowHome only)
+  - NF-1: board 0.28-0.33 s, ticket 0.24-0.25 s, both cold and cached (limits 3 s and 1 s)
+  - no file in `~/flow` newer than the start marker; no key or token strings in responses
+  - the three pages render in the browser with live data
+
+## Open
+
+- The board lists all 52 skipped folders one per line (AC-45 as written). Proposed to the owner: collapse old-flow folders into one line, list only real problems. Waiting for the owner's answer.
+- DevDigest needs flow-engine with `status --json` / `inbox --json`. Until `feat/status-inbox-json` is merged, run the API with `FLOW_ENGINE` pointing at a build that has it.

@@ -1,0 +1,55 @@
+{
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "updated": "Updated {time}",
+  "notUpdated": "Not updated yet",
+  "loading": "Loading",
+  "backToBoard": "Back to the board",
+  "backToInbox": "Back to the inbox",
+  "error": {
+    "notInstalled": {
+      "title": "Mason is not installed",
+      "body": "DevDigest could not run the Mason command line tool at {path}. Set the environment variable FLOW_ENGINE to the full path of the flow-engine file and restart the server.",
+      "bodyNoPath": "DevDigest could not run the Mason command line tool. Set the environment variable FLOW_ENGINE to the full path of the flow-engine file and restart the server."
+    },
+    "homeMissing": {
+      "title": "Mason home folder is missing",
+      "body": "The Mason home folder does not exist: {folder}. Create it, or set FLOW_HOME to the right folder, then retry.",
+      "bodyNoPath": "The Mason home folder does not exist. Create it, or set FLOW_HOME to the right folder, then retry."
+    },
+    "timeout": {
+      "title": "Mason took too long",
+      "body": "The Mason command did not finish in time. Try again."
+    },
+    "badOutput": {
+      "title": "Mason gave an unexpected answer",
+      "body": "The answer of the Mason command could not be read.",
+      "excerpt": "Start of the answer: {excerpt}",
+      "updateHint": "Your flow-engine may be too old. Update flow-engine (status --json and inbox --json need a newer version)."
+    },
+    "unsupportedSchema": {
+      "title": "Mason version is not supported",
+      "body": "Mason answered in a format this DevDigest does not know. Update DevDigest or flow-engine."
+    },
+    "busy": {
+      "title": "Mason is busy",
+      "body": "Another run holds the ticket. Try again in a moment."
+    },
+    "cliError": {
+      "title": "Mason reported an error",
+      "body": "The Mason command failed."
+    },
+    "notFound": {
+      "title": "Ticket not found",
+      "body": "Mason has no ticket with this key."
+    },
+    "network": {
+      "title": "Cannot reach DevDigest",
+      "body": "The DevDigest server does not answer. Is it running?"
+    },
+    "unknown": {
+      "title": "Something went wrong",
+      "body": "Mason data could not be loaded. Try again."
+    }
+  }
+}
