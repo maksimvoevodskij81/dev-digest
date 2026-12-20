@@ -147,4 +147,17 @@ describe('WorkProfileService', () => {
     // expected: without the ref flag the old fail-safe holds
     expect(studio.profile).toBe('work');
   });
+
+  it('two stored rows that differ only by case: the stricter one wins', async () => {
+    const { svc } = fake({
+      owners: ['acme'],
+      repos: [
+        { owner: 'me', fullName: 'me/fk', forkCheck: 'not_fork' },
+        { owner: 'Me', fullName: 'Me/FK', forkCheck: 'pending' },
+      ],
+    });
+    const r = await svc.classify('w', [{ owner: 'me', fullName: 'me/fk' }]);
+    // expected: the pending row is not hidden by the resolved one, so the result is work (fail safe)
+    expect(r.profile).toBe('work');
+  });
 });
