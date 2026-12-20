@@ -33,6 +33,10 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    section: "MASON",
+    items: [{ key: "mason", label: "Mason", icon: "Workflow", href: "/mason" }],
+  },
+  {
     section: "SKILLS LAB",
     items: [
       { key: "skills", label: "Skills", icon: "Sparkles", href: "/skills", gKey: "s" },
