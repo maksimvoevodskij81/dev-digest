@@ -28,6 +28,8 @@ export const SkillVersion = z.object({
   body: z.string(),
   created_at: z.string(),
   current: z.boolean(),
+  /** Why this version was made, e.g. "From finding <id> (source: copilot)". */
+  change_note: z.string().nullish(),
 });
 export type SkillVersion = z.infer<typeof SkillVersion>;
 
@@ -53,6 +55,8 @@ export const SkillUpdateInput = z
     type: SkillType,
     body: z.string().min(1).max(SKILL_BODY_MAX),
     enabled: z.boolean(),
+    /** The finding this body change comes from; stored in the new version's change note. */
+    from_finding: z.object({ finding_id: z.string().uuid() }),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
