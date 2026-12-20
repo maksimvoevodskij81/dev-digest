@@ -51,13 +51,13 @@ function fakeRepo(prAuthor = 'dev1') {
       _tx: unknown,
       reviewId: string,
       source: string,
-      plan: { inserts: { externalId: number; title: string; rationale: string }[]; updates: { id: string; patch: object }[]; flagDeleted: string[] },
+      plan: { inserts: { externalId: number; title: string; rationale: string; bodyHash: string }[]; updates: { id: string; patch: object }[]; flagDeleted: string[] },
     ) => {
       for (const i of plan.inserts)
         findings.push({
           id: `f-${i.externalId}`, externalId: i.externalId, title: i.title, rationale: i.rationale,
           file: 'src/a.ts', startLine: 3, endLine: 3, htmlUrl: `https://github.com/acme/r/pull/1#discussion_r${i.externalId}`,
-          edited: false, outdated: false, deletedOnGithub: false, bodyCut: false, reviewId, source,
+          edited: false, outdated: false, deletedOnGithub: false, bodyCut: false, bodyHash: i.bodyHash, reviewId, source,
         });
       for (const u of plan.updates) Object.assign(findings.find((f) => f.id === u.id)!, u.patch);
       for (const id of plan.flagDeleted) findings.find((f) => f.id === id)!.deletedOnGithub = true;
@@ -198,6 +198,45 @@ describe('ExternalFindingsService.importForPoll', () => {
     // expected: one imported finding, one failed PR, no throw
     expect(r.comments_failed).toBe(1);
     expect(r.comments_imported).toBe(1);
+  });
+});
+
+describe('ExternalFindingsService poll: rate limit and limit', () => {
+  it('stops after the first rate-limit error', async () => {
+    const f = fakeRepo();
+    const err = Object.assign(new Error('API rate limit exceeded'), { status: 403 });
+    const gh = new MockGitHubClient({ listCommentsError: err });
+    const service = new ExternalFindingsService({ github: async () => gh, db } as unknown as Container, f.repo);
+    const prs = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, status: 'open' }));
+    const r = await service.importForPoll('ws', { owner: 'acme', name: 'r' }, prs);
+    // expected: only the PRs already in flight (concurrency 4) were tried, not all 12
+    expect(gh.listCommentsCalls).toBeLessThan(12);
+    expect(gh.listCommentsCalls).toBeLessThanOrEqual(4);
+    expect(r.comments_failed).toBe(gh.listCommentsCalls);
+  });
+
+  it('reads at most 100 comments per PR in a poll, 500 on a manual import', async () => {
+    const many = Array.from({ length: 150 }, (_, i) => comment(i + 1, 'Copilot'));
+    const a = setup(new MockGitHubClient({ comments: many }));
+    await a.service.importForPoll('ws', { owner: 'acme', name: 'r' }, [{ id: 'a', status: 'open' }]);
+    // expected: poll import stored 100 only
+    expect(a.findings).toHaveLength(100);
+    const b = setup(new MockGitHubClient({ comments: many }));
+    await b.service.importForPr('ws', 'pr1');
+    expect(b.findings).toHaveLength(150);
+  });
+});
+
+describe('ExternalFindingsService: skipped comments are not deleted', () => {
+  it('a comment that becomes a reply/skipped keeps its finding unflagged', async () => {
+    const a = setup(new MockGitHubClient({ comments: [comment(1, 'Copilot'), comment(2, 'Copilot')] }));
+    await a.service.importForPr('ws', 'pr1');
+    const later = new MockGitHubClient({ comments: [comment(1, 'Copilot'), comment(2, 'weird-bot[bot]')] });
+    const s2 = new ExternalFindingsService({ github: async () => later, db } as unknown as Container, a.repo);
+    const r = await s2.importForPr('ws', 'pr1');
+    // expected: comment 2 is skipped now (unknown bot) but still on GitHub -> not flagged deleted
+    expect(r.flagged_deleted).toBe(0);
+    expect(a.findings.find((f) => f.externalId === 2)!.deletedOnGithub).toBe(false);
   });
 });
 

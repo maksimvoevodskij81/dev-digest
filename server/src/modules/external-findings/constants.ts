@@ -2,6 +2,8 @@
 
 /** Most comments imported per PR per import (AC-49). */
 export const IMPORT_MAX_COMMENTS = 500;
+/** Comments read per PR during a poll: one list call per PR (AC-46a). */
+export const POLL_IMPORT_MAX_COMMENTS = 100;
 /** Rationale is cut at this many chars and flagged `body_cut` (AC-49). */
 export const BODY_MAX = 4000;
 /** Title = first non-empty line of the body, cut at this many chars (AC-49). */

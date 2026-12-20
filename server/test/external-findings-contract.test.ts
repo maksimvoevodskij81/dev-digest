@@ -50,6 +50,17 @@ describe('external findings contracts', () => {
     expect(ExternalReviewSources.safeParse([{ login: 'x', source: '' }]).success).toBe(false);
   });
 
+  it('rejects the reserved label devdigest, allows human', () => {
+    // Expected: `devdigest` marks our own findings; `human` is a normal label.
+    expect(ExternalReviewSources.safeParse([{ login: 'x', source: 'devdigest' }]).success).toBe(false);
+    expect(ExternalReviewSources.safeParse([{ login: 'x', source: 'human' }]).success).toBe(true);
+  });
+
+  it('SkillUpdateInput accepts expected_version (additive)', () => {
+    expect(SkillUpdateInput.safeParse({ body: 'b', expected_version: 2 }).success).toBe(true);
+    expect(SkillUpdateInput.safeParse({ body: 'b', expected_version: 0 }).success).toBe(false);
+  });
+
   it('keeps an old FindingRecord and ReviewRecord fixture valid', () => {
     // Expected: no new field is required (NF-8).
     expect(FindingRecord.safeParse(oldFinding).success).toBe(true);

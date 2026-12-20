@@ -9,7 +9,7 @@ import type {
   SkillVersion,
 } from '@devdigest/shared/contracts/skills.js';
 import type { Container } from '../../platform/container.js';
-import { NotFoundError, ValidationError } from '../../platform/errors.js';
+import { AppError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import type { DbExecutor } from '../../db/client.js';
 import { isUniqueViolation } from '../../platform/db-errors.js';
 import type { SkillsRepository } from './repository.js';
@@ -77,6 +77,14 @@ export class SkillsService {
     const row = await this.container.db.transaction(async (tx) => {
       const existing = await this.repo.getForUpdate(workspaceId, id, tx);
       if (!existing) throw new NotFoundError('Skill not found');
+      if (patch.expected_version !== undefined && patch.expected_version !== existing.version) {
+        throw new AppError(
+          'skill_version_conflict',
+          `Skill is on version ${existing.version}, not ${patch.expected_version}`,
+          409,
+          { current_version: existing.version, expected_version: patch.expected_version },
+        );
+      }
       if (patch.name !== undefined && patch.name !== existing.name) {
         await this.assertNameFree(workspaceId, patch.name, id, tx);
       }

@@ -68,24 +68,16 @@ export default async function pollingRoutes(appBase: FastifyInstance) {
       .set({ lastPolledAt: new Date() })
       .where(eq(t.repos.id, repo.id));
 
-    // Import external review comments only after the PR list is saved (AC-46b).
-    // The service never throws; the try/catch is a second guard.
-    let comments_imported = 0;
-    let comments_failed = 0;
-    try {
-      const r = await new ExternalFindingsService(container).importForPoll(
-        workspaceId,
-        { id: repo.id, owner: repo.owner, name: repo.name },
-        upserted,
-        req.log,
-      );
-      comments_imported = r.comments_imported;
-      comments_failed = r.comments_failed;
-    } catch (err) {
-      req.log.warn({ err: err instanceof Error ? err.message : 'unknown' }, 'poll: external import failed');
-    }
+    // Import external review comments in the background, after the PR list is saved (AC-46b):
+    // the poll never waits for GitHub comment reads. importForPoll never throws; catch is a guard.
+    void new ExternalFindingsService(container)
+      .importForPoll(workspaceId, { id: repo.id, owner: repo.owner, name: repo.name }, upserted, req.log)
+      .catch((err: unknown) => {
+        req.log.warn({ err: err instanceof Error ? err.message : 'unknown' }, 'poll: external import failed');
+      });
 
     // NOTE: no review is triggered here — manual trigger only.
-    return { synced, reviewTriggered: false, comments_imported, comments_failed };
+    // comments_* stay 0: the import runs after the response (counts are in the PR import status).
+    return { synced, reviewTriggered: false, comments_imported: 0, comments_failed: 0, comments_import_queued: true };
   });
 }

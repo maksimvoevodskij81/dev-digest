@@ -58,7 +58,7 @@ export class ExternalFindingsRepository {
 
   /** Take the per-PR advisory lock for the rest of `tx`: imports of one PR run one by one. */
   async lockImport(tx: Db | DbTx, prId: string): Promise<void> {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${prId}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ext-import:${prId}`}))`);
   }
 
   /** All imported (non-devdigest) findings of the PR. */
@@ -88,6 +88,7 @@ export class ExternalFindingsRepository {
       outdated: f.outdated,
       deletedOnGithub: f.deletedOnGithub,
       bodyCut: f.bodyCut,
+      bodyHash: f.bodyHash,
       reviewId,
       source: reviewSource,
     }));
@@ -139,6 +140,7 @@ export class ExternalFindingsRepository {
             author: authors.get(f.externalId) ?? null,
             outdated: f.outdated,
             bodyCut: f.bodyCut,
+            bodyHash: f.bodyHash,
           })),
         )
         .onConflictDoUpdate({
@@ -153,6 +155,7 @@ export class ExternalFindingsRepository {
             htmlUrl: sql`excluded.html_url`,
             outdated: sql`excluded.outdated`,
             bodyCut: sql`excluded.body_cut`,
+            bodyHash: sql`excluded.body_hash`,
           },
         });
     }

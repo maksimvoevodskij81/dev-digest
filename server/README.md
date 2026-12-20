@@ -100,7 +100,7 @@ as findings. Module: `modules/external-findings`. Nothing is ever written back t
 |-------|-------|
 | `POST /pulls/:id/comments/import` | no body; imports now; returns `{ imported, updated, unchanged, flagged_deleted, skipped_by_author, truncated }`; rate limited to 30 per minute |
 | `GET /pulls/:id/comments/import-status` | `{ last_attempt_at, last_success_at, last_error, last_result }` for the status line on the Findings tab |
-| `POST /repos/:id/poll` | the response now also has `comments_imported` and `comments_failed`; the import runs after the PR list is saved, and a failed import is only counted, never an error |
+| `POST /repos/:id/poll` | also starts the comment import in the background (max 50 PRs, 100 comments per PR, stops at the first GitHub rate limit) and returns at once with `comments_import_queued: true`; `comments_imported` and `comments_failed` stay 0, the result is in `GET /pulls/:id/comments/import-status` |
 | `GET /pulls/:id/finding-links` | map `finding id -> { eval_case, skill_note }` (each `null` when nothing was made from that finding) |
 | `GET /findings/:id/skill-draft` | `{ finding_id, source, text, change_note }`; a draft only, nothing is saved |
 | `GET /findings/:id/eval-draft` | optional query `owner_kind` (`agent` or `skill`) and `owner_id` (uuid); used for external findings, agent findings ignore it |

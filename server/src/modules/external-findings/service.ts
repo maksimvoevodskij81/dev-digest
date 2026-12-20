@@ -3,9 +3,10 @@ import type { ExternalImportResult, ExternalImportStatus } from '@devdigest/shar
 import type { Container } from '../../platform/container.js';
 import { AppError, NotFoundError, WorkConfigError } from '../../platform/errors.js';
 import { safeErrorMessage } from '../eval/redact.js';
-import { IMPORT_MAX_COMMENTS, POLL_CONCURRENCY, POLL_MAX_PRS } from './constants.js';
+import { IMPORT_MAX_COMMENTS, POLL_CONCURRENCY, POLL_IMPORT_MAX_COMMENTS, POLL_MAX_PRS } from './constants.js';
 import {
   classifyComment,
+  isRateLimitError,
   planImport,
   resolveSources,
   selectPrsForPoll,
@@ -80,7 +81,11 @@ export class ExternalFindingsService {
    * Import one PR now. Throws `WorkConfigError` (missing work token, names the secret) or
    * `AppError(EXTERNAL_IMPORT_UNAVAILABLE, 502)`; stored findings stay untouched on failure.
    */
-  async importForPr(workspaceId: string, prId: string): Promise<ExternalImportResult> {
+  async importForPr(
+    workspaceId: string,
+    prId: string,
+    opts: { limit?: number } = {},
+  ): Promise<ExternalImportResult> {
     const found = await this.repo.getPullWithRepo(workspaceId, prId);
     if (!found) throw new NotFoundError('Pull request not found');
     const { pr, repo } = found;
@@ -90,13 +95,18 @@ export class ExternalFindingsService {
     try {
       const gh = await this.container.github(repo.owner);
       fetched = await gh.listAllReviewComments({ owner: repo.owner, name: repo.name }, pr.number, {
-        limit: IMPORT_MAX_COMMENTS,
+        limit: opts.limit ?? IMPORT_MAX_COMMENTS,
       });
     } catch (err) {
       const message = safeMessage(err);
       await this.repo.saveState(workspaceId, prId, { lastAttemptAt: attemptedAt, lastError: message });
       if (err instanceof WorkConfigError) throw err;
-      throw new AppError(EXTERNAL_IMPORT_UNAVAILABLE, `Could not read review comments from GitHub: ${message}`, 502);
+      throw new AppError(
+        EXTERNAL_IMPORT_UNAVAILABLE,
+        `Could not read review comments from GitHub: ${message}`,
+        502,
+        isRateLimitError(err) ? { rate_limited: true } : undefined,
+      );
     }
 
     try {
@@ -146,7 +156,12 @@ export class ExternalFindingsService {
     return this.container.db.transaction(async (tx) => {
       await this.repo.lockImport(tx, prId);
       const existing = await this.repo.findExternalFindings(tx, workspaceId, prId);
-      const plan = planImport(existing, incoming, !fetched.truncated);
+      const plan = planImport(
+        existing,
+        incoming,
+        !fetched.truncated,
+        fetched.comments.map((c) => c.id), // skipped comments still exist on GitHub
+      );
 
       const existingSource = new Map(existing.map((e) => [e.id, e.source]));
       const bySource = new Map<string, { inserts: typeof plan.inserts; updates: typeof plan.updates; flagDeleted: string[] }>();
@@ -196,14 +211,17 @@ export class ExternalFindingsService {
       const selected = selectPrsForPoll(pollPrs, states, new Date(), POLL_MAX_PRS);
 
       let next = 0;
+      let rateLimited = false;
       const worker = async () => {
-        while (next < selected.length) {
+        while (next < selected.length && !rateLimited) {
           const pr = selected[next++]!;
           try {
-            const r = await this.importForPr(workspaceId, pr.id);
+            const r = await this.importForPr(workspaceId, pr.id, { limit: POLL_IMPORT_MAX_COMMENTS });
             out.comments_imported += r.imported + r.updated;
           } catch (err) {
             out.comments_failed += 1;
+            // Stop at the first rate limit: more calls only make it worse.
+            if (err instanceof AppError && (err.details as { rate_limited?: boolean } | undefined)?.rate_limited) rateLimited = true;
             log?.warn({ prId: pr.id, err: safeMessage(err) }, 'external-findings: poll import failed');
           }
         }

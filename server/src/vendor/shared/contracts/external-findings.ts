@@ -14,10 +14,16 @@ export const EXTERNAL_SOURCE_DEVDIGEST = 'devdigest';
 export const ExternalSourceLabel = z.string().regex(/^[a-z0-9_-]{1,30}$/, 'Use 1-30 chars: a-z, 0-9, _ or -');
 
 /** One mapping from a GitHub author login to a source label. */
-export const ExternalReviewSource = z.object({
-  login: z.string().min(1).max(100),
-  source: ExternalSourceLabel,
-});
+export const ExternalReviewSource = z
+  .object({
+    login: z.string().min(1).max(100),
+    source: ExternalSourceLabel,
+  })
+  // `devdigest` marks findings of our own agents; an external source must never use it.
+  .refine((v) => v.source !== EXTERNAL_SOURCE_DEVDIGEST, {
+    message: `Source label "${EXTERNAL_SOURCE_DEVDIGEST}" is reserved`,
+    path: ['source'],
+  });
 export type ExternalReviewSource = z.infer<typeof ExternalReviewSource>;
 
 export const ExternalReviewSources = z.array(ExternalReviewSource).max(20);

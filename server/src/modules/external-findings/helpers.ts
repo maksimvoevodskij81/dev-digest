@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { PrReviewComment } from '@devdigest/shared';
 import {
   DEFAULT_EXTERNAL_REVIEW_SOURCES,
@@ -62,9 +63,13 @@ export interface ExternalFindingFields {
   title: string;
   rationale: string;
   bodyCut: boolean;
+  /** sha256 of the FULL body (the rationale is cut at BODY_MAX). */
+  bodyHash: string;
   outdated: boolean;
   htmlUrl: string;
 }
+
+export const hashBody = (body: string): string => createHash('sha256').update(body).digest('hex');
 
 /** Map one GitHub comment to finding fields: title, cut rationale, lines (AC-49, AC-54). */
 export function toFindingFields(
@@ -82,6 +87,7 @@ export function toFindingFields(
     title: firstLine.slice(0, TITLE_MAX),
     rationale: bodyCut ? body.slice(0, BODY_MAX) : body,
     bodyCut,
+    bodyHash: hashBody(body),
     outdated: comment.is_outdated,
     htmlUrl: comment.html_url,
   };
@@ -101,6 +107,8 @@ export interface ExistingExternal {
   outdated: boolean;
   deletedOnGithub: boolean;
   bodyCut: boolean;
+  /** null for rows imported before the hash existed. */
+  bodyHash?: string | null;
 }
 
 export interface ExternalUpdate {
@@ -110,7 +118,7 @@ export interface ExternalUpdate {
   patch: Partial<
     Pick<
       ExternalFindingFields,
-      'title' | 'rationale' | 'file' | 'startLine' | 'endLine' | 'htmlUrl' | 'outdated' | 'bodyCut'
+      'title' | 'rationale' | 'file' | 'startLine' | 'endLine' | 'htmlUrl' | 'outdated' | 'bodyCut' | 'bodyHash'
     > & { edited: boolean; deletedOnGithub: boolean }
   >;
 }
@@ -132,9 +140,12 @@ export function planImport(
   existing: ExistingExternal[],
   incoming: ExternalFindingFields[],
   fullFetch: boolean,
+  /** Ids of ALL fetched comments, also skipped ones; defaults to the ids of `incoming`. */
+  fetchedIds?: Iterable<number>,
 ): ImportPlan {
   const byId = new Map(existing.map((e) => [e.externalId, e]));
   const seen = new Set<number>();
+  const present = new Set<number>(fetchedIds ?? incoming.map((i) => i.externalId));
   const inserts: ExternalFindingFields[] = [];
   const updates: ExternalUpdate[] = [];
   let unchanged = 0;
@@ -148,11 +159,17 @@ export function planImport(
       continue;
     }
     const patch: ExternalUpdate['patch'] = {};
-    if (cur.rationale !== inc.rationale) {
+    // Compare full bodies by hash; rows from before the hash existed fall back to the stored text.
+    const bodyChanged = cur.bodyHash != null ? cur.bodyHash !== inc.bodyHash : cur.rationale !== inc.rationale;
+    if (bodyChanged) {
       patch.rationale = inc.rationale;
       patch.title = inc.title;
       patch.bodyCut = inc.bodyCut;
+      patch.bodyHash = inc.bodyHash;
       patch.edited = true;
+    } else if (cur.bodyHash == null) {
+      patch.bodyHash = inc.bodyHash; // backfill, not an edit
+      if (cur.title !== inc.title) patch.title = inc.title;
     } else if (cur.title !== inc.title) patch.title = inc.title;
     if (cur.file !== inc.file) patch.file = inc.file;
     if (cur.startLine !== inc.startLine) patch.startLine = inc.startLine;
@@ -166,7 +183,7 @@ export function planImport(
   }
 
   const flagDeleted = fullFetch
-    ? existing.filter((e) => !seen.has(e.externalId) && !e.deletedOnGithub).map((e) => e.id)
+    ? existing.filter((e) => !present.has(e.externalId) && !e.deletedOnGithub).map((e) => e.id)
     : [];
 
   return {
@@ -240,4 +257,13 @@ export function tallySkips(skips: { reason: SkipReason; author: string }[]): { a
   return [...counts.entries()]
     .map(([author, count]) => ({ author, count }))
     .sort((a, b) => b.count - a.count || a.author.localeCompare(b.author));
+}
+
+/** GitHub rate limit: 429, or 403 with an exhausted quota / "rate limit" text. */
+export function isRateLimitError(err: unknown): boolean {
+  const e = err as { status?: number; response?: { status?: number; headers?: Record<string, string | undefined> }; message?: string } | null;
+  const status = e?.status ?? e?.response?.status;
+  if (status === 429) return true;
+  if (status !== 403) return false;
+  return e?.response?.headers?.['x-ratelimit-remaining'] === '0' || /rate limit/i.test(e?.message ?? '');
 }

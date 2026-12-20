@@ -5,6 +5,8 @@ import {
   classifyComment,
   toFindingFields,
   planImport,
+  hashBody,
+  isRateLimitError,
   resolveSources,
   selectPrsForPoll,
   tallySkips,
@@ -128,6 +130,7 @@ const stored = (f: ExternalFindingFields, over: Partial<ExistingExternal> = {}):
   outdated: f.outdated,
   deletedOnGithub: false,
   bodyCut: f.bodyCut,
+  bodyHash: f.bodyHash,
   ...over,
 });
 
@@ -145,7 +148,7 @@ describe('planImport', () => {
   });
 
   it('a body change updates the text and marks edited, never touching decisions (AC-51)', () => {
-    const plan = planImport([stored(a)], [{ ...a, rationale: 'new body', title: 'new body' }], true);
+    const plan = planImport([stored(a)], [{ ...a, rationale: 'new body', title: 'new body', bodyHash: hashBody('new body') }], true);
     expect(plan.updates).toHaveLength(1);
     expect(plan.updates[0].patch).toMatchObject({ rationale: 'new body', edited: true });
     expect(Object.keys(plan.updates[0].patch)).not.toContain('acceptedAt');
@@ -226,5 +229,46 @@ describe('resolveSources', () => {
     expect(resolveSources(null)).toBe(DEFAULT_EXTERNAL_REVIEW_SOURCES);
     const own = [{ login: 'x-bot', source: 'xbot' }];
     expect(resolveSources(own)).toBe(own);
+  });
+});
+
+describe('planImport: full-body edits and skipped comments', () => {
+  const long = (tail: string) => `title\n${'x'.repeat(4500)}${tail}`;
+
+  it('detects an edit after the 4000-char cut (hash of the full body)', () => {
+    const before = toFindingFields(comment({ id: 9, body: long('A') }));
+    const after = toFindingFields(comment({ id: 9, body: long('B') }));
+    // expected: stored rationale is identical (cut), yet the hash differs -> edited
+    expect(after.rationale).toBe(before.rationale);
+    const plan = planImport([stored(before)], [after], true);
+    expect(plan.updates[0]!.patch).toMatchObject({ edited: true, bodyHash: hashBody(long('B')) });
+  });
+
+  it('an unchanged long body is unchanged', () => {
+    const f = toFindingFields(comment({ id: 9, body: long('A') }));
+    expect(planImport([stored(f)], [f], true).counts.unchanged).toBe(1);
+  });
+
+  it('a row without a stored hash is backfilled silently, not marked edited', () => {
+    const f = toFindingFields(comment({ id: 9 }));
+    const plan = planImport([stored(f, { bodyHash: null })], [f], true);
+    expect(plan.updates[0]!.patch).toEqual({ bodyHash: f.bodyHash });
+  });
+
+  it('a comment fetched but skipped is not flagged deleted', () => {
+    const f = toFindingFields(comment({ id: 1 }));
+    // expected: id 1 is in the fetched ids although not in incoming
+    expect(planImport([stored(f)], [], true, [1]).flagDeleted).toEqual([]);
+    expect(planImport([stored(f)], [], true, []).flagDeleted).toEqual(['f1']);
+  });
+});
+
+describe('isRateLimitError', () => {
+  it('matches 429, and 403 with exhausted quota or rate-limit text only', () => {
+    expect(isRateLimitError({ status: 429 })).toBe(true);
+    expect(isRateLimitError({ status: 403, response: { headers: { 'x-ratelimit-remaining': '0' } } })).toBe(true);
+    expect(isRateLimitError({ status: 403, message: 'API rate limit exceeded' })).toBe(true);
+    expect(isRateLimitError({ status: 403, message: 'Resource not accessible' })).toBe(false);
+    expect(isRateLimitError(new Error('boom'))).toBe(false);
   });
 });

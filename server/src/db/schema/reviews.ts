@@ -76,6 +76,8 @@ export const findings = pgTable(
     outdated: boolean('outdated').notNull().default(false),
     deletedOnGithub: boolean('deleted_on_github').notNull().default(false),
     bodyCut: boolean('body_cut').notNull().default(false),
+    /** sha256 of the full GitHub comment body; edits after the stored cut are detected with it. */
+    bodyHash: text('body_hash'),
   },
   (t) => [
     uniqueIndex('findings_review_external_uq')

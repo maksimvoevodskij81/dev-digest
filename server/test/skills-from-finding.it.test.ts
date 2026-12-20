@@ -118,4 +118,24 @@ d('skills from finding (Postgres)', () => {
     expect(res.statusCode).toBe(200);
     expect(await versionCount(skill.id)).toBe(1);
   });
+
+  it('PUT with a stale expected_version is 409 skill_version_conflict and writes nothing', async () => {
+    const skill = await createSkill('from-finding-conflict');
+    await app.inject({ method: 'PUT', url: `/skills/${skill.id}`, payload: { body: '# R\n- two' } }); // now v2
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/skills/${skill.id}`,
+      payload: { body: '# R\n- three', expected_version: 1, from_finding: { finding_id: findingId } },
+    });
+    // expected: conflict with the current version; no v3
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatchObject({
+      code: 'skill_version_conflict',
+      details: { current_version: 2, expected_version: 1 },
+    });
+    expect(await versionCount(skill.id)).toBe(2);
+    const ok = await app.inject({ method: 'PUT', url: `/skills/${skill.id}`, payload: { body: '# R\n- three', expected_version: 2 } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().version).toBe(3);
+  });
 });

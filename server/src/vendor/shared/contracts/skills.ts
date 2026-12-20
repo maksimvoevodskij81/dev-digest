@@ -57,6 +57,8 @@ export const SkillUpdateInput = z
     enabled: z.boolean(),
     /** The finding this body change comes from; stored in the new version's change note. */
     from_finding: z.object({ finding_id: z.string().uuid() }),
+    /** Version the editor started from; a different current version -> 409 `skill_version_conflict`, nothing written. */
+    expected_version: z.number().int().positive(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
