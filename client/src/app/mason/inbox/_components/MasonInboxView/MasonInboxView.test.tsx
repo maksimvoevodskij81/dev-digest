@@ -74,4 +74,18 @@ describe("MasonInboxView", () => {
     setup();
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
   });
+
+  it("hides loaded items when a background poll fails (AC-14)", () => {
+    h.q = { ...base, data: { items: ITEMS }, isError: true, error: new Error("x") };
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.queryByRole("list", { name: "Open decisions" })).toBeNull();
+    expect(screen.queryByText("Second item")).toBeNull();
+  });
+
+  it("encodes the ticket key in the link href", () => {
+    h.q = { ...base, data: { items: [{ ...ITEMS[0]!, ticket: "A/B C?1" }] } };
+    setup();
+    expect(screen.getByRole("link", { name: "A/B C?1" })).toHaveAttribute("href", "/mason/tickets/A%2FB%20C%3F1");
+  });
 });

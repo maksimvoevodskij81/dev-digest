@@ -113,4 +113,13 @@ describe("MasonTicketView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/Another run holds the ticket/);
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
+
+  it("hides the loaded ticket when a background poll fails (AC-14)", () => {
+    h.q = { ...base, data: TICKET, error: new ApiError("x", 503, "MASON_BUSY"), isError: true };
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Another run holds the ticket/);
+    expect(screen.queryByRole("heading", { name: "Ticket ABC-1" })).toBeNull();
+    expect(screen.queryByText("waiting for owner")).toBeNull();
+    expect(screen.queryByText("Cache write: 444")).toBeNull();
+  });
 });

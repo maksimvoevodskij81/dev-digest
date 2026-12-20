@@ -14,7 +14,7 @@ export function InboxItemCard({ item }: { item: MasonInboxItem }) {
       <div style={s.meta}>
         <span>
           <span style={s.label}>{t("ticket")}: </span>
-          <Link href={`/mason/tickets/${item.ticket}`}>{item.ticket}</Link>
+          <Link href={`/mason/tickets/${encodeURIComponent(item.ticket)}`}>{item.ticket}</Link>
         </span>
         <span>
           <span style={s.label}>{t("kind")}: </span>

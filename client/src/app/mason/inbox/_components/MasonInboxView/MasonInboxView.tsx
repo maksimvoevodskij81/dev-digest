@@ -37,7 +37,7 @@ export function MasonInboxView() {
         {!q.isLoading && !q.isError && q.data && items.length === 0 && (
           <EmptyState icon="Workflow" title={t("emptyTitle")} body={t("emptyBody")} />
         )}
-        {items.length > 0 && (
+        {!q.isError && items.length > 0 && (
           <ul aria-label={t("listLabel")} style={s.list}>
             {items.map((item) => (
               <InboxItemCard key={item.id} item={item} />

@@ -43,7 +43,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
           </div>
         )}
 
-        {ticket && (
+        {ticket && !q.isError && (
           <>
             <header style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <h1 style={s.h1}>{t("title", { key: ticket.key })}</h1>
