@@ -7,6 +7,7 @@ import {
   PersonalModels,
   PERSONAL_MODEL_DEFAULTS,
 } from './work-profile.js';
+import { ExternalReviewSources, DEFAULT_EXTERNAL_REVIEW_SOURCES } from './external-findings.js';
 
 /**
  * Platform / scaffolding DTOs owned by F1:
@@ -105,6 +106,8 @@ export const SettingsKnown = z.object({
   work_models: WorkModels.default(WORK_MODEL_DEFAULTS),
   /** OpenRouter defaults used when a personal run is remapped while work_owners is non-empty. */
   personal_models: PersonalModels.default(PERSONAL_MODEL_DEFAULTS),
+  /** GitHub author login -> source label for imported external review comments. */
+  external_review_sources: ExternalReviewSources.default(DEFAULT_EXTERNAL_REVIEW_SOURCES),
 });
 export type SettingsKnown = z.infer<typeof SettingsKnown>;
 
@@ -240,6 +243,8 @@ export const PrReviewComment = z.object({
   in_reply_to_id: z.number().int().nullable(),
   /** GitHub couldn't anchor it to the current diff (line == null). */
   is_outdated: z.boolean(),
+  /** GitHub account type of the author; null/absent when unknown. */
+  user_type: z.enum(['User', 'Bot']).nullish(),
 });
 export type PrReviewComment = z.infer<typeof PrReviewComment>;
 

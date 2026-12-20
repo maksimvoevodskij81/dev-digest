@@ -8,11 +8,13 @@ export interface GroupView {
   collapsed: boolean;
 }
 
-/** Findings of the newest `kind='review'` review per agent (mirrors the server rule). */
+/** Findings of the newest `kind='review'` review per agent (mirrors the server rule); external sources are ignored. */
 export function selectLatestFindings(reviews: ReviewRecord[]): FindingRecord[] {
   const latest = new Map<string | null, ReviewRecord>();
   for (const r of reviews) {
     if (r.kind !== "review") continue;
+    // external reviews (copilot, aikido...) are not an agent run: keep them out of the buckets
+    if (r.source && r.source !== "devdigest") continue;
     const key = r.agent_id ?? null;
     const cur = latest.get(key);
     if (!cur || new Date(r.created_at).getTime() > new Date(cur.created_at).getTime()) {

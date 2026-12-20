@@ -278,7 +278,7 @@ Owned paths are disjoint inside every group. `server/src/db/migrations/` is touc
 ## Risks & mitigations
 1. Copilot coding-agent PRs: PR author is `Copilot`, so AC-55a skips all its comments. Follows the spec literally; owner decision needed.
 2. A new `reviews` row per PR and source can leak into code that assumes `agent_id` or `score`: audited readers are T8(c)(d)(e), T12, T20; the final review must grep again for `t.reviews` / `reviewsForPull` / `ReviewRecord`.
-3. Poll duration: up to 50 GitHub reads inside `POST /repos/:id/poll`. Mitigation: concurrency 4, adapter timeout per call, PR-list sync is saved before any import (AC-46b). If still slow, move import to a background job (later change).
+3. Poll duration: the import runs in the background after the PR list is saved; the poll answers at once with `comments_import_queued: true` (changed after review 2026-12-20). Mitigation: concurrency 4, adapter timeout per call, no retry on 429, claim window of 2 minutes against double polls.
 4. GitHub rate limit or a missing token on a personal repo turns every poll import into `comments_failed`: only logged, never raised; the page shows "failed" with retry.
 5. `category: 'external'` is not in `FindingCategory` (findings.ts:14). The enum is NOT widened (keeps LLM structured output unchanged); DTO casts, UI never renders the category tag for external findings, eval expectations use `category: null`.
 6. Migration number 0020 can clash with another branch (server/INSIGHTS.md:28).

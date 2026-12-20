@@ -176,6 +176,10 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** listAllReviewComments throws this. */
+  listCommentsError?: Error;
+  /** listAllReviewComments reports truncated: true. */
+  truncated?: boolean;
   /** Result of getRepoFork (default: not a fork). */
   repoFork?: { fork: boolean; parentOwner: string | null };
 }
@@ -185,6 +189,8 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  public listCommentsCalls = 0;
+  public listCommentsOpts: { limit?: number; isRetryable?: (err: unknown) => boolean }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -245,6 +251,22 @@ export class MockGitHubClient implements GitHubClient {
 
   async listReviewComments(_repo: RepoRef, _n: number): Promise<PrReviewComment[]> {
     return this.opts.comments ?? [];
+  }
+
+  async listAllReviewComments(
+    _repo: RepoRef,
+    _n: number,
+    opts: { limit?: number; isRetryable?: (err: unknown) => boolean } = {},
+  ): Promise<{ comments: PrReviewComment[]; truncated: boolean }> {
+    this.listCommentsCalls++;
+    this.listCommentsOpts.push(opts);
+    if (this.opts.listCommentsError) throw this.opts.listCommentsError;
+    const all = this.opts.comments ?? [];
+    const limit = opts.limit ?? 500;
+    return {
+      comments: all.slice(0, limit),
+      truncated: (this.opts.truncated ?? false) || all.length > limit,
+    };
   }
 
   async createReviewComment(

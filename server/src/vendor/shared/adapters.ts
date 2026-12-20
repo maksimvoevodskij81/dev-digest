@@ -174,6 +174,15 @@ export interface GitHubClient {
   postReview(repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }>;
   /** List inline review comments on a PR (for the "Files changed" tab). */
   listReviewComments(repo: RepoRef, n: number): Promise<PrReviewComment[]>;
+  /**
+   * Paged read of all inline review comments (default cap 500, 100 per page).
+   * `truncated` is true when more comments exist beyond the cap. Errors propagate.
+   */
+  listAllReviewComments(
+    repo: RepoRef,
+    n: number,
+    opts?: { limit?: number; isRetryable?: (err: unknown) => boolean },
+  ): Promise<{ comments: PrReviewComment[]; truncated: boolean }>;
   /** Create one inline review comment (or reply) on a PR; returns the new comment. */
   createReviewComment(
     repo: RepoRef,

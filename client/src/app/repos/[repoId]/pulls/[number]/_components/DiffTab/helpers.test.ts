@@ -42,6 +42,7 @@ function review(
   at: string,
   ids: string[],
   kind: "review" | "summary" = "review",
+  source?: string,
 ): ReviewRecord {
   return {
     id,
@@ -54,6 +55,7 @@ function review(
     score: null,
     model: null,
     created_at: at,
+    ...(source ? { source } : {}),
     findings: ids.map(finding),
   } as ReviewRecord;
 }
@@ -69,6 +71,18 @@ describe("selectLatestFindings", () => {
     ]);
     // protects: one "Run all agents" shows every agent's latest findings, never stale or summary ones
     expect(out.map((f) => f.id).sort()).toEqual(["a-new", "b1"]);
+  });
+
+  it("ignores external reviews and leaves agent buckets unchanged", () => {
+    const out = selectLatestFindings([
+      review("a", "A", "2026-01-01T00:00:00Z", ["a1"]),
+      // newer, external, same agent_id null bucket as a human import: must not appear or hide anything
+      review("ext", null, "2026-01-09T00:00:00Z", ["ext1"], "review", "copilot"),
+      review("ext2", "A", "2026-01-10T00:00:00Z", ["ext2"], "review", "aikido"),
+      review("dd", null, "2026-01-02T00:00:00Z", ["dd1"], "review", "devdigest"),
+    ]);
+    // protects: imported comments never replace or add to the "latest per agent" findings
+    expect(out.map((f) => f.id).sort()).toEqual(["a1", "dd1"]);
   });
 
   it("returns an empty list when there are no reviews", () => {

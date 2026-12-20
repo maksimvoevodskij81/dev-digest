@@ -169,7 +169,7 @@ export class OctokitGitHubClient implements GitHubClient {
     original_line?: number | null;
     side?: string | null;
     body: string;
-    user: { login: string } | null;
+    user: { login: string; type?: string } | null;
     created_at: string;
     html_url: string;
     in_reply_to_id?: number;
@@ -182,6 +182,7 @@ export class OctokitGitHubClient implements GitHubClient {
       side: c.side === 'LEFT' ? 'LEFT' : 'RIGHT',
       body: c.body,
       user: c.user?.login ?? 'unknown',
+      user_type: c.user?.type === 'User' || c.user?.type === 'Bot' ? c.user.type : null,
       created_at: c.created_at,
       html_url: c.html_url,
       in_reply_to_id: c.in_reply_to_id ?? null,
@@ -205,6 +206,51 @@ export class OctokitGitHubClient implements GitHubClient {
         TIMEOUT,
       ),
     );
+  }
+
+  /**
+   * Paged read for the external-review import: up to `limit` comments (default 500,
+   * 100 per page). `truncated` is true when a further page exists. Errors propagate.
+   */
+  async listAllReviewComments(
+    repo: RepoRef,
+    n: number,
+    opts: { limit?: number; isRetryable?: (err: unknown) => boolean } = {},
+  ): Promise<{ comments: PrReviewComment[]; truncated: boolean }> {
+    const limit = Math.max(1, opts.limit ?? 500);
+    const perPage = 100;
+    const maxPages = Math.ceil(limit / perPage);
+    const comments: PrReviewComment[] = [];
+    let truncated = false;
+    // One extra page is read only to learn whether more data exists.
+    for (let page = 1; page <= maxPages + 1; page++) {
+      const data = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.pulls
+            .listReviewComments({
+              owner: repo.owner,
+              repo: repo.name,
+              pull_number: n,
+              per_page: perPage,
+              page,
+            })
+            .then((res) => res.data),
+          TIMEOUT,
+        ),
+        opts.isRetryable ? { isRetryable: opts.isRetryable } : {},
+      );
+      if (page > maxPages) {
+        truncated = data.length > 0;
+        break;
+      }
+      for (const c of data) comments.push(this.mapReviewComment(c));
+      if (data.length < perPage) break;
+    }
+    if (comments.length > limit) {
+      comments.length = limit;
+      truncated = true;
+    }
+    return { comments, truncated };
   }
 
   async createReviewComment(

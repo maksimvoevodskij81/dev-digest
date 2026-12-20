@@ -5,6 +5,7 @@ import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
 import { AgentPicker } from "../AgentPicker";
 import { s } from "./styles";
 import { usePublishHeight } from "./usePublishHeight";
+import { useImportOnOpen } from "@/lib/hooks/external-findings";
 import type { PrDetail } from "@/lib/types";
 
 interface PrDetailHeaderProps {
@@ -31,6 +32,8 @@ export function PrDetailHeader({
 }: PrDetailHeaderProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   usePublishHeight(rootRef);
+  // Header is mounted on every tab: one import of GitHub review comments per PR page open.
+  useImportOnOpen(prId);
 
   const handleRunStart = useCallback(() => {
     onRunStart();

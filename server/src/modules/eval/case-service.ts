@@ -25,6 +25,9 @@ import { caseLastResult, toCaseDetail } from './helpers.js';
 import { EvalRepository, type EvalCaseRow, type OwnerRef } from './repository.js';
 import { caseNameFromTitle, expectationOutsideDiff, validateCase } from './validation.js';
 
+const EVAL_OWNER_REQUIRED = 'Pick the agent or skill that should own this eval case';
+const EXTERNAL_NO_LINE = 'This finding has no file or line (line 0), so it cannot become an eval case';
+
 type Decision = 'accepted' | 'dismissed';
 
 /** What the service needs from the Container (structural, so tests pass a small fake). */
@@ -81,8 +84,8 @@ export class EvalCaseService {
   // ---- finding -> draft ----------------------------------------------------
 
   /** AC-1..AC-10: preview for "Turn into eval case". Stores nothing. */
-  async draftFromFinding(ws: string, findingId: string): Promise<EvalCaseDraftResponse> {
-    const ctx = await this.findingFor(ws, findingId);
+  async draftFromFinding(ws: string, findingId: string, ownerArg?: OwnerRef): Promise<EvalCaseDraftResponse> {
+    const ctx = await this.findingFor(ws, findingId, ownerArg);
     const owner = ctx.owner;
     const existing = await this.repo.getBySourceFinding(ws, owner, findingId);
     if (existing) {
@@ -127,8 +130,11 @@ export class EvalCaseService {
     let findingId: string | null = null;
     let status: 'draft' | 'active' = 'active';
     if (input.finding_id) {
-      const ctx = await this.findingFor(ws, input.finding_id);
-      if (owner.kind !== 'agent' || ctx.owner.id !== owner.id) throw new NotFoundError('Finding not found');
+      const ctx = await this.findingFor(ws, input.finding_id, owner);
+      // An external finding has no agent: any existing agent or skill owner may take it (checked in findingFor).
+      if (!ctx.external && (owner.kind !== 'agent' || ctx.owner.id !== owner.id)) {
+        throw new NotFoundError('Finding not found');
+      }
       if (input.preview_head_sha !== ctx.pull.headSha || input.preview_decision !== ctx.decision) {
         throw new ConflictError(STALE_PREVIEW);
       }
@@ -263,21 +269,41 @@ export class EvalCaseService {
     };
   }
 
-  /** Finding + review + PR, only when it belongs to this workspace and has an agent and a decision. */
-  private async findingFor(ws: string, findingId: string) {
+  /**
+   * Finding + review + PR, only when it belongs to this workspace and has a decision.
+   * An agent finding uses its agent as owner. An external finding (no agent, source != devdigest)
+   * needs `ownerArg` (an existing agent or skill of the workspace) and a usable file + line.
+   */
+  private async findingFor(ws: string, findingId: string, ownerArg?: OwnerRef) {
     const ctx = await this.container.reviewRepo.findingContext(findingId);
     if (!ctx || ctx.review.workspaceId !== ws || ctx.pull.workspaceId !== ws) {
       throw new NotFoundError('Finding not found');
     }
-    if (!ctx.review.agentId) throw new NotFoundError('The agent that produced this finding no longer exists');
-    const decision: Decision | null = ctx.finding.acceptedAt ? 'accepted' : ctx.finding.dismissedAt ? 'dismissed' : null;
-    if (!decision) throw new ValidationError(ACCEPT_OR_DISMISS_FIRST);
-    const owner: OwnerRef = { kind: 'agent', id: ctx.review.agentId };
-    if ((await this.repo.ownerName(ws, owner)) === undefined) {
+    const reviewSource = ctx.review.source;
+    const external = !ctx.review.agentId && reviewSource !== 'devdigest';
+    if (!ctx.review.agentId && !external) {
       throw new NotFoundError('The agent that produced this finding no longer exists');
     }
+    const decision: Decision | null = ctx.finding.acceptedAt ? 'accepted' : ctx.finding.dismissedAt ? 'dismissed' : null;
+    if (!decision) throw new ValidationError(ACCEPT_OR_DISMISS_FIRST);
+    let owner: OwnerRef;
+    if (external) {
+      if (!ownerArg) {
+        throw new ValidationError(EVAL_OWNER_REQUIRED, { code: 'eval_owner_required' });
+      }
+      if (!ctx.finding.file || !(ctx.finding.startLine >= 1)) {
+        throw new ValidationError(EXTERNAL_NO_LINE, { code: 'eval_external_no_line' });
+      }
+      owner = ownerArg;
+      if ((await this.repo.ownerName(ws, owner)) === undefined) throw new NotFoundError('Owner not found');
+    } else {
+      owner = { kind: 'agent', id: ctx.review.agentId as string };
+      if ((await this.repo.ownerName(ws, owner)) === undefined) {
+        throw new NotFoundError('The agent that produced this finding no longer exists');
+      }
+    }
     const repoRow = await this.container.reviewRepo.getRepo(ctx.pull.repoId);
-    return { ...ctx, decision, owner, repoName: repoRow?.fullName ?? null };
+    return { ...ctx, decision, owner, external, reviewSource, repoName: repoRow?.fullName ?? null };
   }
 
   /** AC-6 / AC-7: diff from the stored `pr_files` patches; one file when the PR diff is too large. */
@@ -300,7 +326,8 @@ export class EvalCaseService {
         ...base,
         kind: 'must_find',
         severity: f.severity as EvalExpectation['severity'],
-        category: f.category as EvalExpectation['category'],
+        // 'external' is not a FindingCategory, so an external finding gets no category.
+        category: ctx.external ? null : (f.category as EvalExpectation['category']),
       };
     }
     return { ...base, kind: 'must_not_flag', severity: null, category: null };
@@ -321,6 +348,7 @@ export class EvalCaseService {
       head_sha: ctx.pull.headSha,
       decision: ctx.decision,
       edited,
+      finding_source: ctx.reviewSource,
     };
   }
 }

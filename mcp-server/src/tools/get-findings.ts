@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { api, ToolError } from '../api.js';
-import { compactReview, latestPerAgent } from '../format.js';
+import { compactReview, isDevdigestReview, latestPerAgent } from '../format.js';
 import { resolvePull } from '../resolve.js';
 import type { Review } from '../types.js';
 import { safe } from './result.js';
@@ -36,7 +36,7 @@ export function registerGetFindings(server: McpServer) {
       if (agent) {
         latest = latest.filter((x) => x.agent_name.toLowerCase() === agent.trim().toLowerCase());
         if (latest.length === 0) {
-          const names = [...new Set(reviews.map((x) => x.agent_name))].join(', ') || 'none';
+          const names = [...new Set(reviews.filter(isDevdigestReview).map((x) => x.agent_name))].join(', ') || 'none';
           throw new ToolError(`No review by "${agent}" on ${where}. Agents with reviews: ${names}. Use run_agent_on_pr to run it.`);
         }
       }

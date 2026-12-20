@@ -14,15 +14,25 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { FindingRecord } from "@devdigest/shared";
-import { useEvalDraft } from "../../lib/hooks/eval";
+import { useEvalDraft, type EvalDraftOwner } from "../../lib/hooks/eval";
+import { isExternal } from "../../lib/external-findings";
 import { EvalCaseEditor } from "../eval-case-editor";
 import { sourceHrefFor } from "./helpers";
+import { OwnerPicker } from "./_components/OwnerPicker";
 
-function EvalFlow({ findingId, onClose }: { findingId: string; onClose: () => void }) {
+function EvalFlow({
+  findingId,
+  owner,
+  onClose,
+}: {
+  findingId: string;
+  owner?: EvalDraftOwner;
+  onClose: () => void;
+}) {
   const t = useTranslations("eval");
   const params = useParams<{ repoId?: string }>();
   const repoId = params?.repoId;
-  const q = useEvalDraft(findingId, true);
+  const q = useEvalDraft(findingId, true, owner);
 
   const existing = q.data?.existing_case ?? null;
   const draft = q.data?.draft ?? null;
@@ -67,6 +77,8 @@ function EvalFlow({ findingId, onClose }: { findingId: string; onClose: () => vo
 export function TurnIntoEvalButton({ f, pending }: { f: FindingRecord; pending?: boolean }) {
   const t = useTranslations("eval");
   const [open, setOpen] = React.useState(false);
+  const [owner, setOwner] = React.useState<EvalDraftOwner | undefined>(undefined);
+  const external = isExternal(f);
   const decided = !!f.accepted_at || !!f.dismissed_at;
   const hintId = `eval-hint-${f.id}`;
   const hint = t("finding.acceptOrDismissFirst");
@@ -80,7 +92,10 @@ export function TurnIntoEvalButton({ f, pending }: { f: FindingRecord; pending?:
         disabled={pending || !decided}
         title={decided ? undefined : hint}
         aria-describedby={decided ? undefined : hintId}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOwner(undefined);
+          setOpen(true);
+        }}
       >
         {t("finding.turnInto")}
       </Button>
@@ -89,7 +104,10 @@ export function TurnIntoEvalButton({ f, pending }: { f: FindingRecord; pending?:
           {hint}
         </span>
       )}
-      {open && <EvalFlow findingId={f.id} onClose={() => setOpen(false)} />}
+      {open && external && !owner && <OwnerPicker findingId={f.id} onPick={setOwner} />}
+      {open && (!external || owner) && (
+        <EvalFlow findingId={f.id} owner={owner} onClose={() => setOpen(false)} />
+      )}
     </>
   );
 }

@@ -20,6 +20,7 @@ import { SKILL_IMPORT_BODY_LIMIT } from './constants.js';
  *   PUT    /skills/:id            → Skill (body change → new version)
  *   DELETE /skills/:id            → 204
  *   GET    /skills/:id/versions   → SkillVersion[] (newest first)
+ *   GET    /findings/:id/skill-draft → FindingSkillDraft (no write)
  *   POST   /skills/:id/restore    → Skill (restored body as a new version)
  */
 export default async function skillsRoutes(appBase: FastifyInstance) {
@@ -64,6 +65,11 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
     const { workspaceId } = await getContext(app.container, req);
     await service.delete(workspaceId, req.params.id);
     return reply.status(204).send();
+  });
+
+  app.get('/findings/:id/skill-draft', { schema: { params: IdParams } }, async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    return service.findingDraft(workspaceId, req.params.id);
   });
 
   app.get('/skills/:id/versions', { schema: { params: IdParams } }, async (req) => {
