@@ -6,6 +6,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
 import { RepoService } from '../repos/service.js';
+import { ExternalFindingsService } from '../external-findings/service.js';
 
 /**
  * F1 — polling module. MANUAL refresh that ONLY syncs the PR list
@@ -30,8 +31,9 @@ export default async function pollingRoutes(appBase: FastifyInstance) {
     const pulls = await gh.listPullRequests({ owner: repo.owner, name: repo.name });
     await new RepoService(container).syncForkInfoIfNeeded(repo);
     let synced = 0;
+    const upserted: { id: string; status: string; updatedAt: Date | null }[] = [];
     for (const pr of pulls) {
-      await container.db
+      const [row] = await container.db
         .insert(t.pullRequests)
         .values({
           workspaceId,
@@ -56,7 +58,9 @@ export default async function pollingRoutes(appBase: FastifyInstance) {
             status: pr.status,
             updatedAt: pr.updated_at ? new Date(pr.updated_at) : null,
           },
-        });
+        })
+        .returning({ id: t.pullRequests.id, status: t.pullRequests.status, updatedAt: t.pullRequests.updatedAt });
+      if (row) upserted.push(row);
       synced++;
     }
     await container.db
@@ -64,7 +68,24 @@ export default async function pollingRoutes(appBase: FastifyInstance) {
       .set({ lastPolledAt: new Date() })
       .where(eq(t.repos.id, repo.id));
 
+    // Import external review comments only after the PR list is saved (AC-46b).
+    // The service never throws; the try/catch is a second guard.
+    let comments_imported = 0;
+    let comments_failed = 0;
+    try {
+      const r = await new ExternalFindingsService(container).importForPoll(
+        workspaceId,
+        { id: repo.id, owner: repo.owner, name: repo.name },
+        upserted,
+        req.log,
+      );
+      comments_imported = r.comments_imported;
+      comments_failed = r.comments_failed;
+    } catch (err) {
+      req.log.warn({ err: err instanceof Error ? err.message : 'unknown' }, 'poll: external import failed');
+    }
+
     // NOTE: no review is triggered here — manual trigger only.
-    return { synced, reviewTriggered: false };
+    return { synced, reviewTriggered: false, comments_imported, comments_failed };
   });
 }
