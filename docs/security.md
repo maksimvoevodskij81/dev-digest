@@ -7,7 +7,7 @@ What runs automatically, and which known advisories we accept on purpose.
 | Where | What | Fails when |
 |---|---|---|
 | CI `security.yml`, job `audit` | `pnpm audit --prod --audit-level=high` in `server/` and `client/` | a new high or critical advisory in a production dependency |
-| CI `security.yml`, job `secrets` | gitleaks (default rules, no allowlist) over the commits of the PR | a key or token is committed |
+| CI `security.yml`, job `secrets` | gitleaks over the commits of the PR; `.gitleaks.toml` allows only exact fake values used by tests and eval cases (add a new one there, anchored, when a redaction test needs it) | a key or token is committed |
 | GitHub | secret scanning (repo setting) | a known provider key is pushed |
 | Dependabot `.github/dependabot.yml` | weekly update PRs for server, client, reviewer-core; monthly for Actions | - |
 | PR review loop | DevDigest Security Reviewer (work repos: Anthropic; personal: OpenRouter). If it cannot run, an Opus security review replaces it, and the PR says so | - |
