@@ -8,6 +8,7 @@ import type {
   LLMProvider,
 } from '@devdigest/shared';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
+import type { MasonCli } from '@devdigest/shared/contracts/mason.js';
 import type { AppConfig } from './config.js';
 import type { Db } from '../db/client.js';
 import { JobRunner } from './jobs.js';
@@ -17,6 +18,7 @@ import { LocalNoAuthProvider } from '../adapters/auth/local.js';
 import { OctokitGitHubClient } from '../adapters/github/octokit.js';
 import { OctokitGitHubActionsClient } from '../adapters/github/actions.js';
 import type { GitHubActionsClient } from '@devdigest/shared/contracts/ci-export.js';
+import { ProcessMasonCli } from '../adapters/mason/index.js';
 import { GuardedWebFetchClient } from '../adapters/http/web-fetch.js';
 import { SimpleGitClient } from '../adapters/git/simple-git.js';
 import { RipgrepCodeIndex } from '../adapters/codeindex/ripgrep.js';
@@ -75,6 +77,8 @@ export interface ContainerOverrides {
   tokenizer?: Tokenizer;
   /** Guarded outbound HTTP for the intent layer (tests inject MockWebFetchClient). */
   webFetch?: WebFetchClient;
+  /** Mason flow-engine CLI (read-only). Tests inject MockMasonCli. */
+  masonCli?: MasonCli;
 }
 
 type TokenClass = 'personal' | 'work';
@@ -94,6 +98,7 @@ export class Container {
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
   private _webFetch?: WebFetchClient;
+  private _masonCli?: MasonCli;
   private llmCache = new Map<string, LLMProvider>();
 
   // Shared repositories for cross-cutting entities (agents, reviews/pulls,
@@ -122,6 +127,12 @@ export class Container {
       getToken: (repo) => this.gitTokenFor(repo.owner),
     });
     return this._git;
+  }
+
+  get masonCli(): MasonCli {
+    if (this.overrides.masonCli) return this.overrides.masonCli;
+    this._masonCli ??= new ProcessMasonCli({ cliPath: this.config.masonCliPath });
+    return this._masonCli;
   }
 
   get webFetch(): WebFetchClient {

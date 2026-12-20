@@ -33,6 +33,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
+import type { MasonCli, MasonReadCommand } from '@devdigest/shared/contracts/mason.js';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import type {
   GitHubActionsClient,
@@ -464,5 +465,27 @@ export class MockGitHubActionsClient implements GitHubActionsClient {
   async listPullCommitShas(repo: ActionsRepoRef, prNumber: number) {
     this.calls.push({ method: 'listPullCommitShas', args: [repo, prNumber] });
     return this.commits[prNumber] ?? [];
+  }
+}
+
+export interface MockMasonCliOptions {
+  status?: unknown;
+  inbox?: unknown;
+  /** Keyed by ticket key. A value that is an `Error` is thrown. */
+  explain?: Record<string, unknown>;
+}
+
+export class MockMasonCli implements MasonCli {
+  calls: MasonReadCommand[] = [];
+  constructor(private opts: MockMasonCliOptions = {}) {}
+  async read(cmd: MasonReadCommand): Promise<unknown> {
+    this.calls.push(cmd);
+    let value: unknown;
+    if (cmd.cmd === 'status') value = this.opts.status;
+    else if (cmd.cmd === 'inbox') value = this.opts.inbox;
+    else value = this.opts.explain?.[cmd.key];
+    if (value === undefined) throw new Error(`MockMasonCli: no canned value for ${cmd.cmd}`);
+    if (value instanceof Error) throw value;
+    return value;
   }
 }
