@@ -15,6 +15,8 @@ export const repos = pgTable(
     defaultBranch: text('default_branch').notNull().default('main'),
     clonePath: text('clone_path'),
     forkParentOwner: text('fork_parent_owner'),
+    // Owner of the fork ROOT (GitHub `source`); null = not a fork / not checked yet.
+    forkSourceOwner: text('fork_source_owner'),
     forkCheck: text('fork_check', { enum: ['pending', 'not_fork', 'fork', 'failed'] })
       .notNull()
       .default('pending'),

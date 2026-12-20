@@ -215,6 +215,7 @@ export class ReviewRunExecutor {
                 owner: repo.owner,
                 fullName: repo.fullName ?? `${repo.owner}/${repo.name}`,
                 forkParentOwner: repo.forkParentOwner,
+                forkSourceOwner: repo.forkSourceOwner ?? null,
                 forkCheck: repo.forkCheck,
               },
               // The shared intent summarises foreign refs (maybe work issues); the route must cover them too.

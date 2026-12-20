@@ -394,11 +394,16 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
-  async getRepoFork(repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null }> {
+  async getRepoFork(repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null; sourceOwner: string | null }> {
     const res = await withRetry(() =>
       withTimeout(this.octokit.rest.repos.get({ owner: repo.owner, repo: repo.name }), TIMEOUT),
     );
-    return { fork: res.data.fork, parentOwner: res.data.parent?.owner.login ?? null };
+    return {
+      fork: res.data.fork,
+      parentOwner: res.data.parent?.owner.login ?? null,
+      // `source` is the root of the fork chain (parent is only the direct parent).
+      sourceOwner: res.data.source?.owner.login ?? null,
+    };
   }
 
   async getIssue(repo: RepoRef, n: number): Promise<IssueMeta> {

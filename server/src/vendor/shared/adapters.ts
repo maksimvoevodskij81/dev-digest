@@ -199,8 +199,10 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
-  /** Fork status of a repo and the owner of its parent (work-profile fork check). */
-  getRepoFork(repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null }>;
+  /** Fork status of a repo, its parent owner and the fork ROOT owner (work-profile fork check). */
+  getRepoFork(
+    repo: RepoRef,
+  ): Promise<{ fork: boolean; parentOwner: string | null; sourceOwner: string | null }>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

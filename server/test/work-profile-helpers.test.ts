@@ -52,9 +52,32 @@ describe('classifyRepo', () => {
     expect(r.reason).toMatch(/fork parent/);
   });
 
-  it('fork of an unrelated parent and not_fork -> personal', () => {
-    expect(classifyRepo(repo({ forkCheck: 'fork', forkParentOwner: 'other' }), OWNERS).profile).toBe('personal');
+  it('fork with personal parent and personal root, and not_fork -> personal', () => {
+    // both parent and root are known and not work, so the repo is personal
+    expect(
+      classifyRepo(repo({ forkCheck: 'fork', forkParentOwner: 'other', forkSourceOwner: 'other2' }), OWNERS).profile,
+    ).toBe('personal');
+    // a plain repo that is not a fork is personal
     expect(classifyRepo(repo({ forkCheck: 'not_fork' }), OWNERS).profile).toBe('personal');
+  });
+
+  it('fork of a fork: personal parent but work root -> work (AC-2b)', () => {
+    const r = classifyRepo(
+      repo({ forkCheck: 'fork', forkParentOwner: 'friend', forkSourceOwner: 'SkillsTown' }),
+      OWNERS,
+    );
+    // the work owner at the fork root makes the repo work
+    expect(r.profile).toBe('work');
+    // the reason names the fork root
+    expect(r.reason).toMatch(/fork root/);
+  });
+
+  it('fork with unknown root owner and personal parent -> work with a reason (fail safe)', () => {
+    const r = classifyRepo(repo({ forkCheck: 'fork', forkParentOwner: 'friend', forkSourceOwner: null }), OWNERS);
+    // the root was never checked, so it cannot be cleared
+    expect(r.profile).toBe('work');
+    // the reason says the root is not checked yet
+    expect(r.reason).toMatch(/fork root not checked/);
   });
 
   it('pending / failed / unknown -> work with a reason (fail safe)', () => {

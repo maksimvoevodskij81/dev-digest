@@ -8,7 +8,7 @@ import type { Container } from '../src/platform/container.js';
  * T5 — fork parent sync. Stub container records the `github(owner)` argument;
  * the repository is spied so no database is needed.
  */
-function setup(opts: { fork?: { fork: boolean; parentOwner: string | null }; githubError?: boolean } = {}) {
+function setup(opts: { fork?: { fork: boolean; parentOwner: string | null; sourceOwner?: string | null }; githubError?: boolean } = {}) {
   const owners: (string | undefined)[] = [];
   const gh = new MockGitHubClient(opts.fork ? { repoFork: opts.fork } : {});
   const container = {
@@ -38,28 +38,44 @@ describe('RepoService fork sync', () => {
     await service.runCloneJob({ repoId: 'r1', owner: 'SkillsTown', name: 'api', url: '' });
     // expected: github() was asked for the owner of the repo, result stored
     expect(owners).toEqual(['SkillsTown']);
-    expect(update).toHaveBeenCalledWith('r1', { forkParentOwner: null, forkCheck: 'not_fork' });
+    expect(update).toHaveBeenCalledWith('r1', { forkParentOwner: null, forkSourceOwner: null, forkCheck: 'not_fork' });
   });
 
   it('stores the parent owner of a fork', async () => {
-    const { service } = setup({ fork: { fork: true, parentOwner: 'SkillsTown' } });
+    const { service } = setup({ fork: { fork: true, parentOwner: 'SkillsTown', sourceOwner: 'SkillsTown' } });
     await service.syncForkInfo({ id: 'r2', owner: 'me', name: 'api' });
-    // expected: fork with its parent; the fork's own owner token is used
-    expect(update).toHaveBeenCalledWith('r2', { forkParentOwner: 'SkillsTown', forkCheck: 'fork' });
+    // expected: fork with its parent and root; the fork's own owner token is used
+    expect(update).toHaveBeenCalledWith('r2', {
+      forkParentOwner: 'SkillsTown',
+      forkSourceOwner: 'SkillsTown',
+      forkCheck: 'fork',
+    });
+  });
+
+  it('stores the fork root owner of a fork of a fork', async () => {
+    const { service } = setup({ fork: { fork: true, parentOwner: 'friend', sourceOwner: 'SkillsTown' } });
+    await service.syncForkInfo({ id: 'r6', owner: 'me', name: 'api' });
+    // expected: the root owner is stored separately from the direct parent
+    expect(update).toHaveBeenCalledWith('r6', {
+      forkParentOwner: 'friend',
+      forkSourceOwner: 'SkillsTown',
+      forkCheck: 'fork',
+    });
   });
 
   it('a GitHub error stores failed and does not throw', async () => {
     const { service } = setup({ githubError: true });
     await expect(service.syncForkInfo({ id: 'r3', owner: 'me', name: 'api' })).resolves.toBeUndefined();
     // expected: fail safe state
-    expect(update).toHaveBeenCalledWith('r3', { forkParentOwner: null, forkCheck: 'failed' });
+    expect(update).toHaveBeenCalledWith('r3', { forkParentOwner: null, forkSourceOwner: null, forkCheck: 'failed' });
   });
 
   it('skips the call when the check is already resolved', async () => {
     const { service, owners } = setup();
-    for (const forkCheck of ['not_fork', 'fork']) {
-      await service.syncForkInfoIfNeeded({ id: 'r4', owner: 'me', name: 'api', forkCheck });
-    }
+    await service.syncForkInfoIfNeeded({ id: 'r4', owner: 'me', name: 'api', forkCheck: 'not_fork' });
+    await service.syncForkInfoIfNeeded({
+      id: 'r4', owner: 'me', name: 'api', forkCheck: 'fork', forkSourceOwner: 'SkillsTown',
+    });
     // expected: no GitHub call, nothing stored
     expect(owners).toEqual([]);
     expect(update).not.toHaveBeenCalled();
@@ -72,5 +88,20 @@ describe('RepoService fork sync', () => {
     }
     // expected: one call per unresolved check
     expect(owners).toEqual(['me', 'me']);
+  });
+
+  it('re-checks a fork row whose root owner was never stored', async () => {
+    const { service, owners } = setup({ fork: { fork: true, parentOwner: 'friend', sourceOwner: 'SkillsTown' } });
+    await service.syncForkInfoIfNeeded({
+      id: 'r7', owner: 'me', name: 'api', forkCheck: 'fork', forkSourceOwner: null,
+    });
+    // expected: a fork checked before the root column existed is asked again, once
+    expect(owners).toEqual(['me']);
+    // expected: the root owner is now stored
+    expect(update).toHaveBeenCalledWith('r7', {
+      forkParentOwner: 'friend',
+      forkSourceOwner: 'SkillsTown',
+      forkCheck: 'fork',
+    });
   });
 });
