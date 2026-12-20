@@ -66,7 +66,7 @@ export class WorkProfileService {
       if (s.forkCheck !== undefined) return s;
       const row = byName.get(s.fullName);
       // Not found in the DB: forkCheck stays undefined -> work with a reason (fail safe).
-      return row ? { ...s, forkParentOwner: row.forkParentOwner, forkCheck: row.forkCheck } : s;
+      return row ? { ...s, forkParentOwner: row.forkParentOwner, forkSourceOwner: row.forkSourceOwner, forkCheck: row.forkCheck } : s;
     });
     return combineProfiles(filled.map((s) => classifyRepo(s, owners)));
   }

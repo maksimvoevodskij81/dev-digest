@@ -12,6 +12,8 @@ import {
   REASON_FORK_FAILED,
   REASON_FORK_PARENT_MATCH,
   REASON_FORK_PENDING,
+  REASON_FORK_SOURCE_MATCH,
+  REASON_FORK_SOURCE_UNKNOWN,
   REASON_FORK_UNKNOWN,
   PERSONAL_PROVIDER,
   REASON_OWNER_MATCH,
@@ -24,6 +26,7 @@ export type RepoSubject = {
   owner: string;
   fullName: string;
   forkParentOwner?: string | null;
+  forkSourceOwner?: string | null;
   forkCheck?: ForkCheck;
 };
 
@@ -91,6 +94,11 @@ export function classifyRepo(subject: RepoSubject, owners: readonly string[]): C
       }
       // A fork with no recorded parent cannot be cleared: fail safe.
       if (!subject.forkParentOwner) return { profile: 'work', reason: REASON_FORK_UNKNOWN };
+      // Fork of a fork: the root owner must be known and not work (AC-2b).
+      if (isWorkOwner(subject.forkSourceOwner, owners)) {
+        return { profile: 'work', reason: REASON_FORK_SOURCE_MATCH };
+      }
+      if (!subject.forkSourceOwner) return { profile: 'work', reason: REASON_FORK_SOURCE_UNKNOWN };
       return { profile: 'personal', reason: null };
     case 'pending':
       return { profile: 'work', reason: REASON_FORK_PENDING };

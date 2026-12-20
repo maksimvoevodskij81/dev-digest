@@ -48,6 +48,7 @@ export class WorkProfileRepository {
         owner: t.repos.owner,
         fullName: t.repos.fullName,
         forkParentOwner: t.repos.forkParentOwner,
+        forkSourceOwner: t.repos.forkSourceOwner,
         forkCheck: t.repos.forkCheck,
       })
       .from(t.repos)

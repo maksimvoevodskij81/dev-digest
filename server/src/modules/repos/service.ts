@@ -87,15 +87,21 @@ export class RepoService {
    * work-profile guard treats pending/failed as unknown). Never throws.
    */
   async syncForkInfo(repo: { id: string; owner: string; name: string }): Promise<void> {
-    let info: { forkParentOwner: string | null; forkCheck: 'fork' | 'not_fork' | 'failed' };
+    let info: {
+      forkParentOwner: string | null;
+      forkSourceOwner: string | null;
+      forkCheck: 'fork' | 'not_fork' | 'failed';
+    };
     try {
       const gh = await this.container.github(repo.owner);
       const res = await gh.getRepoFork({ owner: repo.owner, name: repo.name });
       info = res.fork
-        ? { forkParentOwner: res.parentOwner, forkCheck: 'fork' }
-        : { forkParentOwner: null, forkCheck: 'not_fork' };
+        ? // '' = root checked but not returned (private or deleted): still unknown -> work (fail safe),
+          // but not re-checked on every call (NF-3)
+          { forkParentOwner: res.parentOwner, forkSourceOwner: res.sourceOwner ?? '', forkCheck: 'fork' }
+        : { forkParentOwner: null, forkSourceOwner: null, forkCheck: 'not_fork' };
     } catch {
-      info = { forkParentOwner: null, forkCheck: 'failed' };
+      info = { forkParentOwner: null, forkSourceOwner: null, forkCheck: 'failed' };
     }
     try {
       await this.repo.updateForkInfo(repo.id, info);
@@ -110,8 +116,12 @@ export class RepoService {
     owner: string;
     name: string;
     forkCheck: string;
+    forkSourceOwner?: string | null;
   }): Promise<void> {
-    if (repo.forkCheck !== 'pending' && repo.forkCheck !== 'failed') return;
+    // A fork row checked before forkSourceOwner existed has a null root: re-check it once.
+    // '' means the root was checked and GitHub did not return it: do not ask again.
+    const needsRoot = repo.forkCheck === 'fork' && repo.forkSourceOwner == null;
+    if (repo.forkCheck !== 'pending' && repo.forkCheck !== 'failed' && !needsRoot) return;
     await this.syncForkInfo(repo);
   }
 

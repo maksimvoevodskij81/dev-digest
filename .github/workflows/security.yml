@@ -1,0 +1,59 @@
+# Security baseline: runs on every PR and on push to main.
+#
+#  - audit: `pnpm audit --prod --audit-level=high` for server and client. A new high or
+#    critical advisory in a production dependency turns the PR red. Accepted advisories are
+#    listed in each package.json under `pnpm.auditConfig.ignoreGhsas`, with the reason in
+#    docs/security.md. No install is needed: pnpm audit reads the lockfile.
+#  - secrets: gitleaks scans the commits of the PR (or the push) for keys and tokens.
+#    Free for repos owned by a personal account; an organization needs GITLEAKS_LICENSE.
+name: security
+
+on:
+  push:
+    branches: [main, personal]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [server, client]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: pnpm audit --prod --audit-level=high
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # third-party action that gets the token: pinned to a commit (v2.3.9), gitleaks version pinned too.
+      # Default rules plus .gitleaks.toml: exact fake test values only (a new real key is still reported).
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_VERSION: 8.30.1

@@ -166,6 +166,7 @@ export class BriefService {
               owner: repoRow.owner,
               fullName: `${repoRow.owner}/${repoRow.name}`,
               forkParentOwner: repoRow.forkParentOwner ?? null,
+              forkSourceOwner: repoRow.forkSourceOwner ?? null,
               forkCheck: repoRow.forkCheck,
             },
             ...foreign,

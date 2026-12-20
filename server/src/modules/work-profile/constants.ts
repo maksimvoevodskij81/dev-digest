@@ -12,6 +12,9 @@ export const PERSONAL_PROVIDER = 'openrouter' as const;
 /** Reasons shown to the user when a repo is work without an owner match (AC-2a). */
 export const REASON_OWNER_MATCH = 'repo owner is in work owners';
 export const REASON_FORK_PARENT_MATCH = 'fork parent owner is in work owners';
+export const REASON_FORK_SOURCE_MATCH = 'fork root owner is in work owners';
+export const REASON_FORK_SOURCE_UNKNOWN =
+  'fork root not checked yet; treated as work (fail safe)';
 export const REASON_FORK_PENDING = 'fork parent not checked yet; treated as work (fail safe)';
 export const REASON_FORK_FAILED = 'fork parent check failed; treated as work (fail safe)';
 export const REASON_FORK_UNKNOWN = 'fork parent unknown; treated as work (fail safe)';

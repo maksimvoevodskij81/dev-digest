@@ -182,7 +182,7 @@ export interface MockGitHubOptions {
   /** listAllReviewComments reports truncated: true. */
   truncated?: boolean;
   /** Result of getRepoFork (default: not a fork). */
-  repoFork?: { fork: boolean; parentOwner: string | null };
+  repoFork?: { fork: boolean; parentOwner: string | null; sourceOwner?: string | null };
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -310,8 +310,13 @@ export class MockGitHubClient implements GitHubClient {
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
   }
 
-  async getRepoFork(_repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null }> {
-    return this.opts.repoFork ?? { fork: false, parentOwner: null };
+  async getRepoFork(
+    _repo: RepoRef,
+  ): Promise<{ fork: boolean; parentOwner: string | null; sourceOwner: string | null }> {
+    const r = this.opts.repoFork;
+    return r
+      ? { fork: r.fork, parentOwner: r.parentOwner, sourceOwner: r.sourceOwner ?? null }
+      : { fork: false, parentOwner: null, sourceOwner: null };
   }
 
   async currentLogin(): Promise<string> {
