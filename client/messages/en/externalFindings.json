@@ -68,5 +68,9 @@
     "skill": "Skill",
     "pick": "Choose an owner",
     "required": "Choose an owner for this external finding."
+  },
+  "links": {
+    "evalCase": "Eval case exists",
+    "skillNote": "Skill note: {name} v{version}"
   }
 }

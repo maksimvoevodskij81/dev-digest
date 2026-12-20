@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
 import evalMessages from "../../../../../../../../messages/en/eval.json";
+import extMessages from "../../../../../../../../messages/en/externalFindings.json";
 
 let draftResponse: unknown;
 const refetch = vi.fn();
@@ -62,7 +63,7 @@ const FINDING: FindingRecord = {
 
 function renderWithIntl(ui: React.ReactElement) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages, eval: evalMessages }}>
+    <NextIntlClientProvider locale="en" messages={{ prReview: messages, eval: evalMessages, externalFindings: extMessages }}>
       {ui}
     </NextIntlClientProvider>,
   );
@@ -151,5 +152,82 @@ describe("FindingCard - Turn into eval case", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Turn into eval case" }));
     expect(screen.getByText("edit case-1")).toBeInTheDocument();
+  });
+});
+
+describe("FindingCard - external findings", () => {
+  const EXT: FindingRecord = {
+    ...FINDING,
+    id: "x1",
+    source: "copilot",
+    author: "copilot-bot",
+    category: "external" as FindingRecord["category"],
+    html_url: "https://github.com/o/r/pull/1#discussion_r1",
+    flags: { edited: false, outdated: false, deleted_on_github: false, body_cut: false },
+  };
+
+  it("renders an HTML body as text, no img element", () => {
+    const { container } = renderWithIntl(
+      <FindingCard f={{ ...EXT, rationale: "<img src=x onerror=alert(1)>" }} defaultExpanded />,
+    );
+    // expected: the markup is visible text, not an element
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
+  });
+
+  it("shows source badge, author, safe link; no confidence", () => {
+    renderWithIntl(<FindingCard f={EXT} />);
+    expect(screen.getByText("Copilot")).toBeTruthy();
+    expect(screen.getByText("by copilot-bot")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Open on GitHub" });
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.queryByText("95%")).toBeNull();
+  });
+
+  it("renders no link for an unsafe url", () => {
+    renderWithIntl(<FindingCard f={{ ...EXT, html_url: "http://evil" }} />);
+    expect(screen.queryByRole("link", { name: "Open on GitHub" })).toBeNull();
+  });
+
+  it("renders each flag as text", () => {
+    renderWithIntl(
+      <FindingCard
+        f={{ ...EXT, flags: { edited: true, outdated: true, deleted_on_github: true, body_cut: true } }}
+      />,
+    );
+    for (const txt of ["edited", "outdated", "deleted on GitHub", "cut"]) {
+      expect(screen.getByText(txt)).toBeTruthy();
+    }
+  });
+
+  it("agent finding keeps category tag and confidence", () => {
+    renderWithIntl(<FindingCard f={FINDING} />);
+    expect(screen.getByText(/95/)).toBeTruthy();
+    expect(screen.queryByText("Copilot")).toBeNull();
+  });
+
+  it("accept / dismiss work on an external card and Add to skill is present", () => {
+    const onAction = vi.fn();
+    renderWithIntl(<FindingCard f={EXT} defaultExpanded onAction={onAction} />);
+    fireEvent.click(screen.getByRole("button", { name: /accept/i }));
+    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+    expect(onAction).toHaveBeenNthCalledWith(1, "accept");
+    expect(onAction).toHaveBeenNthCalledWith(2, "dismiss");
+    expect(screen.getByRole("button", { name: "Add to skill" })).toBeTruthy();
+  });
+
+  it("shows link chips", () => {
+    renderWithIntl(
+      <FindingCard
+        f={FINDING}
+        links={{
+          eval_case: { id: "c1", owner_kind: "agent", owner_id: "a1" },
+          skill_note: { skill_id: "s1", skill_name: "Sec", version: 3 },
+        }}
+      />,
+    );
+    expect(screen.getByText("Eval case exists")).toBeTruthy();
+    expect(screen.getByText("Skill note: Sec v3")).toBeTruthy();
   });
 });
