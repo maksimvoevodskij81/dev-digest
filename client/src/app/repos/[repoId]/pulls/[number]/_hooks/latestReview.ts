@@ -7,7 +7,8 @@ import type { PrBriefLatestReview } from "../_components/OverviewTab/_components
  * (same rule as ReviewRunAccordion).
  */
 export function selectLatestReview(reviews: readonly ReviewRecord[] | undefined): PrBriefLatestReview | null {
-  const r = (reviews ?? []).find((x) => x.kind === "review");
+  // External reviews (Copilot, Aikido, people) have no verdict: skip them, or a newer one hides the agent verdict.
+  const r = (reviews ?? []).find((x) => x.kind === "review" && (!x.source || x.source === "devdigest"));
   if (!r || !r.verdict) return null;
   return {
     verdict: r.verdict,

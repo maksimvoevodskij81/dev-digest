@@ -5,7 +5,8 @@
     "sourceHeading": "{source} ({count})",
     "copilot": "Copilot",
     "aikido": "Aikido",
-    "devdigest": "DevDigest"
+    "devdigest": "DevDigest",
+    "human": "People"
   },
   "counts": {
     "open": "{count} open",
