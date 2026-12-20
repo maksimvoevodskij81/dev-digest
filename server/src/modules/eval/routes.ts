@@ -34,6 +34,11 @@ import type { OwnerRef } from './repository.js';
  */
 
 const CompareQuery = z.object({ base: z.string().uuid(), head: z.string().uuid() });
+/** Optional owner for an external finding (agent findings ignore it). Both or neither are usable. */
+const EvalDraftQuery = z.object({
+  owner_kind: z.enum(['agent', 'skill']).optional(),
+  owner_id: z.string().uuid().optional(),
+});
 const OverviewQuery = z.object({
   days: z.enum(['7', '30', '90', 'all']).default('30'),
 });
@@ -153,9 +158,11 @@ export default async function evalRoutes(fastify: FastifyInstance): Promise<void
     return cases.confirm(workspaceId, req.params.id);
   });
 
-  app.get('/findings/:id/eval-draft', { schema: { params: IdParams } }, async (req) => {
+  app.get('/findings/:id/eval-draft', { schema: { params: IdParams, querystring: EvalDraftQuery } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
-    return cases.draftFromFinding(workspaceId, req.params.id);
+    const { owner_kind, owner_id } = req.query;
+    const owner: OwnerRef | undefined = owner_kind && owner_id ? { kind: owner_kind, id: owner_id } : undefined;
+    return cases.draftFromFinding(workspaceId, req.params.id, owner);
   });
 
   app.get('/eval-runs/active', async (req) => {
