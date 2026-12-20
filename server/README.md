@@ -84,6 +84,9 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
   end
+  subgraph MasonCockpit["Mason cockpit (read only)"]
+    mason["mason<br/>/mason/board · /mason/tickets/:key · /mason/inbox"]
+  end
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
     workspace["workspace<br/>/workspace"]
@@ -109,6 +112,40 @@ as findings. Module: `modules/external-findings`. Nothing is ever written back t
 Settings key `external_review_sources`: a list of `{ login, source }` (max 20; `source` is 1-30 chars of `a-z 0-9 _ -`).
 It maps a GitHub author login to a source label. Default: `Copilot -> copilot`, `aikido-pr-checks[bot] -> aikido`.
 An invalid or missing value falls back to the default.
+
+### Mason cockpit (read only)
+
+Module: `modules/mason`. It runs the flow-engine CLI (`status --json`, `inbox --json`, `explain KEY --json`) and
+returns the parsed JSON. Read only; Mason is the single writer. No DB table, no setting, no write route in B1.
+Results are cached in memory for 10 s.
+
+| Route | Notes |
+|-------|-------|
+| `GET /mason/board` | `MasonBoard` from `status --json` |
+| `GET /mason/tickets/:key` | `MasonTicket` from `explain KEY --json`; `:key` must match `MASON_KEY_RE`; unknown ticket -> 404 |
+| `GET /mason/inbox` | `MasonInbox` from `inbox --json` plus one `explain` per ticket with open items |
+
+All three are rate limited to 60 per minute.
+
+Errors (`MasonCliError`, `code` field of the error body):
+
+| Code | HTTP | When |
+|------|------|------|
+| `MASON_NOT_INSTALLED` | 503 | CLI file missing, not executable or could not start |
+| `MASON_HOME_MISSING` | 503 | Mason home folder does not exist |
+| `MASON_TIMEOUT` | 504 | no answer in 15 s |
+| `MASON_BAD_OUTPUT` | 502 | not valid JSON, wrong shape, or stdout over 4 MiB |
+| `MASON_UNSUPPORTED_SCHEMA` | 502 | JSON schema version is not known |
+| `MASON_BUSY` | 409 | CLI exit code 3 |
+| `MASON_CLI_ERROR` | 502 | any other non-zero exit (redacted stderr tail, max 300 chars) |
+
+Needs a flow-engine that has `status --json` and `inbox --json`; an older build gives `MASON_BAD_OUTPUT`
+(the hint is to update flow-engine).
+
+CLI environment: the child process gets an allowlist only, never the server env. Allowed names: `PATH`, `HOME`,
+`USER`, `LOGNAME`, `SHELL`, `LANG`, `TMPDIR`, `TERM`, `REPOS_ROOT`, and the prefixes `LC_` and `FLOW_` (except
+`FLOW_DRY_RUN`). So no API keys, no tokens, no `DATABASE_URL`. A new variable must be added to `ENV_ALLOWLIST_NAMES`
+in `adapters/mason/constants.ts`. Limits: 15 s timeout, 4 MiB stdout, 64 KiB stderr, 2 reads at a time.
 
 ### Project Context
 
@@ -216,6 +253,8 @@ Scoring limitations (the rule is "same file + overlapping line range", pure code
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `DEVDIGEST_HOME` | `~/.devdigest` | local state root: `secrets.json` and the default clone dir; set it to run a second isolated instance (own keys, own clones) |
+| `FLOW_ENGINE` | `~/flow-engine/bin/flow-engine` | path to the flow-engine CLI (Mason cockpit); read once at server start, restart after a change; no setting in the UI |
+| `FLOW_HOME` | `~/flow` | Mason home folder; passed to the CLI (it is on the env allowlist) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
 
