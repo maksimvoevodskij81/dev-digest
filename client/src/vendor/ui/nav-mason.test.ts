@@ -2,13 +2,15 @@ import { describe, it, expect } from "vitest";
 import { NAV } from "./nav";
 import shell from "../../../messages/en/shell.json";
 
-describe("sidebar Mason entry", () => {
-  it("has a MASON section with one item linking to /mason (AC-1)", () => {
+describe("sidebar Mason section", () => {
+  it("has Tickets (/mason) and Inbox (/mason/inbox) with labels from shell.json (AC-2)", () => {
     const section = NAV.find((g) => g.section === "MASON");
-    // one item, no :repoId in the route, key matches the shell.nav label
-    expect(section?.items).toHaveLength(1);
-    expect(section?.items[0]?.href).toBe("/mason");
-    expect(section?.items[0]?.key).toBe("mason");
-    expect((shell.nav as Record<string, string>)["mason"]).toBe("Mason");
+    // two items, no :repoId in the routes, keys match the shell.nav labels
+    expect(section?.items.map((i) => [i.key, i.href])).toEqual([
+      ["mason-tickets", "/mason"],
+      ["mason-inbox", "/mason/inbox"],
+    ]);
+    expect((shell.nav as Record<string, string>)["mason-tickets"]).toBe("Tickets");
+    expect((shell.nav as Record<string, string>)["mason-inbox"]).toBe("Inbox");
   });
 });

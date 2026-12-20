@@ -1,4 +1,4 @@
-import type { MasonBoardItem, MasonTokens } from "@devdigest/shared/contracts/mason";
+import type { MasonBoard, MasonBoardItem, MasonSkipped, MasonTokens } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
 
 export type MasonFilter = "all" | "needs";
@@ -44,6 +44,29 @@ export function sortBoard(tickets: MasonBoardItem[]): MasonBoardItem[] {
 
 export function filterBoard(tickets: MasonBoardItem[], filter: MasonFilter): MasonBoardItem[] {
   return filter === "needs" ? tickets.filter(needsOwner) : tickets;
+}
+
+export const OLD_FLOW_REASON = "old-flow";
+
+export interface SplitBoard {
+  /** Tickets not in stage `done`. */
+  active: MasonBoardItem[];
+  /** Tickets in stage `done`. */
+  archive: MasonBoardItem[];
+  /** Skipped folders with any reason except `old-flow` (warning on Active). */
+  skipped: MasonSkipped[];
+  /** Skipped folders with reason `old-flow` (collapsed list on Archive). */
+  oldFlow: MasonSkipped[];
+}
+
+/** Splits the board into the Active and Archive tabs (AC-2, AC-45). Does not mutate the input. */
+export function splitBoard(board: Pick<MasonBoard, "tickets" | "skipped">): SplitBoard {
+  return {
+    active: board.tickets.filter((t) => t.stage !== "done"),
+    archive: board.tickets.filter((t) => t.stage === "done"),
+    skipped: board.skipped.filter((k) => k.reason !== OLD_FLOW_REASON),
+    oldFlow: board.skipped.filter((k) => k.reason === OLD_FLOW_REASON),
+  };
 }
 
 /** `$0.50`; `-` when unknown. */

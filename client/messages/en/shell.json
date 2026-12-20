@@ -26,7 +26,8 @@
     "multi-agent": "Multi-Agent Review",
     "agent-performance": "Agent Performance",
     "ci-runs": "CI Runs",
-    "mason": "Mason"
+    "mason-tickets": "Tickets",
+    "mason-inbox": "Inbox"
   },
   "featurePlaceholder": {
     "defaultBody": "This screen is owned by {owner}. The app shell, routing, theming and data layer are wired — {owner} fills in the screen here."

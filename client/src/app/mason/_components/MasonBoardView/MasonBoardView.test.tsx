@@ -68,8 +68,11 @@ describe("MasonBoardView", () => {
     h.board = { ...base, data: { tickets: [], skipped: [] }, refresh: h.refresh };
     setup();
     // no tickets: empty text, no table
-    expect(screen.getByText("No Mason tickets")).toBeInTheDocument();
+    expect(screen.getByText("No active tickets")).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
+    // archive tab has its own empty state
+    fireEvent.click(screen.getByRole("tab", { name: "Archive (0)" }));
+    expect(screen.getByText("Nothing in the archive")).toBeInTheDocument();
     cleanup();
     h.board = { ...base, data: { tickets: [item({ key: "IDLE-1" })], skipped: [] }, refresh: h.refresh };
     setup();
@@ -99,12 +102,50 @@ describe("MasonBoardView", () => {
     h.board = { ...base, isError: true, data: undefined, error: new ApiError("x", 503, "MASON_HOME_MISSING"), refresh: h.refresh };
     setup();
     expect(screen.getByRole("alert")).toHaveTextContent(/home folder is missing/i);
-    expect(screen.queryByText("No Mason tickets")).toBeNull();
+    expect(screen.queryByText("No active tickets")).toBeNull();
   });
 
   it("refresh button calls the hook refresh once", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("splits the board into accessible Active and Archive tabs (AC-2, AC-45)", () => {
+    h.board = {
+      ...base,
+      data: {
+        tickets: [item({ key: "TA-706", stage: "gate", openItems: 1 }), item({ key: "DONE-1", stage: "done" })],
+        skipped: [
+          { key: "OLD-1", reason: "old-flow" },
+          { key: "OLD-2", reason: "old-flow" },
+          { key: "NOSTATE-1", reason: "no state.json" },
+        ],
+      },
+      refresh: h.refresh,
+    };
+    setup();
+    // active tab is selected: gate ticket and the non-old-flow warning only
+    expect(screen.getByRole("tab", { name: "Active (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Archive (1)" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "TA-706" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "DONE-1" })).toBeNull();
+    expect(screen.getByText("1 skipped")).toBeInTheDocument();
+    expect(screen.getByText(/NOSTATE-1.*no state\.json/)).toBeInTheDocument();
+    expect(screen.queryByText(/OLD-1/)).toBeNull();
+    expect(screen.queryByText(/old-flow folders/)).toBeNull();
+
+    // archive tab: done ticket, collapsed old-flow list, no active ticket or warning
+    fireEvent.click(screen.getByRole("tab", { name: "Archive (1)" }));
+    expect(screen.getByRole("tab", { name: "Archive (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "DONE-1" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "TA-706" })).toBeNull();
+    expect(screen.queryByText("1 skipped")).toBeNull();
+    const summary = screen.getByText("2 old-flow folders");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(within(summary.closest("details") as HTMLElement).getByText("OLD-2", { exact: false })).toBeInTheDocument();
+    // no filter buttons on archive
+    expect(screen.queryByRole("button", { name: "Needs you" })).toBeNull();
   });
 });

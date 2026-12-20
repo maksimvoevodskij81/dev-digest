@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
-import { filterBoard, formatUsd, masonErrorKind, needsOwner, sortBoard, totalTokens } from "./mason";
+import { filterBoard, formatUsd, masonErrorKind, needsOwner, sortBoard, splitBoard, totalTokens } from "./mason";
 
 const tok = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 function item(key: string, openItems = 0, park: string | null = null): MasonBoardItem {
@@ -59,5 +59,21 @@ describe("mason helpers", () => {
     expect(masonErrorKind(new ApiError("x", 500, "SOMETHING"))).toBe("unknown");
     expect(masonErrorKind(new ApiError("x", 500))).toBe("unknown");
     expect(masonErrorKind(new Error("x"))).toBe("unknown");
+  });
+
+  it("splitBoard puts done tickets on Archive and old-flow folders apart from other skipped ones", () => {
+    const tickets = [item("A-1"), { ...item("D-1"), stage: "done" }, item("A-2")];
+    const skipped = [
+      { key: "OLD-1", reason: "old-flow" },
+      { key: "BAD-1", reason: "no state.json" },
+    ];
+    const out = splitBoard({ tickets, skipped });
+    // done only in archive, the rest in active, order kept
+    expect(out.active.map((t) => t.key)).toEqual(["A-1", "A-2"]);
+    expect(out.archive.map((t) => t.key)).toEqual(["D-1"]);
+    // old-flow goes to archive side, every other reason stays a warning
+    expect(out.oldFlow.map((k) => k.key)).toEqual(["OLD-1"]);
+    expect(out.skipped.map((k) => k.key)).toEqual(["BAD-1"]);
+    expect(splitBoard({ tickets: [], skipped: [] })).toEqual({ active: [], archive: [], skipped: [], oldFlow: [] });
   });
 });

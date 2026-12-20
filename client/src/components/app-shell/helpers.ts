@@ -36,5 +36,7 @@ export function activeKeyFor(pathname: string): string {
   if (pathname.startsWith("/memory")) return "memory";
   if (pathname.startsWith("/agent-performance")) return "agent-performance";
   if (pathname.startsWith("/ci-runs")) return "ci-runs";
+  if (pathname.startsWith("/mason/inbox")) return "mason-inbox";
+  if (pathname.startsWith("/mason")) return "mason-tickets";
   return "";
 }

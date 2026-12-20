@@ -20,8 +20,8 @@
     "tokensTitle": "In {input}, out {output}"
   },
   "empty": {
-    "title": "No Mason tickets",
-    "body": "Mason has no tickets yet."
+    "title": "No active tickets",
+    "body": "No Mason ticket is running."
   },
   "emptyFilter": {
     "title": "No ticket needs you",
@@ -30,5 +30,18 @@
   "skipped": {
     "summary": "{count} skipped",
     "item": "{key}: {reason}"
+  },
+  "tabs": {
+    "label": "Board view",
+    "active": "Active ({count})",
+    "archive": "Archive ({count})"
+  },
+  "emptyArchive": {
+    "title": "Nothing in the archive",
+    "body": "No ticket is done yet."
+  },
+  "oldFlow": {
+    "summary": "{count} old-flow folders",
+    "item": "{key}"
   }
 }
