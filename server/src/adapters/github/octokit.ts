@@ -215,7 +215,7 @@ export class OctokitGitHubClient implements GitHubClient {
   async listAllReviewComments(
     repo: RepoRef,
     n: number,
-    opts: { limit?: number } = {},
+    opts: { limit?: number; isRetryable?: (err: unknown) => boolean } = {},
   ): Promise<{ comments: PrReviewComment[]; truncated: boolean }> {
     const limit = Math.max(1, opts.limit ?? 500);
     const perPage = 100;
@@ -237,6 +237,7 @@ export class OctokitGitHubClient implements GitHubClient {
             .then((res) => res.data),
           TIMEOUT,
         ),
+        opts.isRetryable ? { isRetryable: opts.isRetryable } : {},
       );
       if (page > maxPages) {
         truncated = data.length > 0;

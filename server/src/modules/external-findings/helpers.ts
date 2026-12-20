@@ -4,7 +4,7 @@ import {
   DEFAULT_EXTERNAL_REVIEW_SOURCES,
   type ExternalReviewSource,
 } from '@devdigest/shared/contracts/external-findings.js';
-import { BODY_MAX, HUMAN_SOURCE, POLL_MAX_PRS, TITLE_MAX } from './constants.js';
+import { BODY_MAX, HUMAN_SOURCE, POLL_CLAIM_WINDOW_MS, POLL_MAX_PRS, TITLE_MAX } from './constants.js';
 
 /** Pure rules of the external-comment import: no DB, no GitHub, no clock reads. */
 
@@ -149,6 +149,7 @@ export function planImport(
   const inserts: ExternalFindingFields[] = [];
   const updates: ExternalUpdate[] = [];
   let unchanged = 0;
+  let backfillOnly = 0;
 
   for (const inc of incoming) {
     if (seen.has(inc.externalId)) continue;
@@ -178,7 +179,13 @@ export function planImport(
     if (cur.outdated !== inc.outdated) patch.outdated = inc.outdated;
     if (cur.bodyCut !== inc.bodyCut) patch.bodyCut = inc.bodyCut;
     if (cur.deletedOnGithub) patch.deletedOnGithub = false;
-    if (Object.keys(patch).length > 0) updates.push({ id: cur.id, externalId: cur.externalId, patch });
+    const keys = Object.keys(patch);
+    if (keys.length === 1 && keys[0] === 'bodyHash') {
+      // Hash backfill only: written, but nothing the owner sees changed.
+      updates.push({ id: cur.id, externalId: cur.externalId, patch });
+      unchanged += 1;
+      backfillOnly += 1;
+    } else if (keys.length > 0) updates.push({ id: cur.id, externalId: cur.externalId, patch });
     else unchanged += 1;
   }
 
@@ -193,7 +200,7 @@ export function planImport(
     unchanged,
     counts: {
       imported: inserts.length,
-      updated: updates.length,
+      updated: updates.length - backfillOnly,
       unchanged,
       flagged_deleted: flagDeleted.length,
     },
@@ -216,18 +223,25 @@ const isClosed = (status: string) => status === 'closed' || status === 'merged';
 /**
  * Pick PRs to import during a poll (AC-46a): open PRs, or closed/merged PRs never imported or
  * updated after their last success. Never-imported first, then oldest last import; capped.
- * `now` is accepted for a stable signature; ordering uses only stored timestamps.
+ * PRs claimed in the last POLL_CLAIM_WINDOW_MS without a later success are skipped (double polls).
  */
 export function selectPrsForPoll(
   prs: PollPr[],
   states: Map<string, PollState> | Record<string, PollState>,
-  _now: Date,
+  now: Date,
   max: number = POLL_MAX_PRS,
 ): PollPr[] {
   const get = (id: string): PollState | undefined => (states instanceof Map ? states.get(id) : states[id]);
   const ms = (iso: string | null | undefined): number => (iso ? Date.parse(iso) : Number.NaN);
 
   const eligible = prs.filter((pr) => {
+    // A recent claim without a success since: another poll is (or was just) reading this PR.
+    const s = get(pr.id);
+    const attempt = ms(s?.last_attempt_at);
+    if (Number.isFinite(attempt) && now.getTime() - attempt < POLL_CLAIM_WINDOW_MS) {
+      const success = ms(s?.last_success_at);
+      if (!Number.isFinite(success) || attempt > success) return false;
+    }
     if (!isClosed(pr.status)) return true;
     const success = get(pr.id)?.last_success_at;
     if (!success) return true;

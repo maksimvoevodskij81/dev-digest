@@ -2,8 +2,9 @@ import type { PrReviewComment } from '@devdigest/shared';
 import type { ExternalImportResult, ExternalImportStatus } from '@devdigest/shared/contracts/external-findings.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, NotFoundError, WorkConfigError } from '../../platform/errors.js';
+import { retryableExcept429 } from '../../platform/resilience.js';
 import { safeErrorMessage } from '../eval/redact.js';
-import { IMPORT_MAX_COMMENTS, POLL_CONCURRENCY, POLL_IMPORT_MAX_COMMENTS, POLL_MAX_PRS } from './constants.js';
+import { IMPORT_MAX_COMMENTS, POLL_CONCURRENCY, POLL_MAX_PRS } from './constants.js';
 import {
   classifyComment,
   isRateLimitError,
@@ -60,6 +61,7 @@ export class ExternalFindingsService {
   constructor(
     private container: Container,
     repo?: ExternalFindingsRepository,
+    private now: () => Date = () => new Date(),
   ) {
     this.repo = repo ?? new ExternalFindingsRepository(container.db);
   }
@@ -84,18 +86,22 @@ export class ExternalFindingsService {
   async importForPr(
     workspaceId: string,
     prId: string,
-    opts: { limit?: number } = {},
+    opts: { limit?: number; poll?: boolean } = {},
   ): Promise<ExternalImportResult> {
     const found = await this.repo.getPullWithRepo(workspaceId, prId);
     if (!found) throw new NotFoundError('Pull request not found');
     const { pr, repo } = found;
-    const attemptedAt = new Date();
+    const attemptedAt = this.now();
+    // Claim first: a second poll inside the claim window does not pick this PR again.
+    await this.repo.saveState(workspaceId, prId, { lastAttemptAt: attemptedAt });
 
     let fetched: { comments: PrReviewComment[]; truncated: boolean };
     try {
       const gh = await this.container.github(repo.owner);
       fetched = await gh.listAllReviewComments({ owner: repo.owner, name: repo.name }, pr.number, {
         limit: opts.limit ?? IMPORT_MAX_COMMENTS,
+        // A poll never waits on a rate limit: no retry on 429.
+        ...(opts.poll ? { isRetryable: retryableExcept429 } : {}),
       });
     } catch (err) {
       const message = safeMessage(err);
@@ -110,14 +116,7 @@ export class ExternalFindingsService {
     }
 
     try {
-      const result = await this.apply(workspaceId, prId, pr.author, fetched);
-      await this.repo.saveState(workspaceId, prId, {
-        lastAttemptAt: attemptedAt,
-        lastSuccessAt: new Date(),
-        lastError: null,
-        lastResult: result,
-      });
-      return result;
+      return await this.apply(workspaceId, prId, pr.author, fetched, attemptedAt);
     } catch (err) {
       await this.repo
         .saveState(workspaceId, prId, { lastAttemptAt: attemptedAt, lastError: safeMessage(err) })
@@ -132,6 +131,7 @@ export class ExternalFindingsService {
     prId: string,
     prAuthorLogin: string,
     fetched: { comments: PrReviewComment[]; truncated: boolean },
+    attemptedAt: Date,
   ): Promise<ExternalImportResult> {
     const sources = resolveSources(await this.repo.getSources(workspaceId));
     const authorComment = fetched.comments.find((c) => c.user.toLowerCase() === prAuthorLogin.toLowerCase());
@@ -155,6 +155,13 @@ export class ExternalFindingsService {
 
     return this.container.db.transaction(async (tx) => {
       await this.repo.lockImport(tx, prId);
+      // A newer read already applied while this one waited: this snapshot is older, skip the write.
+      const state = await this.repo.getState(workspaceId, prId, tx);
+      if (state?.lastSuccessAt && state.lastSuccessAt.getTime() > attemptedAt.getTime()) {
+        return (state.lastResult as ExternalImportResult | null) ?? {
+          imported: 0, updated: 0, unchanged: 0, flagged_deleted: 0, skipped_by_author, truncated: fetched.truncated,
+        };
+      }
       const existing = await this.repo.findExternalFindings(tx, workspaceId, prId);
       const plan = planImport(
         existing,
@@ -180,7 +187,7 @@ export class ExternalFindingsService {
         await this.repo.applyPlan(tx, reviewId, source, part, authors);
       }
 
-      return {
+      const result: ExternalImportResult = {
         imported: plan.counts.imported,
         updated: plan.counts.updated,
         unchanged: plan.counts.unchanged,
@@ -188,12 +195,22 @@ export class ExternalFindingsService {
         skipped_by_author,
         truncated: fetched.truncated,
       };
+      // Only a full read counts as a success; a truncated one keeps the earlier success and result.
+      await this.repo.saveState(
+        workspaceId,
+        prId,
+        fetched.truncated
+          ? { lastAttemptAt: attemptedAt }
+          : { lastAttemptAt: attemptedAt, lastSuccessAt: this.now(), lastError: null, lastResult: result },
+        tx,
+      );
+      return result;
     });
   }
 
   /**
    * Import the PRs of one poll. Never throws: a failing PR is counted and logged (no secrets),
-   * the others go on. At most POLL_MAX_PRS PRs, POLL_CONCURRENCY at a time.
+   * the others go on. At most POLL_MAX_PRS PRs, POLL_CONCURRENCY at a time; no retry on 429.
    */
   async importForPoll(
     workspaceId: string,
@@ -216,7 +233,7 @@ export class ExternalFindingsService {
         while (next < selected.length && !rateLimited) {
           const pr = selected[next++]!;
           try {
-            const r = await this.importForPr(workspaceId, pr.id, { limit: POLL_IMPORT_MAX_COMMENTS });
+            const r = await this.importForPr(workspaceId, pr.id, { poll: true });
             out.comments_imported += r.imported + r.updated;
           } catch (err) {
             out.comments_failed += 1;

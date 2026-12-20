@@ -100,18 +100,16 @@ export class SkillsService {
         if (!finding) throw new NotFoundError('Finding not found');
         origin = { changeNote: findingChangeNote(finding), sourceFindingId: finding.id };
       }
-      const updated = await this.repo.update(
-        workspaceId,
-        id,
-        {
-          ...(patch.name !== undefined ? { name: patch.name } : {}),
-          ...(patch.description !== undefined ? { description: patch.description } : {}),
-          ...(patch.type !== undefined ? { type: patch.type } : {}),
-          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-          ...(bodyChanged ? { body: patch.body!, version } : {}),
-        },
-        tx,
-      );
+      const set = {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.description !== undefined ? { description: patch.description } : {}),
+        ...(patch.type !== undefined ? { type: patch.type } : {}),
+        ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+        ...(bodyChanged ? { body: patch.body!, version } : {}),
+      };
+      // Nothing to write (e.g. only expected_version): an empty .set({}) would be a SQL error.
+      if (Object.keys(set).length === 0) return existing;
+      const updated = await this.repo.update(workspaceId, id, set, tx);
       if (bodyChanged) await this.repo.insertVersion(id, version, patch.body!, tx, origin);
       return updated ?? existing;
     }).catch((err: unknown) => rethrowNameClash(err, patch.name ?? ''));

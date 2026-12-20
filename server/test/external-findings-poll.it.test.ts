@@ -119,9 +119,11 @@ d('poll imports external comments (Testcontainers pg)', () => {
     expect([...gh.readNumbers].sort()).toEqual([1, 2, 3]);
     gh.readNumbers = [];
     await a.inject({ method: 'POST', url: `/repos/${repoId}/poll` });
-    await vi.waitFor(() => expect(gh.readNumbers.length).toBe(2), { timeout: 10_000, interval: 50 });
-    // Closed PR #2 is unchanged since its last import, so only #1 and #3 are read.
-    expect([...gh.readNumbers].sort()).toEqual([1, 3]);
+    await vi.waitFor(() => expect(gh.readNumbers.length).toBe(1), { timeout: 10_000, interval: 50 });
+    // Closed PR #2 is unchanged since its last import; #3 failed a moment ago and is inside the
+    // claim window (no hammering after a failure), so only #1 is read.
+    await new Promise((r) => setTimeout(r, 200));
+    expect([...gh.readNumbers].sort()).toEqual([1]);
     expect(gh.listPullCalls).toBe(2);
   });
 

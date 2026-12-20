@@ -32,6 +32,7 @@ function fakeRepo(prAuthor = 'dev1') {
   const reviews = new Map<string, string>(); // source -> reviewId
   const findings: StoredExternal[] = [];
   const states: Record<string, unknown>[] = [];
+  const stored: Record<string, unknown> = {}; // merged state row, like the upsert
   const repo = {
     getPullWithRepo: async (_ws: string, prId: string) =>
       prId === 'missing'
@@ -62,11 +63,14 @@ function fakeRepo(prAuthor = 'dev1') {
       for (const u of plan.updates) Object.assign(findings.find((f) => f.id === u.id)!, u.patch);
       for (const id of plan.flagDeleted) findings.find((f) => f.id === id)!.deletedOnGithub = true;
     },
-    saveState: async (_ws: string, _pr: string, s: Record<string, unknown>) => void states.push(s),
-    getState: async () => undefined,
+    saveState: async (_ws: string, _pr: string, s: Record<string, unknown>) => {
+      states.push(s);
+      for (const [k, v] of Object.entries(s)) if (v !== undefined) stored[k] = v;
+    },
+    getState: async () => (Object.keys(stored).length ? stored : undefined),
     listStates: async () => [],
   };
-  return { repo: repo as unknown as ExternalFindingsRepository, reviews, findings, states };
+  return { repo: repo as unknown as ExternalFindingsRepository, reviews, findings, states, stored };
 }
 
 function setup(gh: MockGitHubClient, prAuthor?: string) {
@@ -148,7 +152,7 @@ describe('ExternalFindingsService.importForPr', () => {
     expect(reviews.size).toBe(0);
     // expected: the stored error carries no token
     expect(JSON.stringify(states)).not.toContain('ghp_abcdefghijklmnop1234');
-    expect((states[0] as { lastError: string }).lastError).toContain('boom');
+    expect((states.at(-1) as { lastError: string }).lastError).toContain('boom');
   });
 
   it('WorkConfigError is rethrown unchanged (AC-57)', async () => {
@@ -215,15 +219,90 @@ describe('ExternalFindingsService poll: rate limit and limit', () => {
     expect(r.comments_failed).toBe(gh.listCommentsCalls);
   });
 
-  it('reads at most 100 comments per PR in a poll, 500 on a manual import', async () => {
+  it('a poll reads with the full limit (500), like a manual import', async () => {
     const many = Array.from({ length: 150 }, (_, i) => comment(i + 1, 'Copilot'));
-    const a = setup(new MockGitHubClient({ comments: many }));
+    const gh = new MockGitHubClient({ comments: many });
+    const a = setup(gh);
     await a.service.importForPoll('ws', { owner: 'acme', name: 'r' }, [{ id: 'a', status: 'open' }]);
-    // expected: poll import stored 100 only
-    expect(a.findings).toHaveLength(100);
-    const b = setup(new MockGitHubClient({ comments: many }));
-    await b.service.importForPr('ws', 'pr1');
-    expect(b.findings).toHaveLength(150);
+    // expected: all 150 stored, limit 500 passed to the adapter
+    expect(a.findings).toHaveLength(150);
+    expect(gh.listCommentsOpts[0]!.limit).toBe(500);
+  });
+
+  it('a poll import does not retry on 429; a manual import keeps the default retry', async () => {
+    const gh = new MockGitHubClient({ comments: [comment(1, 'Copilot')] });
+    const a = setup(gh);
+    await a.service.importForPoll('ws', { owner: 'acme', name: 'r' }, [{ id: 'a', status: 'open' }]);
+    await a.service.importForPr('ws', 'pr1');
+    const poll = gh.listCommentsOpts[0]!.isRetryable!;
+    // expected: 429 not retried, 5xx still retried in poll mode; manual call passes no override
+    expect(poll({ status: 429 })).toBe(false);
+    expect(poll({ status: 502 })).toBe(true);
+    expect(gh.listCommentsOpts[1]!.isRetryable).toBeUndefined();
+  });
+
+  it('claims lastAttemptAt before the GitHub read', async () => {
+    const f = fakeRepo();
+    let statesAtRead = -1;
+    const gh = new MockGitHubClient({ comments: [comment(1, 'Copilot')] });
+    const orig = gh.listAllReviewComments.bind(gh);
+    gh.listAllReviewComments = async (...args) => {
+      statesAtRead = f.states.length;
+      return orig(...args);
+    };
+    const service = new ExternalFindingsService({ github: async () => gh, db } as unknown as Container, f.repo);
+    await service.importForPr('ws', 'pr1');
+    // expected: one state write (the claim, attempt only) existed when GitHub was read
+    expect(statesAtRead).toBe(1);
+    expect(f.states[0]).toEqual({ lastAttemptAt: expect.any(Date) });
+  });
+});
+
+describe('ExternalFindingsService: truncated read and stale snapshot', () => {
+  it('a truncated read keeps last_success_at and last_result of an earlier full read', async () => {
+    const f = fakeRepo();
+    const full = new MockGitHubClient({ comments: [comment(1, 'Copilot')] });
+    await new ExternalFindingsService({ github: async () => full, db } as unknown as Container, f.repo).importForPr('ws', 'pr1');
+    const before = { success: f.stored.lastSuccessAt, result: f.stored.lastResult };
+    const cut = new MockGitHubClient({ comments: [comment(1, 'Copilot'), comment(2, 'Copilot')], truncated: true });
+    const r = await new ExternalFindingsService({ github: async () => cut, db } as unknown as Container, f.repo).importForPr('ws', 'pr1');
+    // expected: result says truncated, but the stored success time and result are those of the full read
+    expect(r.truncated).toBe(true);
+    expect(f.stored.lastSuccessAt).toBe(before.success);
+    expect(f.stored.lastResult).toBe(before.result);
+    expect(f.stored.lastAttemptAt).toBeInstanceOf(Date);
+  });
+
+  it('a truncated first read sets no last_success_at', async () => {
+    const f = fakeRepo();
+    const cut = new MockGitHubClient({ comments: [comment(1, 'Copilot')], truncated: true });
+    await new ExternalFindingsService({ github: async () => cut, db } as unknown as Container, f.repo).importForPr('ws', 'pr1');
+    expect(f.stored.lastSuccessAt).toBeUndefined();
+  });
+
+  it('an older snapshot does not overwrite a newer one (two interleaved imports)', async () => {
+    const f = fakeRepo();
+    let tick = 0;
+    const now = () => new Date(Date.UTC(2026, 11, 20, 0, 0, tick++));
+    const gate = { release: () => {} };
+    const gateP = new Promise<void>((res) => (gate.release = res));
+    const oldGh = new MockGitHubClient({ comments: [comment(1, 'Copilot', { body: 'old text' })] });
+    const slow = oldGh.listAllReviewComments.bind(oldGh);
+    oldGh.listAllReviewComments = async (...a) => {
+      const r = await slow(...a); // snapshot taken now ...
+      await gateP; // ... but applied late
+      return r;
+    };
+    const newGh = new MockGitHubClient({ comments: [comment(1, 'Copilot', { body: 'new text' })] });
+    const mk = (gh: MockGitHubClient) => new ExternalFindingsService({ github: async () => gh, db } as unknown as Container, f.repo, now);
+    const first = mk(oldGh).importForPr('ws', 'pr1'); // attempt starts first
+    await new Promise((r) => setTimeout(r, 0));
+    await mk(newGh).importForPr('ws', 'pr1'); // newer read applies first
+    gate.release();
+    await first;
+    // expected: the late, older snapshot was skipped; the newer text stays
+    expect(f.findings).toHaveLength(1);
+    expect(f.findings[0]!.rationale).toBe('new text');
   });
 });
 

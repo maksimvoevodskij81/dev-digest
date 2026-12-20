@@ -190,6 +190,7 @@ export class MockGitHubClient implements GitHubClient {
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
   public listCommentsCalls = 0;
+  public listCommentsOpts: { limit?: number; isRetryable?: (err: unknown) => boolean }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -255,9 +256,10 @@ export class MockGitHubClient implements GitHubClient {
   async listAllReviewComments(
     _repo: RepoRef,
     _n: number,
-    opts: { limit?: number } = {},
+    opts: { limit?: number; isRetryable?: (err: unknown) => boolean } = {},
   ): Promise<{ comments: PrReviewComment[]; truncated: boolean }> {
     this.listCommentsCalls++;
+    this.listCommentsOpts.push(opts);
     if (this.opts.listCommentsError) throw this.opts.listCommentsError;
     const all = this.opts.comments ?? [];
     const limit = opts.limit ?? 500;

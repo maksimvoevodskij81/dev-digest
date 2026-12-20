@@ -181,7 +181,7 @@ export interface GitHubClient {
   listAllReviewComments(
     repo: RepoRef,
     n: number,
-    opts?: { limit?: number },
+    opts?: { limit?: number; isRetryable?: (err: unknown) => boolean },
   ): Promise<{ comments: PrReviewComment[]; truncated: boolean }>;
   /** Create one inline review comment (or reply) on a PR; returns the new comment. */
   createReviewComment(

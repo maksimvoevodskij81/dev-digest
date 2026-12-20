@@ -175,8 +175,8 @@ export class ExternalFindingsRepository {
   }
 
   /** Stored import state of a PR, or undefined (PR in another workspace counts as none). */
-  async getState(workspaceId: string, prId: string): Promise<ImportStateRow | undefined> {
-    const [row] = await this.db
+  async getState(workspaceId: string, prId: string, exec: Db | DbTx = this.db): Promise<ImportStateRow | undefined> {
+    const [row] = await exec
       .select()
       .from(t.prExternalImports)
       .where(and(eq(t.prExternalImports.workspaceId, workspaceId), eq(t.prExternalImports.prId, prId)))
@@ -185,12 +185,12 @@ export class ExternalFindingsRepository {
   }
 
   /** Upsert the PR's state. A `undefined` field keeps the stored value (a failure keeps last success). */
-  async saveState(workspaceId: string, prId: string, input: ImportStateInput): Promise<void> {
+  async saveState(workspaceId: string, prId: string, input: ImportStateInput, exec: Db | DbTx = this.db): Promise<void> {
     const set: Partial<typeof t.prExternalImports.$inferInsert> = { lastAttemptAt: input.lastAttemptAt };
     if (input.lastSuccessAt !== undefined) set.lastSuccessAt = input.lastSuccessAt;
     if (input.lastError !== undefined) set.lastError = input.lastError;
     if (input.lastResult !== undefined) set.lastResult = input.lastResult;
-    await this.db
+    await exec
       .insert(t.prExternalImports)
       .values({
         prId,

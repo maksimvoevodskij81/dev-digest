@@ -174,6 +174,14 @@ describe('planImport', () => {
     expect(planImport([stored(a), stored(b)], [a], false).flagDeleted).toEqual([]);
   });
 
+  it('a patch with only the hash backfill is written but counted as unchanged', () => {
+    const plan = planImport([stored(a, { bodyHash: null })], [a], true);
+    // expected: one write (the hash), but nothing the owner would see as changed
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.updates[0].patch).toEqual({ bodyHash: a.bodyHash });
+    expect(plan.counts).toMatchObject({ updated: 0, unchanged: 1 });
+  });
+
   it('an already flagged absent comment is not flagged again', () => {
     expect(planImport([stored(a, { deletedOnGithub: true })], [], true).flagDeleted).toEqual([]);
   });
@@ -207,6 +215,21 @@ describe('selectPrsForPoll', () => {
 
   it('takes a closed PR that was never imported', () => {
     expect(selectPrsForPoll([{ id: 'c', status: 'closed', updated_at: null }], new Map(), now, 50)).toHaveLength(1);
+  });
+
+  it('skips a PR claimed less than 2 minutes ago without a success since; takes it again later (double polls)', () => {
+    const prs = [
+      { id: 'claimed', status: 'open', updated_at: null },
+      { id: 'old', status: 'open', updated_at: null },
+      { id: 'done', status: 'open', updated_at: null },
+    ];
+    const states = new Map([
+      ['claimed', { last_attempt_at: '2026-12-19T23:59:00Z', last_success_at: '2026-12-10T00:00:00Z' }],
+      ['old', { last_attempt_at: '2026-12-19T23:50:00Z', last_success_at: null }],
+      ['done', { last_attempt_at: '2026-12-19T23:59:00Z', last_success_at: '2026-12-19T23:59:30Z' }],
+    ]);
+    // expected: only the fresh claim is skipped; an old attempt and a finished import are picked
+    expect(selectPrsForPoll(prs, states, now, 50).map((p) => p.id).sort()).toEqual(['done', 'old']);
   });
 
   it('caps at 50 of 60 PRs, never-imported first then oldest import', () => {
