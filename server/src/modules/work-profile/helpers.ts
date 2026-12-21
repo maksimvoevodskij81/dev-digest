@@ -28,6 +28,12 @@ export type RepoSubject = {
   forkParentOwner?: string | null;
   forkSourceOwner?: string | null;
   forkCheck?: ForkCheck;
+  /**
+   * A repo referenced in a PR body (owner/name#N), not a repo of the studio. Known in the DB -> its stored
+   * fork info; unknown -> treated as not a fork (owner decision 2026-12-20, AC-2c), so a link to any public
+   * repo does not move a personal PR to the work key.
+   */
+  ref?: boolean;
 };
 
 export type LlmTier = 'review' | 'cheap';

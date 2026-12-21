@@ -14,7 +14,9 @@ function fake(state: { owners: string[]; models?: WorkModels; personalModels?: P
     }),
     forkInfo: async (_ws: string, names: string[]) => {
       calls.forkInfo++;
-      return (state.repos ?? []).filter((r) => names.includes(r.fullName));
+      // like the DB query: case-insensitive on fullName
+      const lower = names.map((n) => n.toLowerCase());
+      return (state.repos ?? []).filter((r) => lower.includes(r.fullName.toLowerCase()));
     },
   };
   return { svc: new WorkProfileService(undefined as never, repo), calls };
@@ -116,5 +118,46 @@ describe('WorkProfileService', () => {
     state.owners = ['acme'];
     expect((await svc.resolveRoute(cfg, ctx(subj))).profile).toBe('work');
     expect(await svc.tokenClassFor('ACME')).toBe('work');
+  });
+
+  it('a PR-body reference to a known fork of a work repo is work (AC-2c)', async () => {
+    const { svc, calls } = fake({
+      owners: ['acme'],
+      repos: [{ owner: 'colleague', fullName: 'colleague/api', forkCheck: 'fork', forkParentOwner: 'friend', forkSourceOwner: 'ACME' }],
+    });
+    const r = await svc.classify('w', [
+      { owner: 'me', fullName: 'me/app', forkCheck: 'not_fork' },
+      { owner: 'Colleague', fullName: 'Colleague/API', ref: true },
+    ]);
+    // expected: the stored fork root (stored as colleague/api, written as Colleague/API in the PR body) is a work owner, so the whole context is work
+    expect(r.profile).toBe('work');
+    // expected: one DB lookup for the reference
+    expect(calls.forkInfo).toBe(1);
+  });
+
+  it('a PR-body reference to an unknown repo is personal, a studio repo missing from the DB stays work (AC-2c)', async () => {
+    const { svc } = fake({ owners: ['acme'] });
+    const ref = await svc.classify('w', [
+      { owner: 'me', fullName: 'me/app', forkCheck: 'not_fork' },
+      { owner: 'vercel', fullName: 'vercel/next.js', ref: true },
+    ]);
+    // expected: a link to an unknown public repo does not move a personal PR to the work key
+    expect(ref.profile).toBe('personal');
+    const studio = await svc.classify('w', [{ owner: 'me', fullName: 'me/unknown' }]);
+    // expected: without the ref flag the old fail-safe holds
+    expect(studio.profile).toBe('work');
+  });
+
+  it('two stored rows that differ only by case: the stricter one wins', async () => {
+    const { svc } = fake({
+      owners: ['acme'],
+      repos: [
+        { owner: 'me', fullName: 'me/fk', forkCheck: 'not_fork' },
+        { owner: 'Me', fullName: 'Me/FK', forkCheck: 'pending' },
+      ],
+    });
+    const r = await svc.classify('w', [{ owner: 'me', fullName: 'me/fk' }]);
+    // expected: the pending row is not hidden by the resolved one, so the result is work (fail safe)
+    expect(r.profile).toBe('work');
   });
 });
