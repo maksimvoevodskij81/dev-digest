@@ -17,7 +17,7 @@ export const s = {
   stageDone: { display: "flex", alignItems: "center", gap: 8, padding: "3px 10px", color: "var(--text-secondary)", fontSize: 13 } satisfies CSSProperties,
   stageAhead: { display: "flex", alignItems: "center", gap: 8, padding: "3px 10px", color: "var(--text-muted)", fontSize: 13 } satisfies CSSProperties,
   stageNow: { display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", margin: "2px 0", borderRadius: 6, borderLeft: "3px solid var(--accent)", background: "var(--accent-bg)", color: "var(--text-primary)", fontWeight: 700, fontSize: 14 } satisfies CSSProperties,
-  nowBadge: { marginLeft: 4, padding: "1px 8px", borderRadius: 999, background: "var(--accent)", color: "var(--accent-text)", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4 } satisfies CSSProperties,
+  nowBadge: { marginLeft: 4, padding: "1px 8px", borderRadius: 999, background: "var(--accent)", color: "#fff", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.4 } satisfies CSSProperties,
   doneMark: { color: "var(--ok)", width: 14, textAlign: "center" } satisfies CSSProperties,
   aheadMark: { width: 14, textAlign: "center" } satisfies CSSProperties,
   srOnly: { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } satisfies CSSProperties,

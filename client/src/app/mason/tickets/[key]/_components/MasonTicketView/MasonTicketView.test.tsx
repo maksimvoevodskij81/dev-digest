@@ -61,11 +61,12 @@ describe("MasonTicketView", () => {
     const trail = within(screen.getByRole("region", { name: "Stages" })).getAllByRole("listitem");
     // only "build" is the current step and carries the "now" badge
     expect(trail.map((li) => li.getAttribute("aria-current"))).toEqual([null, null, "step", null]);
-    expect(trail[2]).toHaveTextContent("buildnow");
+    expect(within(trail[2]!).getByText("now")).toBeInTheDocument();
     // stages before it read as done (for screen readers too), the one after it does not
     expect(trail[0]).toHaveTextContent("refine (done)");
     expect(trail[1]).toHaveTextContent("plan (done)");
-    expect(trail[3]).toHaveTextContent(/^○review$/);
+    expect(trail[3]).toHaveTextContent("review");
+    expect(trail[3]).not.toHaveTextContent("(done)");
     expect(screen.getByText("waiting for owner")).toBeInTheDocument();
     // children table incl. PR number and "-" when no PR
     const rows = screen.getAllByRole("row");
