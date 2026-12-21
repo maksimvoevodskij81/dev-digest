@@ -50,7 +50,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
               <div style={s.meta}>
                 <span>{t("header.kind")}: {ticket.kind}</span>
                 {ticket.route && <span>{t("header.route")}: {ticket.route}</span>}
-                <span>{t("header.stage")}: {ticket.stage}</span>
+                <span>{t("header.stage")}: <span style={s.stagePill}>{ticket.stage}</span></span>
               </div>
               <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
             </header>
