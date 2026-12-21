@@ -92,6 +92,15 @@ describe("MasonTicketView", () => {
     expect(screen.getByRole("link", { name: "Back to the board" })).toHaveAttribute("href", "/mason");
   });
 
+  it("marks nothing as done or current when the stage is not in the stage list", () => {
+    h.q = { ...base, data: { ...TICKET, stage: "parked-unknown" } };
+    setup();
+    const trail = within(screen.getByRole("region", { name: "Stages" })).getAllByRole("listitem");
+    // an unknown current stage: no row is current and no row reads as done
+    expect(trail.every((li) => li.getAttribute("aria-current") === null)).toBe(true);
+    expect(trail.some((li) => li.textContent?.includes("(done)"))).toBe(false);
+  });
+
   it("copies the command, shows the free label and the no-next text", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
