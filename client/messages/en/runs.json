@@ -103,34 +103,6 @@
     "loadingTrace": "Loading trace…",
     "noTrace": "No trace available yet."
   },
-  "stats": {
-    "na": "n/a",
-    "empty": {
-      "title": "No runs yet",
-      "body": "Run this agent on a PR to populate accept-rate, findings volume, cost and latency aggregates."
-    },
-    "metric": {
-      "acceptRate": "ACCEPT RATE",
-      "dismissRate": "DISMISS RATE",
-      "runs": "RUNS",
-      "avgFindingsPerRun": "AVG FINDINGS/RUN",
-      "totalCost": "TOTAL COST",
-      "avgCostPerRun": "AVG COST/RUN",
-      "avgLatency": "AVG LATENCY"
-    },
-    "findingsCount": "{count, plural, one {# finding} other {# findings}}",
-    "findingOutcomes": "Finding outcomes",
-    "outcome": {
-      "accepted": "Accepted",
-      "dismissed": "Dismissed",
-      "pending": "Pending"
-    },
-    "sharePct": "({pct}%)",
-    "findingsBySeverity": "Findings by severity",
-    "findingsTrend": "FINDINGS TREND",
-    "costAndLatency": "Cost & latency",
-    "moreRunsNeeded": "more runs needed"
-  },
   "severity": {
     "critical": "Critical",
     "warning": "Warning",
