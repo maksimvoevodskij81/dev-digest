@@ -160,6 +160,12 @@ export const AgentPerfRow = z.object({
   }),
   /** recent findings-per-run trend (oldest→newest) for the sparkline. */
   trend: z.array(z.number()),
+  /** Runs (of `runs`) that ended with status 'failed' or 'cancelled'. */
+  unsuccessful_runs: z.number().int(),
+  /** Runs (of `runs`) with a known cost: the denominator of avg_cost_usd. */
+  priced_runs: z.number().int(),
+  /** accepted + dismissed: the denominator of accept_rate. */
+  decided: z.number().int(),
 });
 export type AgentPerfRow = z.infer<typeof AgentPerfRow>;
 
@@ -177,13 +183,29 @@ export const AgentPerf = z.object({
     total_cost_usd: z.number().nullable(),
     avg_accept_rate: z.number().nullable(),
     most_active_agent: z.string().nullable(),
+    /** Runs of the most active agent; null when there are no runs. */
+    most_active_runs: z.number().int().nullable(),
+    priced_runs: z.number().int(),
+    accepted: z.number().int(),
+    /** accepted + dismissed over all agents: the denominator of avg_accept_rate. */
+    decided: z.number().int(),
   }),
+  /** Period the numbers cover: from <= ran_at < to (ISO instants). */
+  period: z.object({ from: z.string(), to: z.string() }),
   agents: z.array(AgentPerfRow),
   /** cost split by agent and by model (for the two cost-breakdown donuts). */
   cost_by_agent: z.array(PerfCostSegment),
   cost_by_model: z.array(PerfCostSegment),
 });
 export type AgentPerf = z.infer<typeof AgentPerf>;
+
+/** Query of GET /agents/performance. No period = the last 30 days; agent_id = one agent (Stats tab). */
+export const AgentPerfQuery = z.object({
+  from: z.string().datetime({ offset: true }).optional(),
+  to: z.string().datetime({ offset: true }).optional(),
+  agent_id: z.string().uuid().optional(),
+});
+export type AgentPerfQuery = z.infer<typeof AgentPerfQuery>;
 
 // re-export Severity-adjacent helper to keep the import surface tidy
 export { Severity };
