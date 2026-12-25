@@ -33,7 +33,7 @@ fed by the same endpoint.
 - AC-2 The dashboard shall offer 1 day (last 24 hours), 30 days (default) and a custom date range; both custom dates are inclusive in the user's time zone.
 - AC-3 If `from` is not before `to`, then the API shall answer 422 and the UI shall say that the range is wrong and not send the request.
 - AC-4 The dashboard shall show Total runs, Total cost, Avg accept rate and Most active agent.
-- AC-5 The table shall show Agent, Runs, Avg cost, Avg duration, Accept rate, Last run and a View link that opens the Stats tab of that agent with the same period.
+- AC-5 The table shall show Agent, Runs, Avg cost, Avg duration, Accept rate, Last run and a View link that opens the Stats tab of that agent with the same period. It also shows the agent's model and a Findings column with the trend of the last runs (as in the course reference branch).
 - AC-6 The dashboard shall show the cost split by agent and by model; each split shall add up to Total cost.
 - AC-7 For the same agent and period, runs, cost, duration and accept rate shall be equal on the dashboard and in the Stats tab.
 - AC-8 Every accept rate shall show its denominator, and every average cost shall show how many runs had a known cost.
