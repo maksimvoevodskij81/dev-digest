@@ -87,7 +87,7 @@ export default function AgentEditorPage() {
                 ag={a}
                 active={a.id === id}
                 skillCount={skillCounts ? (skillCounts[a.id] ?? 0) : undefined}
-                onClick={() => router.push(`/agents/${a.id}?tab=${tab}`)}
+                onClick={() => router.push(`/agents/${a.id}?${new URLSearchParams({ ...Object.fromEntries(search), tab })}`)}
                 onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
               />
             ))}

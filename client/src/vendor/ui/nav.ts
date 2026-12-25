@@ -30,6 +30,7 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "multi-agent", label: "Multi-Agent Review", icon: "Users", href: "/repos/:repoId/multi-agent" },
       { key: "ci-runs", label: "CI Runs", icon: "Workflow", href: "/ci-runs" },
+      { key: "agent-performance", label: "Agent Performance", icon: "BarChart", href: "/agent-performance" },
     ],
   },
   {

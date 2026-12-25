@@ -8,6 +8,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · typecheck + vitest stay green while `next dev` fails with "Can't resolve './knowledge.js'": vendor/shared contracts use ESM `./x.js` specifiers and only TYPE imports were erased before; the first VALUE import (a zod schema) needs webpack `resolve.extensionAlias` `.js → .ts` (added in next.config.mjs) — always open the page in a browser after adding a contract value import · evidence: client/next.config.mjs (webpack), client/src/vendor/shared/contracts/skills.ts:2
 - 2026-12-02 · A card that renders `data` when present hid failed refetches: React Query keeps the old `data` when a refetch (or a mutation) errors, so check `isError` even with data and show a "showing last saved" alert · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/IntentCard/IntentCard.tsx:50
 - 2026-12-02 · Rendered markdown looked like plain text: Tailwind preflight resets h1–h4/ul/ol inside the `@devdigest/ui` `<Markdown>`; typography for `.dd-md` lives in app globals.css (primitive untouched) · evidence: client/src/app/globals.css (.dd-md)
+- 2026-12-25 · `staleTime: 0` does not hide old numbers: React Query shows the cached answer at once and refetches behind it. For a screen that must never show old totals (a period opened again) set `gcTime: 0`, so it starts with a skeleton · evidence: client/src/lib/hooks/agent-performance.ts (useAgentPerformance)
 
 ## Codebase Patterns
 - 2026-11-24 · Per-run data on the PR page (cost, tokens) comes from `usePrRuns(prId)`, already loaded by page.tsx; child components call the same hook (shared React Query key `["pr-runs", prId]`) or get props from page.tsx — no new request · evidence: client/src/app/repos/[repoId]/pulls/[number]/page.tsx:46 (usePrRuns)
@@ -30,6 +31,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · `pnpm typecheck` can fail with errors in `.next/types/validator.ts` while `next dev` is running, because the dev server rewrites those files; run it again before chasing the errors · evidence: client/tsconfig.json:33
 - 2026-12-17 · A literal `${{ ... }}` in a messages JSON file makes next-intl throw `INVALID_MESSAGE: MALFORMED_ARGUMENT` and show the raw key; typecheck and tests stay green unless a test renders that message. Reword the text without braces · evidence: client/messages/en/ci.json:127 (eventInRun)
 - 2026-12-17 · In a browser React re-renders between a component `onKeyDown` and a `document` keydown listener, so one Esc closed both a confirm dialog and its parent modal; listen on `document` in the capture phase. jsdom does not reproduce this, so check nested Esc in a real browser · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/CiTab/_components/ExportWizard/ExportWizard.tsx (onKey)
+- 2026-12-25 · Inline `all: inherit` on a button removes the focus ring: it also sets `outline`, and an inline style beats `:focus-visible`. Reset `background`, `color`, `padding` and `border` one by one · evidence: client/src/app/agent-performance/_components/AgentPerformanceView/_components/AgentPerfTable/AgentPerfTable.tsx
 
 ## Decisions
 - 2026-12-02 · Agent Skills tab uses `Toggle` (not the design's checkbox): the link saves immediately (switch semantics) and checklist crit 37 says "тоггл"; when the design and the mentor checklist disagree, the checklist wins · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx, docs/lab2/skills-spec.md §10 D3
@@ -56,5 +58,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · L07 multi-agent review UI (picker, Configure run, columns, tabs, disagree block) via /run-plan multi · appended 3 entries (estimate order, undefined vs [], .next types race)
 - 2026-12-17 · Export to CI UI (wizard, CI tab, CI Runs page, shared table and drawer) via /run-plan · appended 2 entries (braces in messages, staleTime); client 520/520
 - 2026-12-18 · L07 mentor note: GLOBAL sidebar section (PR #25) · appended 1 entry; client 570/570
+- 2026-12-25 · L08 Agent Performance dashboard and Stats tab · appended 2 entries (gcTime, focus ring)
 
 ## Open Questions

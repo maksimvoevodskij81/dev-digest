@@ -1,32 +1,70 @@
 {
   "title": "Agent Performance",
-  "subtitle": "Accept-rate is the headline quality signal · cost shown as a breakdown",
+  "subtitle": "Compare agents over a period: runs, cost and how many findings people accepted.",
+  "loading": "Loading agent performance…",
   "loadError": "Could not load agent performance.",
+  "costNote": "Cost is an estimate by DevDigest. It is not matched with provider billing.",
+  "period": {
+    "label": "Period",
+    "d1": "1 day",
+    "d30": "30 days",
+    "custom": "Custom",
+    "from": "From date",
+    "to": "To date",
+    "invalid": "The date range is wrong. Pick both dates; the first day must not be after the last day."
+  },
   "summary": {
     "totalRuns": "Total runs",
-    "avgAcceptRate": "Avg accept-rate",
     "totalCost": "Total cost",
-    "mostActive": "Most active"
-  },
-  "costByAgent": "Cost by agent",
-  "costByModel": "Cost by model",
-  "noCost": "No cost recorded yet.",
-  "sort": {
-    "acceptRate": "accept-rate",
-    "runs": "runs",
-    "cost": "cost"
+    "pricedOf": "{priced} of {runs} runs priced",
+    "avgAcceptRate": "Avg accept rate",
+    "acceptedOf": "{accepted} of {decided} decided accepted",
+    "noDecisions": "No decisions yet",
+    "mostActive": "Most active agent",
+    "runsCount": "{count, plural, one {# run} other {# runs}}"
   },
   "table": {
     "agent": "Agent",
-    "accept": "Accept",
     "runs": "Runs",
+    "avgCost": "Avg cost",
+    "avgDuration": "Avg duration",
+    "acceptRate": "Accept rate",
     "findings": "Findings",
-    "cost": "Cost",
-    "trend": "Trend"
+    "lastRun": "Last run",
+    "actions": "Actions",
+    "view": "View",
+    "viewAgent": "View {name}",
+    "noRuns": "No runs in this period",
+    "expand": "Show details of {name}",
+    "collapse": "Hide details of {name}"
+  },
+  "cell": {
+    "pricedOf": "{priced} of {runs} priced",
+    "decidedOf": "{accepted} of {decided} decided",
+    "noDecisions": "no decisions",
+    "smallSample": "Small sample",
+    "perRun": "{avg} per run",
+    "trend": "Findings in the last runs, oldest first: {values}"
+  },
+  "details": {
+    "bySeverity": "Findings by severity",
+    "accepted": "Accepted",
+    "dismissed": "Dismissed",
+    "pending": "Pending",
+    "unsuccessful": "Unsuccessful runs (failed or cancelled)",
+    "totalCost": "Total cost"
+  },
+  "cost": {
+    "byAgent": "Cost by agent",
+    "byModel": "Cost by model",
+    "total": "Total",
+    "none": "No cost recorded in this period."
   },
   "empty": {
-    "title": "No agent runs yet",
-    "body": "Run a review (manually) to populate per-agent performance."
+    "title": "No agent runs in this period",
+    "body": "Pick a longer period, or run a review to populate agent performance."
   },
-  "perAgent": "Per-agent"
+  "stats": {
+    "noRuns": "This agent has no runs in this period."
+  }
 }

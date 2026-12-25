@@ -27,6 +27,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · The CI runner always calls OpenRouter and ignores the manifest's `provider`, so an `anthropic` or `openai` agent exports without any error but its model name may not exist there. Use an OpenRouter agent for CI runs · evidence: agent-runner/src/index.ts:39
 - 2026-12-17 · All worktrees of this repo share one `devdigest` Postgres, and two branches can both own migration `0017`. For live checks, copy it to a database of your own and pass `DATABASE_URL`; do not run `db:migrate` on the shared one · evidence: server/src/platform/config.ts:1 (dotenv)
 - 2026-12-19 · Every LLM/GitHub call goes through `container.llm(id, ctx)` / `github(owner)` with a REQUIRED repo context; only settings test-connection, agents listModels and the eval no-source-repo wrappers may pass `NO_REPO_DATA` (pinned by a static test). A new LLM caller must pass the repos whose data it sends, including linked issues from other repos · evidence: server/src/platform/llm-routing.ts (NO_REPO_DATA), server/test/work-profile-choke-point.test.ts
+- 2026-12-25 · `agent_runs.duration_ms` is 0, not null, when the shared preparation of a review fails, so a plain `avg` is too low. Average only values above 0 · evidence: server/src/modules/reviews/run-executor.ts:99, server/src/modules/agent-performance/repository.ts (runStats)
 
 ## Tool & Library Notes
 - 2026-12-08 · `ValidationError` is always HTTP 422 here, never 400 - write acceptance checks and tests for 422 · evidence: server/src/platform/errors.ts:27 (ValidationError)
@@ -78,6 +79,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-11 · work/anthropic-adapter: Anthropic SDK 0.33 -> 1.20, JSON outputs instead of forced tool use, no temperature, Claude 5.x prices, DEVDIGEST_HOME · appended 4 entries; unit 890/890, live smoke OK on haiku-5-5 / sonnet-5-5 / opus-5-5; reviews IT `run cost` flaked once (mock path, untouched)
 - 2026-12-18 · Anthropic temperature 400 on Sonnet 5.5: cherry-picked 555e9ad onto main (PR #24) · appended 1 entry; unit 999/999
 - 2026-12-19 · per-owner routing (work_owners -> Anthropic + GITHUB_TOKEN_WORK only), /run-plan multi, 17 tasks · appended 3 entries; review caught linked-issue leak (brief/intent) before PR; unit 1103/1103, IT 127/127
+- 2026-12-25 · L08 `GET /agents/performance` · appended 1 entry (zero durations); live check on a copy of the DB equals separate SQL
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)

@@ -16,7 +16,7 @@ describe("resolveEditorTab", () => {
     expect(resolveEditorTab(null)).toBe("config");
     expect(resolveEditorTab(undefined)).toBe("config");
     expect(resolveEditorTab("")).toBe("config");
-    expect(resolveEditorTab("stats")).toBe("config");
+    expect(resolveEditorTab("nope")).toBe("config");
     expect(resolveEditorTab("CONFIG")).toBe("config");
   });
 });
