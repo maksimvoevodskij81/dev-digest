@@ -20,7 +20,7 @@ const AGENT = { id: "ag1", name: "Sec" } as Agent;
 const ROW: AgentPerfRow = {
   agent_id: "ag1", agent_name: "Sec", provider: "openai", model: "gpt-x", runs: 4, findings_total: 6, accepted: 3, dismissed: 1,
   accept_rate: 0.75, dismiss_rate: 0.25, avg_findings_per_run: 1.5, total_cost_usd: 0.04, avg_cost_usd: 0.02, avg_latency_ms: 65_000,
-  last_run_at: "2026-12-24T10:00:00.000Z", findings_by_severity: { CRITICAL: 1, WARNING: 2, SUGGESTION: 3 }, trend: [],
+  last_run_at: "2026-12-24T10:00:00.000Z", findings_by_severity: { CRITICAL: 1, WARNING: 2, SUGGESTION: 3 }, trend: [0, 2, 4],
   unsuccessful_runs: 1, priced_runs: 2, decided: 4,
 };
 const data = (agents: AgentPerfRow[]): AgentPerf => ({
@@ -45,6 +45,9 @@ describe("StatsTab", () => {
     expect(screen.getByText("75%")).toBeInTheDocument();
     expect(screen.getByText("3 of 4 decided")).toBeInTheDocument();
     expect(screen.getByText("2 of 4 priced")).toBeInTheDocument();
+    // findings per run and the trend are readable without the picture
+    expect(screen.getByText("1.5 per run")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /0, 2, 4/ })).toBeInTheDocument();
     expect(screen.getByText("1m 05s")).toBeInTheDocument();
     expect(screen.getByText(/not matched with provider billing/)).toBeInTheDocument();
   });

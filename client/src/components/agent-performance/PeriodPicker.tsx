@@ -14,7 +14,7 @@ export function PeriodPicker({ value, onChange }: { value: Period; onChange: (p:
   return (
     <div role="group" aria-label={t("label")} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       {presets.map(([key, label]) => (
-        <Button key={key} kind="secondary" size="sm" active={value.period === key} aria-pressed={value.period === key} onClick={() => pick(key)}>
+        <Button key={key} kind={value.period === key ? "primary" : "secondary"} size="sm" aria-pressed={value.period === key} onClick={() => pick(key)}>
           {label}
         </Button>
       ))}

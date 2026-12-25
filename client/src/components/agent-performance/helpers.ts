@@ -86,3 +86,6 @@ export const formatPct = (rate: number) => `${Math.round(rate * 100)}%`;
 
 /** Findings with no decision yet. */
 export const pendingOf = (r: AgentPerfRow) => Math.max(0, r.findings_total - r.accepted - r.dismissed);
+
+/** Text colour of a rate that has enough decisions to be judged. */
+export const rateColor = (rate: number): string => (rate >= 0.6 ? "var(--ok)" : rate >= 0.3 ? "var(--warn)" : "var(--crit)");

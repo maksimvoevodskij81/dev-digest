@@ -60,7 +60,7 @@ export class AgentPerformanceRepository {
         unsuccessful: sql<number>`(count(*) filter (where ${r.status} in ('failed','cancelled')))::int`,
         pricedRuns: sql<number>`count(${r.costUsd})::int`,
         totalCost: sql<number | null>`sum(${r.costUsd})`,
-        avgLatencyMs: sql<number | null>`avg(${r.durationMs})::float8`,
+        avgLatencyMs: sql<number | null>`(avg(${r.durationMs}) filter (where ${r.durationMs} > 0))::float8`,
         lastRunAt: max(r.ranAt),
       })
       .from(r)

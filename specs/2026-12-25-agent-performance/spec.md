@@ -21,7 +21,7 @@ fed by the same endpoint.
   Queued and running runs do not count. CI runs count.
 - Total cost = sum of `cost_usd` of counted runs. An unknown cost is unknown, never $0.
   Avg cost = total cost / runs with a known cost.
-- Avg duration = mean `duration_ms` of counted runs that have one.
+- Avg duration = mean `duration_ms` of counted runs that have one above 0 (a run that fails before the model call is saved with 0).
 - Accept rate = accepted / (accepted + dismissed) for the findings of counted runs. No decision = no rate.
   The rate in the summary is pooled over all agents, not a mean of the agents' rates.
 - Cost by model uses the model saved on the run, not the agent's current model.

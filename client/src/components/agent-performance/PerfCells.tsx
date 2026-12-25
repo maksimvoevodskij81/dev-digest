@@ -2,11 +2,11 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge, SeverityBadge } from "@devdigest/ui";
+import { Badge, SeverityBadge, Sparkline } from "@devdigest/ui";
 import type { AgentPerfRow } from "@devdigest/shared";
 import { formatCost, formatDuration } from "../ci-runs-table";
 import { NO_DATA } from "../run-cost-badge/format";
-import { formatPct, isSmallSample, pendingOf } from "./helpers";
+import { formatPct, isSmallSample, pendingOf, rateColor } from "./helpers";
 import { s } from "./styles";
 
 /** Avg cost plus how many runs had a known cost (AC-8). */
@@ -38,9 +38,28 @@ export function RateCell({ row }: { row: AgentPerfRow }) {
   return (
     <>
       <div>
-        {formatPct(row.accept_rate)} {isSmallSample(row) && <Badge>{t("smallSample")}</Badge>}
+        <span style={isSmallSample(row) ? undefined : { color: rateColor(row.accept_rate) }}>{formatPct(row.accept_rate)}</span>{" "}
+        {isSmallSample(row) && <Badge>{t("smallSample")}</Badge>}
       </div>
       <div style={s.hint}>{t("decidedOf", { accepted: row.accepted, decided: row.decided })}</div>
+    </>
+  );
+}
+
+/** Findings of the period; the sparkline shows findings per run for the last done runs. */
+export function FindingsCell({ row }: { row: AgentPerfRow }) {
+  const t = useTranslations("agentPerformance.cell");
+  return (
+    <>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <span className="tnum">{row.findings_total}</span>
+        {row.trend.length > 1 && (
+          <span role="img" aria-label={t("trend", { values: row.trend.join(", ") })} title={t("trend", { values: row.trend.join(", ") })}>
+            <Sparkline data={row.trend} w={56} h={16} />
+          </span>
+        )}
+      </div>
+      {row.avg_findings_per_run != null && <div style={s.hint}>{t("perRun", { avg: row.avg_findings_per_run.toFixed(1) })}</div>}
     </>
   );
 }

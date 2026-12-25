@@ -29,6 +29,7 @@
     "avgCost": "Avg cost",
     "avgDuration": "Avg duration",
     "acceptRate": "Accept rate",
+    "findings": "Findings",
     "lastRun": "Last run",
     "actions": "Actions",
     "view": "View",
@@ -41,7 +42,9 @@
     "pricedOf": "{priced} of {runs} priced",
     "decidedOf": "{accepted} of {decided} decided",
     "noDecisions": "no decisions",
-    "smallSample": "Small sample"
+    "smallSample": "Small sample",
+    "perRun": "{avg} per run",
+    "trend": "Findings in the last runs, oldest first: {values}"
   },
   "details": {
     "bySeverity": "Findings by severity",

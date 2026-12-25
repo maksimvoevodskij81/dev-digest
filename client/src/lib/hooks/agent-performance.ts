@@ -21,5 +21,6 @@ export function useAgentPerformance({ period, from, to, agentId }: Period & { ag
     },
     enabled: periodRange(p, new Date()) !== null,
     staleTime: 0,
+    gcTime: 0, // a period opened again starts empty, not with old numbers (AC-10)
   });
 }

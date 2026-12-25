@@ -49,7 +49,7 @@ d('GET /agents/performance (Postgres)', () => {
     const inserted = await db.insert(t.agentRuns).values([
       run(alpha, FROM, { findingsCount: 3 }), // lower bound is inclusive
       run(alpha, TO, { costUsd: 100 }), // upper bound is exclusive
-      run(alpha, '2026-12-05T00:00:00Z', { status: 'failed', costUsd: null, durationMs: null }),
+      run(alpha, '2026-12-05T00:00:00Z', { status: 'failed', costUsd: null, durationMs: 0 }),
       run(alpha, '2026-12-06T00:00:00Z', { status: 'queued', costUsd: 50 }),
       run(alpha, '2026-12-06T01:00:00Z', { status: 'running', costUsd: 50 }),
       run(alpha, '2026-11-30T23:59:59Z', { costUsd: 70 }), // before the period

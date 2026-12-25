@@ -33,4 +33,26 @@ describe("useAgentPerformance", () => {
     expect(result.current.fetchStatus).toBe("idle");
     expect(get).not.toHaveBeenCalled();
   });
+
+  it("starts empty when a period is opened again, never with the old numbers (AC-10)", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    get.mockResolvedValue({ agents: [] });
+    const { result, rerender } = renderHook((p: { period: "1d" | "30d" }) => useAgentPerformance({ ...p, from: "", to: "" }), {
+      wrapper,
+      initialProps: { period: "30d" },
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    rerender({ period: "1d" });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    await new Promise((r) => setTimeout(r, 5));
+    let answer!: (v: unknown) => void;
+    get.mockReturnValue(new Promise((r) => (answer = r))); // slow API
+    rerender({ period: "30d" });
+    const shown = result.current.data;
+    answer({ agents: [] });
+    await waitFor(() => expect(result.current.fetchStatus).toBe("idle"));
+    // while the slow request ran, the first answer for 30 days was gone, so the screen had a skeleton
+    expect(shown).toBeUndefined();
+  });
 });

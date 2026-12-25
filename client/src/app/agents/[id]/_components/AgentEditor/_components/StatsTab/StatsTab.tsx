@@ -7,6 +7,7 @@ import {
   CostBars,
   CostCell,
   DurationCell,
+  FindingsCell,
   LastRunCell,
   PeriodPicker,
   PerfGate,
@@ -43,6 +44,7 @@ export function StatsTab({ agent }: { agent: Agent }) {
                 {tile(t("table.avgCost"), <CostCell row={row} />)}
                 {tile(t("table.avgDuration"), <DurationCell row={row} />)}
                 {tile(t("table.acceptRate"), <RateCell row={row} />)}
+                {tile(t("table.findings"), <FindingsCell row={row} />)}
                 {tile(t("table.lastRun"), <LastRunCell row={row} />)}
               </div>
               <RowDetails row={row} />

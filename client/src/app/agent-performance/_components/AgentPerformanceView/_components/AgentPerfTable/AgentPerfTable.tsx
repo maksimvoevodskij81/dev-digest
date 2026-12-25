@@ -7,6 +7,7 @@ import type { AgentPerfRow } from "@devdigest/shared";
 import {
   CostCell,
   DurationCell,
+  FindingsCell,
   LastRunCell,
   RateCell,
   RowDetails,
@@ -33,7 +34,7 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
       style={cell}
       aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
     >
-      <button type="button" onClick={() => toggleSort(key)} style={{ all: "inherit", padding: 0, border: 0, cursor: "pointer", font: "inherit" }}>
+      <button type="button" onClick={() => toggleSort(key)} style={{ background: "none", color: "inherit", textAlign: "inherit", padding: 0, border: 0, cursor: "pointer", font: "inherit" }}>
         {label}
         {sort.key === key ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
       </button>
@@ -49,6 +50,7 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
           {head("avg_cost_usd", t("avgCost"))}
           <th scope="col" style={cell}>{t("avgDuration")}</th>
           {head("accept_rate", t("acceptRate"))}
+          <th scope="col" style={cell}>{t("findings")}</th>
           {head("last_run_at", t("lastRun"))}
           <th scope="col" style={cell}>{t("actions")}</th>
         </tr>
@@ -73,20 +75,22 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
                       aria-expanded={expanded}
                       aria-label={t(expanded ? "collapse" : "expand", { name: r.agent_name })}
                       onClick={() => setOpen(expanded ? null : r.agent_id)}
-                      style={{ all: "inherit", padding: 0, border: 0, cursor: "pointer", font: "inherit", fontWeight: 600 }}
+                      style={{ background: "none", color: "inherit", textAlign: "inherit", padding: 0, border: 0, cursor: "pointer", font: "inherit", fontWeight: 600 }}
                     >
                       {expanded ? "▾" : "▸"} {r.agent_name}
                     </button>
                   )}
+                  <div className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>{r.provider}/{r.model}</div>
                 </td>
                 {r.runs === 0 ? (
-                  <td colSpan={5} style={{ ...cell, color: "var(--text-secondary)" }}>{t("noRuns")}</td>
+                  <td colSpan={6} style={{ ...cell, color: "var(--text-secondary)" }}>{t("noRuns")}</td>
                 ) : (
                   <>
                     <td style={cell} className="tnum">{r.runs}</td>
                     <td style={cell}><CostCell row={r} /></td>
                     <td style={cell}><DurationCell row={r} /></td>
                     <td style={cell}><RateCell row={r} /></td>
+                    <td style={cell}><FindingsCell row={r} /></td>
                     <td style={cell}><LastRunCell row={r} /></td>
                   </>
                 )}
@@ -94,7 +98,7 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
               </tr>
               {expanded && (
                 <tr>
-                  <td colSpan={7} style={{ ...cell, background: "var(--bg-surface)" }}><RowDetails row={r} /></td>
+                  <td colSpan={8} style={{ ...cell, background: "var(--bg-surface)" }}><RowDetails row={r} /></td>
                 </tr>
               )}
             </React.Fragment>
