@@ -103,9 +103,11 @@ d('poll imports external comments (Testcontainers pg)', () => {
     expect(res.json()).toMatchObject({ synced: 1, reviewTriggered: false, comments_import_queued: true });
     expect(await pg.handle.db.select().from(t.prExternalImports)).not.toContainEqual(expect.objectContaining({ lastError: expect.anything() }));
     release();
-    await waitImports(repoId, 1);
-    const found = await pg.handle.db.select().from(t.findings).where(eq(t.findings.externalId, 11));
-    expect(found.length).toBeGreaterThan(0);
+    // expected: the finding lands. The state row alone is no proof: it is written as a claim before the comments are read
+    await vi.waitFor(async () => {
+      const found = await pg.handle.db.select().from(t.findings).where(eq(t.findings.externalId, 11));
+      expect(found.length).toBeGreaterThan(0);
+    }, { timeout: 10_000, interval: 50 });
   });
 
   it('3 PRs: skips closed unchanged, one failure does not stop the others', async () => {
