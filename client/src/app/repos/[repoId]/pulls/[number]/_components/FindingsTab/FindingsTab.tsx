@@ -7,6 +7,7 @@ import { useImportComments } from "@/lib/hooks/external-findings";
 import { RunStatus } from "../RunStatus";
 import { RunHistory } from "../RunHistory/RunHistory";
 import { SourceGroups } from "../SourceGroups";
+import { Discussion } from "../Discussion";
 import { s } from "./styles";
 import type { FindingRecord, ReviewRecord, RunSummary, PrCommit } from "@devdigest/shared";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -125,6 +126,8 @@ export function FindingsTab({
           </Badge>
         </div>
       )}
+
+      {prId && <Discussion prId={prId} />}
 
       {((prRuns && prRuns.length > 0) || prCommits.length > 0) && (
         <div style={s.timelineSection}>

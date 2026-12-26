@@ -168,6 +168,44 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+export interface RawDiscussionText {
+  id: string;
+  author: string;
+  /** False for bots; a deleted account counts as a person. */
+  is_person: boolean;
+  body: string;
+  created_at: string | null;
+  html_url: string;
+}
+export interface RawReview extends RawDiscussionText {
+  state: string;
+}
+export interface RawThread {
+  id: string;
+  is_resolved: boolean;
+  is_outdated: boolean;
+  resolved_by: string | null;
+  path: string;
+  line: number | null;
+  /** `is_draft`: written by the token owner and not sent yet, so nobody else sees it. */
+  comments: (RawDiscussionText & { is_draft: boolean })[];
+  /** Replies GitHub counts but did not return. */
+  missing: number;
+}
+export interface RawNote extends RawDiscussionText {
+  kind: 'conversation' | 'commit' | 'dismissal';
+}
+export interface RawDiscussion {
+  state: 'open' | 'closed' | 'merged';
+  /** Login of the PR author. */
+  author: string;
+  threads: RawThread[];
+  reviews: RawReview[];
+  notes: RawNote[];
+  /** Items GitHub counts but did not return. */
+  missing: number;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -183,6 +221,8 @@ export interface GitHubClient {
     n: number,
     opts?: { limit?: number; isRetryable?: (err: unknown) => boolean },
   ): Promise<{ comments: PrReviewComment[]; truncated: boolean }>;
+  /** Every thread, review and conversation comment of a PR (GraphQL). Errors propagate. */
+  getDiscussion(repo: RepoRef, n: number): Promise<RawDiscussion>;
   /** Create one inline review comment (or reply) on a PR; returns the new comment. */
   createReviewComment(
     repo: RepoRef,

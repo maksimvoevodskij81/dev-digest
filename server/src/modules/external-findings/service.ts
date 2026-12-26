@@ -1,9 +1,11 @@
 import type { PrReviewComment } from '@devdigest/shared';
 import type { ExternalImportResult, ExternalImportStatus } from '@devdigest/shared/contracts/external-findings.js';
+import type { PrDiscussion } from '@devdigest/shared/contracts/pr-discussion.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, NotFoundError, WorkConfigError } from '../../platform/errors.js';
 import { retryableExcept429 } from '../../platform/resilience.js';
 import { safeErrorMessage } from '../eval/redact.js';
+import { buildDiscussion } from './discussion.js';
 import { IMPORT_MAX_COMMENTS, POLL_CONCURRENCY, POLL_MAX_PRS } from './constants.js';
 import {
   classifyComment,
@@ -48,6 +50,17 @@ function safeMessage(err: unknown): string {
   return safeErrorMessage(err).replace(GH_TOKEN_RE, '***');
 }
 
+/** Error of a failed GitHub read; a missing work token keeps its own error (it names the secret). */
+function unavailable(err: unknown): unknown {
+  if (err instanceof WorkConfigError) return err;
+  return new AppError(
+    EXTERNAL_IMPORT_UNAVAILABLE,
+    `Could not read review comments from GitHub: ${safeMessage(err)}`,
+    502,
+    isRateLimitError(err) ? { rate_limited: true } : undefined,
+  );
+}
+
 const toIso = (d: Date | string | null | undefined): string | null =>
   d == null ? null : d instanceof Date ? d.toISOString() : d;
 
@@ -79,6 +92,20 @@ export class ExternalFindingsService {
     };
   }
 
+  /** The whole PR discussion, read live from GitHub; nothing is stored. */
+  async getDiscussion(workspaceId: string, prId: string): Promise<PrDiscussion> {
+    const found = await this.repo.getPullWithRepo(workspaceId, prId);
+    if (!found) throw new NotFoundError('Pull request not found');
+    const { pr, repo } = found;
+    try {
+      const gh = await this.container.github(repo.owner);
+      const raw = await gh.getDiscussion({ owner: repo.owner, name: repo.name }, pr.number);
+      return buildDiscussion(raw, this.now().toISOString());
+    } catch (err) {
+      throw unavailable(err);
+    }
+  }
+
   /**
    * Import one PR now. Throws `WorkConfigError` (missing work token, names the secret) or
    * `AppError(EXTERNAL_IMPORT_UNAVAILABLE, 502)`; stored findings stay untouched on failure.
@@ -106,13 +133,7 @@ export class ExternalFindingsService {
     } catch (err) {
       const message = safeMessage(err);
       await this.repo.saveState(workspaceId, prId, { lastAttemptAt: attemptedAt, lastError: message });
-      if (err instanceof WorkConfigError) throw err;
-      throw new AppError(
-        EXTERNAL_IMPORT_UNAVAILABLE,
-        `Could not read review comments from GitHub: ${message}`,
-        502,
-        isRateLimitError(err) ? { rate_limited: true } : undefined,
-      );
+      throw unavailable(err);
     }
 
     try {

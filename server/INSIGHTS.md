@@ -29,6 +29,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-19 · Every LLM/GitHub call goes through `container.llm(id, ctx)` / `github(owner)` with a REQUIRED repo context; only settings test-connection, agents listModels and the eval no-source-repo wrappers may pass `NO_REPO_DATA` (pinned by a static test). A new LLM caller must pass the repos whose data it sends, including linked issues from other repos · evidence: server/src/platform/llm-routing.ts (NO_REPO_DATA), server/test/work-profile-choke-point.test.ts
 - 2026-12-25 · `agent_runs.duration_ms` is 0, not null, when the shared preparation of a review fails, so a plain `avg` is too low. Average only values above 0 · evidence: server/src/modules/reviews/run-executor.ts:99, server/src/modules/agent-performance/repository.ts (runStats)
 - 2026-12-20 · A review row with no agent (external findings: `source` != 'devdigest', null verdict/score) leaks into every reader that takes "the latest review": PR list score, smart-diff, MCP `latestPerAgent`, client brief `selectLatestReview`. Filter by `source` in each reader when adding a new review kind · evidence: server/src/modules/smart-diff/helpers.ts (selectLatestReviews)
+- 2026-12-26 · PR comments live in FIVE GitHub places: review threads, review bodies, conversation comments, and (timeline only) commit comments and dismissed-review messages. A list built from `pulls.listReviewComments` alone misses the reviewer's final "I withdraw this" · evidence: server/src/adapters/github/discussion.ts (readDiscussion)
 
 ## Tool & Library Notes
 - 2026-12-08 · `ValidationError` is always HTTP 422 here, never 400 - write acceptance checks and tests for 422 · evidence: server/src/platform/errors.ts:27 (ValidationError)
@@ -42,6 +43,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-11 · `toJsonSchema` (zod -> OpenAI response format) emits draft-07 `definitions` + `#/definitions/...` refs; the Anthropic SDK's `transformJSONSchema` keeps only `$defs`, so the API says "Reference to non-existent definition". Rename first (`toDefsSchema`). Only a live call showed it - mocks accept any schema · evidence: server/src/adapters/llm/anthropic.ts (toDefsSchema)
 - 2026-12-11 · Import the SDK helper as `@anthropic-ai/sdk/lib/transform-json-schema.js` (with `.js`): tsx and tsc resolve the bare subpath, but vitest (vite) fails with "Failed to load url" · evidence: server/src/adapters/llm/anthropic.ts:2
 - 2026-12-20 · Drizzle upsert on a partial unique index needs `onConflictDoUpdate({ target, targetWhere })`; `onConflictDoNothing` returns no row, so to get the existing id back use a no-op `set` · evidence: server/src/modules/external-findings/repository.ts (upsertReview)
+- 2026-12-26 · GitHub GraphQL names bots differently from REST (`copilot-pull-request-reviewer` vs `Copilot`, `aikido-pr-checks` vs `aikido-pr-checks[bot]`), gives no time for a resolved thread, and returns the token owner's unsent drafts (`state: PENDING`) · evidence: server/src/modules/external-findings/discussion.ts (threadStatus)
 
 ## Decisions
 - 2026-12-02 · Skill import from a local file is stored with `source: 'imported_url'` (UI label "Imported"): the `skill_source` enum has no file value and a new one needs a migration; crit 16 only needs "imported" provenance · evidence: server/src/db/schema/skills.ts (skillSource), docs/lab2/skills-spec.md R7
@@ -86,6 +88,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-25 · L08 `GET /agents/performance` · appended 1 entry (zero durations); live check on a copy of the DB equals separate SQL
 - 2026-12-20 · Mason cockpit Part A (external findings import, PR page by source): appended 3 entries (review readers by source, partial-index upsert, dev restart kills runs).
 - 2026-12-20 · Mason cockpit B1 (CLI adapter, read routes): appended 1 entry (timing test flakes under parallel load).
+- 2026-12-26 · Full PR discussion with completeness check (`GET /pulls/:id/discussion`): appended 2 entries.
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)
