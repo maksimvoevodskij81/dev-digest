@@ -6,9 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
-import { useQueryClient } from "@tanstack/react-query";
-import { useUpdateSettings } from "@/lib/hooks/core";
-import { masonKeys, useMasonInbox, useMasonRuns } from "@/lib/hooks/mason";
+import { useMasonInbox, useMasonRuns, useMasonWritesSwitch } from "@/lib/hooks/mason";
 import { InboxItemCard } from "./_components/InboxItemCard";
 import { s } from "./styles";
 
@@ -17,8 +15,7 @@ export function MasonInboxView() {
   const tc = useTranslations("masonCommon");
   const q = useMasonInbox();
   const runs = useMasonRuns().data;
-  const settings = useUpdateSettings();
-  const qc = useQueryClient();
+  const setWrites = useMasonWritesSwitch();
   // The server already sorts newest first; the view keeps the order.
   const items = q.data?.items ?? [];
 
@@ -35,12 +32,7 @@ export function MasonInboxView() {
 
         {runs && (
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-            <Toggle
-              on={runs.writesEnabled}
-              onChange={(v) =>
-                settings.mutate({ mason_writes_enabled: v }, { onSuccess: () => qc.invalidateQueries({ queryKey: masonKeys.runs }) })
-              }
-            />
+            <Toggle on={runs.writesEnabled} onChange={setWrites} />
             {tc("writes.label")}
           </label>
         )}

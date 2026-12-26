@@ -7,6 +7,10 @@ export function choiceCommand(choice: string, ticketKey: string, itemId: string)
       return `flow-engine approve ${itemId} --no-devdigest`;
     case "answer-file":
       return `flow-engine answer-file ${ticketKey} <file>`;
+    case "send-back":
+      return `flow-engine send-back ${itemId} "<note>"`;
+    case "triage":
+      return `flow-engine triage ${itemId} F<n>=real|false_positive|unclear`;
     default:
       return null;
   }

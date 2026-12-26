@@ -4,11 +4,15 @@ import { NextIntlClientProvider } from "next-intl";
 import type { MasonRunJob } from "@devdigest/shared/contracts/mason";
 import masonCommon from "../../../messages/en/masonCommon.json";
 
-const h = vi.hoisted(() => ({ traps: [] as object[], runs: {} as object, decide: {} as Record<string, unknown>, cancel: vi.fn(), error: vi.fn() }));
+const h = vi.hoisted(() => ({ traps: [] as object[], runs: {} as object, decide: {} as Record<string, unknown>, cancel: vi.fn(), error: vi.fn(), notStarted: (_: string) => {} }));
 vi.mock("@/lib/hooks/mason", () => ({
   useMasonTicket: () => ({ data: { traps: h.traps, next: null } }),
   useMasonRuns: () => ({ data: h.runs }),
-  useDecideMason: () => h.decide,
+  useDecideMason: (_key: string, onNotStarted: (why: string) => void) => {
+    h.notStarted = onNotStarted;
+    return h.decide;
+  },
+  useRefreshWhenRunEnds: () => {},
   useCancelMasonRun: () => ({ mutate: h.cancel, isPending: false }),
 }));
 vi.mock("@/lib/toast", () => ({ notify: { error: h.error } }));
@@ -42,13 +46,15 @@ describe("MasonDecisionBar", () => {
   it("asks twice when the run may close the ticket", () => {
     h.traps = [{ code: "RUN_CLOSES_TICKET", say: "A run may close the ticket" }];
     bar();
-    const click = () => fireEvent.click(screen.getByRole("button", { name: "Approve ABC-1-2" }));
-    click();
+    fireEvent.click(screen.getByRole("button", { name: "Approve ABC-1-2" }));
     // expected: the first click only warns
     expect(h.decide.mutate).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("may close ABC-1");
-    click();
-    // expected: the second click sends the confirmation
+    // expected: the first button in the row is now Cancel and focus is on the warning, so a double click or Enter is safe
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Approve, the ticket may close"]);
+    expect(document.activeElement).toBe(screen.getByRole("alert"));
+    fireEvent.click(screen.getByRole("button", { name: "Approve, the ticket may close" }));
+    // expected: the second button sends the confirmation
     expect((h.decide.mutate as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toMatchObject({ confirmClose: true });
   });
 
@@ -72,9 +78,8 @@ describe("MasonDecisionBar", () => {
   });
 
   it("says when the decision is saved but no run was started", () => {
-    h.decide.mutate = (_d: unknown, o: { onSuccess: (r: object) => void }) => o.onSuccess({ job: null, notStarted: "closes_ticket" });
     bar();
-    fireEvent.click(screen.getByRole("button", { name: "Approve ABC-1-2" }));
+    h.notStarted("closes_ticket");
     // expected: a visible message with the ticket
     expect(h.error.mock.calls[0]![0]).toContain("ABC-1 was not run");
   });

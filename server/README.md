@@ -132,10 +132,11 @@ Results are cached in memory for 10 s.
 | `POST /mason/tickets/:key/decide` | `approve <id>` or `approve <id> --reject`, then at once `run KEY`. The run can cost money, push code and write to Jira or GitHub |
 | `POST /mason/tickets/:key/cancel` | kills the run started here |
 
-The two POST routes answer 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
-Mason inbox page, off by default). Before a decision the server reads the ticket again and refuses an item that is
+`decide` answers 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
+Mason inbox page, off by default), and always when the server was started with `FLOW_DRY_RUN=1`. `cancel` works with the switch off. Before a decision the server reads the ticket again and refuses an item that is
 closed, or whose title is not the one the owner saw. If the run may close the ticket (`RUN_CLOSES_TICKET`), it needs a
-second confirmation. One action per ticket at a time. Stopping the server kills a running `run`; start it again with
+second confirmation. One action per ticket at a time. `cancel` kills Mason's own process group; a check that Mason started in another group (for example `dotnet test`) can go on
+until its own timeout. Stopping the server kills a running `run`; start it again with
 the command under "Next step" on the ticket page.
 
 All routes are rate limited to 60 per minute.

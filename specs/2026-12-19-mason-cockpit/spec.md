@@ -76,7 +76,7 @@ Phase 2 - decision inbox and actions
 - AC-26 While an action is pending, the UI shall disable that item's buttons. (US-4)
 - AC-27 If an action command times out (limit 60 s for `approve`; `run` has no timeout limit but can be cancelled by the owner, which kills the process group), then the cockpit shall report the timeout and the UI shall re-read the ticket before offering a retry, because the command may have finished. (US-5)
 - AC-28 The cockpit shall write one audit line to the DevDigest server log for each write command (time, key, item id, action, exit code) and shall not store it in the database. Mason's own trace stays the record of truth. (US-8)
-- AC-29 When phase 2 is disabled by its non-secret setting (default: disabled until the owner enables it), the cockpit shall refuse every write route with `MASON_WRITES_DISABLED` (403). (US-8)
+- AC-29 When phase 2 is disabled by its non-secret setting (default: disabled until the owner enables it), the cockpit shall refuse every write route with `MASON_WRITES_DISABLED` (403), except stopping a run that was started here. (US-8)
 
 Learning (Mason -> DevDigest)
 - AC-30 When Mason judges a finding of a DevDigest review as relevant, Mason shall call `POST /findings/:id/accept`; when not relevant, `POST /findings/:id/dismiss`. (US-6)

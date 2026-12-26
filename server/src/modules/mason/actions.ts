@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { FastifyBaseLogger } from 'fastify';
 import type { MasonDecision, MasonDecisionResult, MasonRunHandle, MasonRunJob, MasonRuns, MasonTicket } from '@devdigest/shared/contracts/mason.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, ValidationError } from '../../platform/errors.js';
@@ -9,6 +8,11 @@ import { MasonRepository } from './repository.js';
 import type { MasonService } from './service.js';
 
 const JOB_KEEP_MS = 60 * 60 * 1000;
+
+interface AuditLog {
+  info(obj: object, msg: string): void;
+  warn(obj: object, msg: string): void;
+}
 
 interface Job {
   view: MasonRunJob;
@@ -39,7 +43,7 @@ export class MasonActions {
     return { writesEnabled: await this.repo.writesEnabled(workspaceId), jobs: [...this.jobs.values()].map((j) => ({ ...j.view })) };
   }
 
-  async decide(workspaceId: string, key: string, d: MasonDecision, log?: FastifyBaseLogger): Promise<MasonDecisionResult> {
+  async decide(workspaceId: string, key: string, d: MasonDecision, log?: AuditLog): Promise<MasonDecisionResult> {
     await this.requireWrites(workspaceId);
     if (!isValidKey(key)) throw new ValidationError('Invalid ticket key');
     if (this.busy.has(key)) throw new MasonCliError('MASON_BUSY', 'Another action on this ticket is still running');
@@ -56,7 +60,8 @@ export class MasonActions {
         if (!after) return { job: null, notStarted: 'state_unknown' };
         if (closesTicket(after)) return { job: null, notStarted: 'closes_ticket' };
       }
-      const job = await this.start(key, log);
+      const job = await this.start(key, log).catch(() => null);
+      if (!job) return { job: null, notStarted: 'run_error' };
       running = true;
       return { job, notStarted: null };
     } finally {
@@ -65,8 +70,8 @@ export class MasonActions {
     }
   }
 
-  async cancel(workspaceId: string, key: string, log?: FastifyBaseLogger): Promise<MasonRuns> {
-    await this.requireWrites(workspaceId);
+  /** Works with the switch off too: it can only stop a run that was started here. */
+  async cancel(workspaceId: string, key: string, log?: AuditLog): Promise<MasonRuns> {
     const job = this.jobs.get(key);
     if (job?.view.state === 'running') {
       job.view.state = 'cancelled';
@@ -92,7 +97,7 @@ export class MasonActions {
     if (closesTicket(ticket) && !d.confirmClose) throw new ValidationError('This run may close the ticket: confirm it first');
   }
 
-  private async start(key: string, log?: FastifyBaseLogger): Promise<MasonRunJob> {
+  private async start(key: string, log?: AuditLog): Promise<MasonRunJob> {
     const handle = await this.audited(log, { key, action: 'run' }, () => this.container.masonCli.startRun(key));
     const job: Job = {
       view: { jobId: randomUUID(), key, state: 'running', exitCode: null, tail: '', startedAt: new Date(this.now()).toISOString() },
@@ -112,10 +117,10 @@ export class MasonActions {
   }
 
   /** One log line per write command, also when it fails. Mason's own trace stays the record. */
-  private async audited<T>(log: FastifyBaseLogger | undefined, line: object, run: () => Promise<T>): Promise<T> {
+  private async audited<T>(log: AuditLog | undefined, line: { key: string; item?: string; action: string }, run: () => Promise<T>): Promise<T> {
     try {
       const value = await run();
-      log?.info({ ...line, ok: true }, 'mason: write command');
+      log?.info({ ...line, ok: true, ...(line.action !== 'run' && { exitCode: 0 }) }, 'mason: write command');
       return value;
     } catch (err) {
       const { exitCode } = ((err as AppError).details ?? {}) as { exitCode?: number };

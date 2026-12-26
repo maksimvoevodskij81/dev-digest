@@ -2,13 +2,15 @@
 
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
-import { useCancelMasonRun, useMasonRuns } from "@/lib/hooks/mason";
+import { useCancelMasonRun, useMasonRuns, useRefreshWhenRunEnds } from "@/lib/hooks/mason";
 import { s } from "./styles";
 
 /** Runs started from the cockpit, all or of one ticket. The output is shown as plain text. */
 export function MasonRunPanel({ ticketKey }: { ticketKey?: string }) {
   const t = useTranslations("masonCommon.run");
-  const jobs = (useMasonRuns().data?.jobs ?? []).filter((j) => !ticketKey || j.key === ticketKey);
+  const all = useMasonRuns().data?.jobs ?? [];
+  useRefreshWhenRunEnds(all);
+  const jobs = all.filter((j) => !ticketKey || j.key === ticketKey);
   const cancel = useCancelMasonRun();
   if (jobs.length === 0) return null;
   return (

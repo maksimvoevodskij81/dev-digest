@@ -25,6 +25,7 @@ import {
   MAX_STDOUT_BYTES,
   QUEUE_WAIT_TIMEOUT_MS,
   READ_TIMEOUT_MS,
+  RUN_ENV_NAMES,
   RUN_TAIL_MAX,
   STDOUT_HINT,
 } from './constants.js';
@@ -145,6 +146,7 @@ export class ProcessMasonCli implements MasonCli {
 
   async decide(itemId: string, reject: boolean): Promise<void> {
     if (!MASON_ITEM_ID_RE.test(itemId) || itemId.startsWith('-')) throw new ValidationError('Invalid item id');
+    this.refuseDryRun();
     const env = await this.prepare();
     const res = await this.run(['approve', itemId, ...(reject ? ['--reject'] : [])], env, { timeoutMs: this.decideTimeoutMs });
     if (res.code === 0) return;
@@ -156,7 +158,11 @@ export class ProcessMasonCli implements MasonCli {
 
   async startRun(key: string): Promise<MasonRunHandle> {
     if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
+    this.refuseDryRun();
     const env = await this.prepare();
+    for (const name of RUN_ENV_NAMES) {
+      if (this.baseEnv[name] !== undefined) env[name] = this.baseEnv[name];
+    }
     let pid: number | undefined;
     const tail = (text: string) => redactText(tildeHome(text), Infinity).trim().slice(-RUN_TAIL_MAX);
     const done = this.run(['run', key], env, { timeoutMs: null, onSpawn: (p) => (pid = p) }).then(
@@ -170,6 +176,12 @@ export class ProcessMasonCli implements MasonCli {
         if (pid !== undefined && liveGroups.has(pid)) killGroup(pid);
       },
     };
+  }
+
+  /** The variable is not forwarded, so a write would be real although the owner asked for a dry run. */
+  private refuseDryRun(): void {
+    if (this.baseEnv.FLOW_DRY_RUN !== '1') return;
+    throw new MasonCliError('MASON_WRITES_DISABLED', 'The server was started with FLOW_DRY_RUN=1, so Approve and Reject are off');
   }
 
   private async prepare(): Promise<NodeJS.ProcessEnv> {

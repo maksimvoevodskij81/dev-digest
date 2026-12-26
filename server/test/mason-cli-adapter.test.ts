@@ -317,6 +317,22 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect(lines(argsFile)).toEqual(['approve', 'ABC-1-2', 'approve', 'ABC-1-2', '--reject', 'run', 'ABC-1']);
     });
 
+    it('writes nothing real when the server was started for a dry run', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      const adapter = make(cli, {}, { FLOW_DRY_RUN: '1' });
+      // Both writes are refused, the CLI is not started.
+      expect((await thrown(() => adapter.decide('ABC-1-2', false))).code).toBe('MASON_WRITES_DISABLED');
+      expect((await thrown(() => adapter.startRun('ABC-1'))).code).toBe('MASON_WRITES_DISABLED');
+      expect(lines(argsFile)).toEqual([]);
+    });
+
+    it('gives a run its git, proxy and Docker settings, but no key', async () => {
+      const cli = fake.script('fe', 'echo "$SSH_AUTH_SOCK|$HTTPS_PROXY|$ANTHROPIC_API_KEY|$GITHUB_TOKEN"');
+      const run = await make(cli, {}, { SSH_AUTH_SOCK: '/s', HTTPS_PROXY: 'p', ANTHROPIC_API_KEY: 'k', GITHUB_TOKEN: 'g' }).startRun('ABC-1');
+      // The two secrets stay empty.
+      expect((await run.done).tail).toBe('/s|p||');
+    });
+
     it('refuses a flag or a bad key before spawning', async () => {
       const { cli, argsFile } = fake.logging('fe');
       // `--all-push` matches the id pattern but is a flag that approves everything.

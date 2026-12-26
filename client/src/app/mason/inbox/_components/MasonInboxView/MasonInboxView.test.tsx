@@ -10,9 +10,7 @@ const h = vi.hoisted(() => ({ q: {} as Record<string, unknown>, save: vi.fn() })
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/lib/hooks/mason", () => ({ masonKeys: { runs: ["r"] }, useMasonInbox: () => h.q, useMasonRuns: () => ({ data: { writesEnabled: false, jobs: [] } }) }));
-vi.mock("@/lib/hooks/core", () => ({ useUpdateSettings: () => ({ mutate: h.save }) }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@/lib/hooks/mason", () => ({ useMasonWritesSwitch: () => h.save, useMasonInbox: () => h.q, useMasonRuns: () => ({ data: { writesEnabled: false, jobs: [] } }) }));
 vi.mock("@/components/mason-decision", () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null }));
 
 import { MasonInboxView } from "./MasonInboxView";
@@ -68,8 +66,8 @@ describe("MasonInboxView", () => {
   it("turns the buttons on with the switch", () => {
     setup();
     fireEvent.click(screen.getByRole("switch", { name: "Approve and Reject buttons" }));
-    // expected: only this setting is saved
-    expect(h.save.mock.calls[0]![0]).toEqual({ mason_writes_enabled: true });
+    // expected: the switch asks for "on"
+    expect(h.save).toHaveBeenCalledWith(true);
   });
 
   it("shows the empty state", () => {

@@ -18,7 +18,7 @@ const KeyParams = z.object({ key: z.string().regex(MASON_KEY_RE) });
 const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
 
 /**
- * Mason cockpit. Thin delivery layer. The two POST routes need the setting `mason_writes_enabled`.
+ * Mason cockpit. Thin delivery layer. `decide` needs the setting `mason_writes_enabled`.
  *   GET /mason/board        -> MasonBoard
  *   GET /mason/tickets/:key -> MasonTicket
  *   GET /mason/inbox        -> MasonInbox

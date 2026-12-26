@@ -139,7 +139,7 @@ export type MasonRunJob = z.infer<typeof MasonRunJob>;
 export const MasonDecisionResult = z.object({
   /** Null when the decision is saved but no run was started, see `notStarted`. */
   job: MasonRunJob.nullable(),
-  notStarted: z.enum(['closes_ticket', 'state_unknown']).nullable(),
+  notStarted: z.enum(['closes_ticket', 'state_unknown', 'run_error']).nullable(),
 });
 export type MasonDecisionResult = z.infer<typeof MasonDecisionResult>;
 

@@ -26,6 +26,7 @@ function setup(first: object = ticket(), enabled = true) {
   return {
     cli, service, log, explain, actions,
     decide: (d: Partial<MasonDecision> = {}) => actions.decide('ws', 'ABC-1', { ...ok, ...d }, log as never),
+    setEnabled: (v: boolean) => { enabled = v; },
     advance: (ms: number) => { now += ms; },
   };
 }
@@ -98,6 +99,24 @@ describe('MasonActions', () => {
     u.cli.onWrite = () => { u.explain['ABC-1'] = new Error('gone'); };
     expect(await u.decide()).toEqual({ job: null, notStarted: 'state_unknown' });
     expect([...s.cli.writes, ...u.cli.writes]).toEqual(['approve ABC-1-2', 'approve ABC-1-2']);
+  });
+
+  it('says that the decision is saved when the run cannot start', async () => {
+    const s = setup();
+    s.cli.onWrite = (cmd) => { if (cmd.startsWith('run')) throw new MasonCliError('MASON_NOT_INSTALLED', 'x'); };
+    // not an error: the item is closed already, only the run is missing
+    expect(await s.decide()).toEqual({ job: null, notStarted: 'run_error' });
+    s.cli.onWrite = () => {};
+    // the ticket is not blocked by the failed start
+    expect(await codeOf(s.decide())).toBe('ok');
+  });
+
+  it('can stop a run after the switch was turned off', async () => {
+    const s = setup();
+    await s.decide();
+    s.setEnabled(false);
+    // Stop is the safety button, it never answers 403
+    expect((await s.actions.cancel('ws', 'ABC-1')).jobs[0]).toMatchObject({ state: 'cancelled' });
   });
 
   it('cancels a run and frees the ticket', async () => {

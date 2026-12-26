@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
+import { useUpdateSettings } from "./core";
 import { api } from "../api";
 import {
   MASON_KEY_RE,
@@ -71,22 +72,24 @@ export function useMasonInbox() {
 
 /** Runs started from this page and the on/off switch. Polls fast only while something runs. */
 export function useMasonRuns() {
-  const qc = useQueryClient();
-  const q = useQuery({
+  return useQuery({
     queryKey: masonKeys.runs,
     queryFn: () => api.get<MasonRuns>("/mason/runs"),
     ...POLL_OPTIONS,
     refetchInterval: (query: Query<MasonRuns>) =>
       query.state.data?.jobs.some((j) => j.state === "running") ? RUN_POLL_MS : pollInterval(query),
   });
-  // A run that ended has changed the ticket: read the pages again.
-  const running = (q.data?.jobs ?? []).filter((j) => j.state === "running").length;
+}
+
+/** A run that ended has changed the ticket: read the pages again. Use once per page, each use sends its own requests. */
+export function useRefreshWhenRunEnds(jobs: MasonRuns["jobs"]) {
+  const qc = useQueryClient();
+  const running = jobs.filter((j) => j.state === "running").length;
   const before = useRef(running);
   useEffect(() => {
     if (running < before.current) void qc.invalidateQueries({ queryKey: ["mason"] });
     before.current = running;
   }, [running, qc]);
-  return q;
 }
 
 function useRefreshMason() {
@@ -98,10 +101,17 @@ function useRefreshMason() {
 }
 
 /** Approve or reject one item; the server then starts `run`. Never retried. */
-export function useDecideMason(ticketKey: string) {
+export function useDecideMason(
+  ticketKey: string,
+  onNotStarted: (why: NonNullable<MasonDecisionResult["notStarted"]>) => void,
+) {
   const refresh = useRefreshMason();
   return useMutation({
     mutationFn: (d: MasonDecision) => api.post<MasonDecisionResult>(`/mason/tickets/${ticketKey}/decide`, d),
+    // Here and not in `mutate`: the card can be gone from the page before the answer comes.
+    onSuccess: (r) => {
+      if (r.notStarted) onNotStarted(r.notStarted);
+    },
     // Also after an error: a timed out command may have finished.
     onSettled: refresh,
   });
@@ -113,4 +123,12 @@ export function useCancelMasonRun() {
     mutationFn: (ticketKey: string) => api.post<MasonRuns>(`/mason/tickets/${ticketKey}/cancel`),
     onSettled: refresh,
   });
+}
+
+/** Turns the Approve and Reject buttons on or off. */
+export function useMasonWritesSwitch() {
+  const qc = useQueryClient();
+  const settings = useUpdateSettings();
+  return (on: boolean) =>
+    settings.mutate({ mason_writes_enabled: on }, { onSuccess: () => qc.invalidateQueries({ queryKey: masonKeys.runs }) });
 }
