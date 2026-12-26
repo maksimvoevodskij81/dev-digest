@@ -58,8 +58,15 @@ describe("MasonTicketView", () => {
     setup();
     // header, stage trail with the current stage marked by text and aria-current
     expect(screen.getByRole("heading", { name: "Ticket ABC-1" })).toBeInTheDocument();
-    const current = screen.getByText(/build \(current stage\)/);
-    expect(current).toHaveAttribute("aria-current", "step");
+    const trail = within(screen.getByRole("region", { name: "Stages" })).getAllByRole("listitem");
+    // only "build" is the current step and carries the "now" badge
+    expect(trail.map((li) => li.getAttribute("aria-current"))).toEqual([null, null, "step", null]);
+    expect(within(trail[2]!).getByText("now")).toBeInTheDocument();
+    // stages before it read as done (for screen readers too), the one after it does not
+    expect(trail[0]).toHaveTextContent("refine (done)");
+    expect(trail[1]).toHaveTextContent("plan (done)");
+    expect(trail[3]).toHaveTextContent("review");
+    expect(trail[3]).not.toHaveTextContent("(done)");
     expect(screen.getByText("waiting for owner")).toBeInTheDocument();
     // children table incl. PR number and "-" when no PR
     const rows = screen.getAllByRole("row");
@@ -83,6 +90,15 @@ describe("MasonTicketView", () => {
     expect(screen.queryByRole("button", { name: /approve|run|reject/i })).toBeNull();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Refresh", "Copy command"]);
     expect(screen.getByRole("link", { name: "Back to the board" })).toHaveAttribute("href", "/mason");
+  });
+
+  it("marks nothing as done or current when the stage is not in the stage list", () => {
+    h.q = { ...base, data: { ...TICKET, stage: "parked-unknown" } };
+    setup();
+    const trail = within(screen.getByRole("region", { name: "Stages" })).getAllByRole("listitem");
+    // an unknown current stage: no row is current and no row reads as done
+    expect(trail.every((li) => li.getAttribute("aria-current") === null)).toBe(true);
+    expect(trail.some((li) => li.textContent?.includes("(done)"))).toBe(false);
   });
 
   it("copies the command, shows the free label and the no-next text", async () => {

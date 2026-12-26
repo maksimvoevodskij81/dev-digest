@@ -13,7 +13,8 @@
   },
   "stages": {
     "title": "Stages",
-    "current": "current stage"
+    "current": "now",
+    "done": "done"
   },
   "park": {
     "title": "Park reason"
