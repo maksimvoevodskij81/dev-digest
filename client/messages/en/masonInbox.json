@@ -1,0 +1,20 @@
+{
+  "title": "Mason inbox",
+  "subtitle": "Open decisions from all tickets, newest first. This page is read only.",
+  "listLabel": "Open decisions",
+  "emptyTitle": "No open decisions",
+  "emptyBody": "Mason is not waiting for you on any ticket.",
+  "ticket": "Ticket",
+  "kind": "Kind",
+  "files": "Files",
+  "choices": "Choices",
+  "depth": {
+    "label": "Depth",
+    "deep": "Deep",
+    "short": "Short"
+  },
+  "createdAt": "Created",
+  "noFiles": "No files",
+  "noChoices": "No choices",
+  "crumbMason": "Mason"
+}

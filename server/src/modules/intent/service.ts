@@ -122,6 +122,7 @@ export class IntentService {
           owner: repoRow.owner,
           fullName: repoRow.fullName,
           forkParentOwner: repoRow.forkParentOwner,
+          forkSourceOwner: repoRow.forkSourceOwner ?? null,
           forkCheck: repoRow.forkCheck,
         },
         // Foreign refs send their content to this model too: their owners can make the route work.

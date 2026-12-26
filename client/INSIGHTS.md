@@ -20,6 +20,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · Pass `undefined`, not `[]`, to a list view while its query loads: `data ?? []` made a finished agent tab say "found no problems" before the findings arrived · evidence: client/src/app/repos/[repoId]/multi-agent/_components/MultiRunResults/_components/AgentTabs/AgentTabs.tsx (AgentTabs)
 - 2026-12-17 · React Query `staleTime` is 30 s for the whole app, so server-computed flags that depend on another entity (CI `out_of_date` after an agent edit) stay old when the tab reopens. Set `staleTime: 0` on that query and invalidate it from the mutation · evidence: client/src/lib/providers.tsx:28, client/src/lib/hooks/ci.ts:41
 - 2026-12-18 · Sidebar section titles (`WORKSPACE`, `GLOBAL`, `SKILLS LAB`) are plain strings in `NAV` and render as they are, not through `messages/en`; item labels do go through `shell.json`. Cross-repo pages (Multi-Agent Review, CI Runs) belong in `GLOBAL` (mentor review L07) · evidence: client/src/vendor/ui/nav.ts:21 (NAV), client/src/vendor/ui/shell/Sidebar.tsx:57
+- 2026-12-20 · `FindingsTab` mounts only when `?tab=findings`; a side effect that must run on every PR page open (import on open) belongs in `PrDetailHeader`, which is rendered on every tab · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/PrDetailHeader/PrDetailHeader.tsx (useImportOnOpen)
 
 ## Tool & Library Notes
 - 2026-12-08 · `pnpm test -- <path>` does NOT filter in client (the whole suite runs); for one file use `pnpm exec vitest run <path>` · evidence: client/package.json (test script)
@@ -32,6 +33,8 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · A literal `${{ ... }}` in a messages JSON file makes next-intl throw `INVALID_MESSAGE: MALFORMED_ARGUMENT` and show the raw key; typecheck and tests stay green unless a test renders that message. Reword the text without braces · evidence: client/messages/en/ci.json:127 (eventInRun)
 - 2026-12-17 · In a browser React re-renders between a component `onKeyDown` and a `document` keydown listener, so one Esc closed both a confirm dialog and its parent modal; listen on `document` in the capture phase. jsdom does not reproduce this, so check nested Esc in a real browser · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/CiTab/_components/ExportWizard/ExportWizard.tsx (onKey)
 - 2026-12-25 · Inline `all: inherit` on a button removes the focus ring: it also sets `outline`, and an inline style beats `:focus-visible`. Reset `background`, `color`, `padding` and `border` one by one · evidence: client/src/app/agent-performance/_components/AgentPerformanceView/_components/AgentPerfTable/AgentPerfTable.tsx
+- 2026-12-20 · React Query 5 `refetch()` cancels the running fetch by default; a Refresh button on a polled query must call `refetch({ cancelRefetch: false })`, and polled queries that can fail with 5xx need `meta: { silentError: true }` or the global `QueryCache.onError` toasts on every poll · evidence: client/src/lib/hooks/mason.ts, client/src/lib/providers.tsx (onError)
+- 2026-12-21 · Kit colour pairs: `--accent-text` is for text on `--accent-bg`, not on `--accent` (1.3:1 in light). Even `#fff` on `--accent` is only 3.7:1 in dark; for a filled badge use `#fff` on `--accent-hover` (4.8:1 dark, 6.8:1 light). `--text-muted` is about 3.5:1 in both themes, so use `--text-secondary` for real content text · evidence: client/src/vendor/ui/styles.css:20-23,59-62, client/src/app/mason/tickets/[key]/_components/MasonTicketView/styles.ts (nowBadge)
 
 ## Decisions
 - 2026-12-02 · Agent Skills tab uses `Toggle` (not the design's checkbox): the link saves immediately (switch semantics) and checklist crit 37 says "тоггл"; when the design and the mentor checklist disagree, the checklist wins · evidence: client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/_components/SkillRow/SkillRow.tsx, docs/lab2/skills-spec.md §10 D3
@@ -59,5 +62,8 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-17 · Export to CI UI (wizard, CI tab, CI Runs page, shared table and drawer) via /run-plan · appended 2 entries (braces in messages, staleTime); client 520/520
 - 2026-12-18 · L07 mentor note: GLOBAL sidebar section (PR #25) · appended 1 entry; client 570/570
 - 2026-12-25 · L08 Agent Performance dashboard and Stats tab · appended 2 entries (gcTime, focus ring)
+- 2026-12-20 · Mason cockpit Part A (source groups, Add to skill, owner picker, keyboard finding card): appended 1 entry (always-mounted header for open-time effects).
+- 2026-12-20 · Mason cockpit B1 (board, ticket, inbox pages): appended 1 entry (refetch cancel + silent polled errors).
+- 2026-12-21 · Mason ticket page current-stage highlight (PR #31, 3 review rounds) · appended 1 entry (kit colour pairs and contrast); client 689/689
 
 ## Open Questions

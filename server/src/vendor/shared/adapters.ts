@@ -174,6 +174,15 @@ export interface GitHubClient {
   postReview(repo: RepoRef, n: number, review: GitHubReviewPayload): Promise<{ id: string }>;
   /** List inline review comments on a PR (for the "Files changed" tab). */
   listReviewComments(repo: RepoRef, n: number): Promise<PrReviewComment[]>;
+  /**
+   * Paged read of all inline review comments (default cap 500, 100 per page).
+   * `truncated` is true when more comments exist beyond the cap. Errors propagate.
+   */
+  listAllReviewComments(
+    repo: RepoRef,
+    n: number,
+    opts?: { limit?: number; isRetryable?: (err: unknown) => boolean },
+  ): Promise<{ comments: PrReviewComment[]; truncated: boolean }>;
   /** Create one inline review comment (or reply) on a PR; returns the new comment. */
   createReviewComment(
     repo: RepoRef,
@@ -190,8 +199,10 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
-  /** Fork status of a repo and the owner of its parent (work-profile fork check). */
-  getRepoFork(repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null }>;
+  /** Fork status of a repo, its parent owner and the fork ROOT owner (work-profile fork check). */
+  getRepoFork(
+    repo: RepoRef,
+  ): Promise<{ fork: boolean; parentOwner: string | null; sourceOwner: string | null }>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

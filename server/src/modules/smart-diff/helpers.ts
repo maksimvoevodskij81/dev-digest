@@ -14,6 +14,8 @@ export function selectLatestReviews<T extends { review: ReviewRow }>(rows: T[]):
   const latest = new Map<string | null, T>();
   for (const row of rows) {
     if (row.review.kind !== 'review') continue;
+    // External (imported) reviews are not agent runs: they never count here.
+    if ((row.review.source ?? 'devdigest') !== 'devdigest') continue;
     const key = row.review.agentId ?? null;
     const cur = latest.get(key);
     if (!cur || row.review.createdAt.getTime() > cur.review.createdAt.getTime()) {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { Finding, Verdict } from './findings.js';
+import { Finding, FindingCategory, Verdict } from './findings.js';
 import { Intent, SmartDiff } from './brief.js';
+import { ExternalFindingFields } from './external-findings.js';
 
 /**
  * A2 — Review-Core API surface contracts. These extend the core
@@ -13,9 +14,13 @@ import { Intent, SmartDiff } from './brief.js';
  */
 
 export const FindingRecord = Finding.extend({
+  /** 'external' = imported PR comment, never produced by an LLM. */
+  category: z.union([FindingCategory, z.literal('external')]),
   review_id: z.string(),
   accepted_at: z.string().nullable(),
   dismissed_at: z.string().nullable(),
+  /** External-finding fields (source, external_id, html_url, author, flags); all optional. */
+  ...ExternalFindingFields.shape,
 });
 export type FindingRecord = z.infer<typeof FindingRecord>;
 
@@ -32,6 +37,8 @@ export const ReviewRecord = z.object({
   score: z.number().int().nullable(),
   model: z.string().nullable(),
   grounding: z.string().nullish(),
+  /** Source label: 'devdigest' or an external one (copilot, aikido...). Absent = 'devdigest'. */
+  source: z.string().optional(),
   created_at: z.string(),
   findings: z.array(FindingRecord),
 });

@@ -45,6 +45,8 @@ Settings and classification
 - AC-1 The studio shall store a non-secret workspace setting `work_owners` (list of GitHub owner names, default empty) that the owner can read and edit in Settings. (US-1)
 - AC-2 The studio shall classify a repo as work when its owner matches any `work_owners` entry ignoring case and surrounding whitespace (`skillstown`, `SkillsTown`, ` SKILLSTOWN ` all match `SkillsTown`), and as personal otherwise. (US-1)
 - AC-2a When a repo is a GitHub fork whose parent owner matches `work_owners`, the studio shall treat it as work for LLM routing (AC-12..AC-16) while its GitHub token is still chosen by its own owner (AC-5); the parent owner is read from GitHub when the repo is imported or synced. If the fork parent cannot be determined, the studio shall treat the repo as work for LLM routing (fail safe) and show why. (owner decision 2026-12-19) (US-1, US-3)
+- AC-2b When a repo is a GitHub fork whose root (the `source` repo at the top of the fork chain) is owned by a `work_owners` owner, the studio shall treat it as work for LLM routing, the same as AC-2a, even when its direct parent is a personal account (fork of a fork). A fork checked before the root was recorded shall be treated as work (fail safe) and checked again on the next import or sync. (owner decision 2026-12-20, security baseline) (US-1, US-3)
+- AC-2c When a PR body references another GitHub repo (`owner/name#N`), the studio shall classify that repo by its stored fork info if the repo is known in the workspace (AC-2a, AC-2b); a referenced repo the studio does not know shall be treated as not a fork, so it is work only when its own owner is a work owner. (owner decision 2026-12-20: a link to any public repo must not move a personal PR to the work key) (US-1, US-3)
 - AC-3 When `work_owners` is saved, the studio shall apply the new classification to the next GitHub call, clone/fetch and LLM resolution without a server restart. (US-1)
 - AC-4 While `work_owners` is empty, the studio shall use the same token (`GITHUB_TOKEN`) and the same provider/model resolution as before this feature for every repo, and shall ignore any stored work token and work model defaults. (US-7)
 
@@ -92,6 +94,7 @@ Personal profile while work owners are set (amendment, owner approved 2026-12-19
 ## Edge cases
 - EC-1 Mixed-case owner (`skillstown/api` stored, `SkillsTown` configured) -> AC-2
 - EC-2 Fork of a work repo owned by a personal account (`maksimvoevodskij81/api-fork`) -> personal token by its owner (AC-5), but work profile for LLM routing because its fork parent is a work owner (AC-2a), so work code never reaches OpenRouter.
+- EC-2b Fork of a fork: `me/api-fork` forked from `colleague/api`, which is itself a fork of a work owner's repo -> parent is personal, root is work -> work profile for LLM routing (AC-2b).
 - EC-3 `GITHUB_TOKEN_WORK` missing while `work_owners` is set -> AC-11 (one-time migration: the owner moves today's work token from `GITHUB_TOKEN` into the work slot and puts the personal token in `GITHUB_TOKEN`)
 - EC-4 `ANTHROPIC_API_KEY` missing for a work repo -> AC-17
 - EC-5 `work_owners` set, `GITHUB_TOKEN` missing, personal repo -> same error as today ("GITHUB_TOKEN is not configured") -> AC-6, AC-4
@@ -189,9 +192,9 @@ None. Resolved 2026-12-19 by the owner: conventions extraction maps to the work 
 ## Traceability
 | User story | Acceptance criteria |
 |---|---|
-| US-1 | AC-1, AC-2, AC-2a, AC-3 |
+| US-1 | AC-1, AC-2, AC-2a, AC-2b, AC-3 |
 | US-2 | AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-25 |
-| US-3 | AC-2a, AC-12, AC-13, AC-14, AC-16, AC-19, AC-20, AC-21, AC-26 |
+| US-3 | AC-2a, AC-2b, AC-12, AC-13, AC-14, AC-16, AC-19, AC-20, AC-21, AC-26 |
 | US-4 | AC-13, AC-14, AC-15 |
 | US-5 | AC-19, AC-22, AC-23, AC-24 |
 | US-6 | AC-11, AC-17, AC-25, AC-26 |

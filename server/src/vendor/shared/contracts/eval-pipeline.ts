@@ -52,6 +52,8 @@ export const EvalCaseSource = z.object({
   decision: z.enum(['accepted', 'dismissed']).nullable(),
   /** True when the saved diff differs from the one the server rebuilt. */
   edited: z.boolean().default(false),
+  /** Source label of the finding's review (copilot, aikido, devdigest...). */
+  finding_source: z.string().nullish(),
 });
 export type EvalCaseSource = z.infer<typeof EvalCaseSource>;
 

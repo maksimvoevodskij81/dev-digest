@@ -17,3 +17,5 @@ export * from "./eval";
 export * from "./multi-agent";
 export * from "./ci";
 export * from "./agent-performance";
+export * from "./external-findings";
+export * from "./mason";

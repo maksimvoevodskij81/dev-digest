@@ -32,7 +32,7 @@ export interface RetryOptions {
   onRetry?: (attempt: number, err: unknown) => void;
 }
 
-function defaultIsRetryable(err: unknown): boolean {
+export function defaultIsRetryable(err: unknown): boolean {
   const status =
     (err as { status?: number })?.status ??
     (err as { statusCode?: number })?.statusCode ??
@@ -41,6 +41,15 @@ function defaultIsRetryable(err: unknown): boolean {
   // network-ish errors
   const code = (err as { code?: string })?.code;
   return code === 'ECONNRESET' || code === 'ETIMEDOUT' || code === 'ENOTFOUND';
+}
+
+/** Default rule minus HTTP 429: for callers that must not wait on a rate limit (poll imports). */
+export function retryableExcept429(err: unknown): boolean {
+  const status =
+    (err as { status?: number })?.status ??
+    (err as { statusCode?: number })?.statusCode ??
+    (err as { response?: { status?: number } })?.response?.status;
+  return status !== 429 && defaultIsRetryable(err);
 }
 
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {

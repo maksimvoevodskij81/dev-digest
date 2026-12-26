@@ -80,11 +80,19 @@ export class RepoRepository {
   /** Persist the result of the work-profile fork check (parent owner + status). */
   async updateForkInfo(
     repoId: string,
-    info: { forkParentOwner: string | null; forkCheck: RepoRow['forkCheck'] },
+    info: {
+      forkParentOwner: string | null;
+      forkSourceOwner: string | null;
+      forkCheck: RepoRow['forkCheck'];
+    },
   ): Promise<void> {
     await this.db
       .update(t.repos)
-      .set({ forkParentOwner: info.forkParentOwner, forkCheck: info.forkCheck })
+      .set({
+        forkParentOwner: info.forkParentOwner,
+        forkSourceOwner: info.forkSourceOwner,
+        forkCheck: info.forkCheck,
+      })
       .where(eq(t.repos.id, repoId));
   }
 

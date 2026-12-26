@@ -18,6 +18,8 @@ import evalPipeline from './eval/routes.js';
 import multiAgent from './multi-agent/routes.js';
 import ci from './ci/routes.js';
 import agentPerformance from './agent-performance/routes.js';
+import externalFindings from './external-findings/routes.js';
+import mason from './mason/routes.js';
 
 /**
  * Module registry. Each feature module is a Fastify plugin in
@@ -52,4 +54,6 @@ export const modules: Record<string, FastifyPluginAsync> = {
   multiAgent,
   ci,
   agentPerformance,
+  externalFindings,
+  mason,
 };

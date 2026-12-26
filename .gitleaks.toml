@@ -1,0 +1,31 @@
+# gitleaks config for CI: default rules. The allowlist holds only the exact fake values that tests, eval cases
+# and redaction examples use on purpose. Any other key is reported, in a test file too. Add a new fake value here
+# (exact, anchored) when a new redaction test needs one.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "exact fake values in tests, eval cases and redaction examples"
+regexes = [
+  '''^AKIAABCDEFGHIJKLMNOP$''',
+  '''^AbCdEf0123456789\.\.\.==$''',
+  '''^AbCdEf0123456789AbCdEf0123456789==$''',
+  '''^Zm9vYmFyYmF6cXV1eGNvcmdlZ3JhdWx0MTIz$''',
+  '''^c3RyaXBlX2xpdmVfc2VjcmV0X2tleV9mb3JfcGF5bWVudHNfcHJvY2Vzc2luZw==$''',
+  '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.SflKxwRJSMeKKF2QT4fwpM$''',
+  '''^foobarbazquuxcorgegrault123$''',
+  '''^ghp_abcdefghijklmnop1234$''',
+  '''^sk_live_51H8xq2Ka9Vn3PqLm7Rd0bZ4Xc$''',
+  '''^sk_live_51HxampleNotARealKeyDoNotUse00$''',
+  '''^sk_live_abc123def456$''',
+  '''^sk_live_abcdef0123456789$''',
+  '''^sk_live_abcdef123456$''',
+  '''^xoxb\-1234567890\-abcdefghij$''',
+  '''^xoxs\-1234567890\-abcdefghij$''',
+  '''^zQ7mP9xR2vT4wL6yN8cB1dF3hK5jM0oS$''',
+]
+
+[[allowlists]]
+description = "the committed agent-runner bundle: library code that checks for PEM headers, not keys"
+targetRules = ["private-key"]
+paths = ['''^agent-runner/dist/index\.js(\.map)?$''']

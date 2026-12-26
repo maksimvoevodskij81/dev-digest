@@ -183,6 +183,7 @@ export class CiExportService {
         owner: repoRow.owner,
         fullName: repoRow.fullName,
         forkParentOwner: repoRow.forkParentOwner,
+        forkSourceOwner: repoRow.forkSourceOwner ?? null,
         forkCheck: repoRow.forkCheck,
       },
     ]);

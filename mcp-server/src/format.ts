@@ -57,10 +57,13 @@ function rank(f: Finding): number {
   return i === -1 ? SEVERITY_ORDER.length : i;
 }
 
+/** External reviews (Copilot etc.) have source set and agent_id null: they are not Mason agents. */
+export const isDevdigestReview = (r: Review): boolean => !r.source || r.source === 'devdigest';
+
 /** Newest review per agent: re-runs of the same agent must not double-count. */
 export function latestPerAgent(reviews: Review[]): Review[] {
   const byAgent = new Map<string, Review>();
-  for (const r of reviews) {
+  for (const r of reviews.filter(isDevdigestReview)) {
     const prev = byAgent.get(r.agent_id);
     if (!prev || r.created_at > prev.created_at) byAgent.set(r.agent_id, r);
   }

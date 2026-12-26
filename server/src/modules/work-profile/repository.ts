@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { PersonalModels, WorkModels } from '@devdigest/shared';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
@@ -48,9 +48,16 @@ export class WorkProfileRepository {
         owner: t.repos.owner,
         fullName: t.repos.fullName,
         forkParentOwner: t.repos.forkParentOwner,
+        forkSourceOwner: t.repos.forkSourceOwner,
         forkCheck: t.repos.forkCheck,
       })
       .from(t.repos)
-      .where(and(eq(t.repos.workspaceId, workspaceId), inArray(t.repos.fullName, fullNames)));
+      // case-insensitive: a PR body may write `Colleague/API` for the stored `colleague/api` (AC-2c)
+      .where(
+        and(
+          eq(t.repos.workspaceId, workspaceId),
+          inArray(sql`lower(${t.repos.fullName})`, fullNames.map((n) => n.toLowerCase())),
+        ),
+      );
   }
 }

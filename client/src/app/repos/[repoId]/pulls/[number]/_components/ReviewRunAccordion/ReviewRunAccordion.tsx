@@ -8,7 +8,9 @@
 import React from "react";
 import { Icon, Badge } from "@devdigest/ui";
 import type { ReviewRecord, Verdict } from "@devdigest/shared";
+import { useTranslations } from "next-intl";
 import { FindingsPanel } from "../FindingsPanel";
+import { countDecisions } from "../SourceGroups/helpers";
 import { VerdictBanner } from "../VerdictBanner";
 import { useDeleteReview, usePrRuns } from "../../../../../../../lib/hooks/reviews";
 
@@ -59,7 +61,9 @@ export function ReviewRunAccordion({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetRunId, targetNonce, review.run_id]);
   const del = useDeleteReview(prId);
+  const te = useTranslations("externalFindings");
   const findings = review.findings;
+  const counts = countDecisions(findings);
   const blockers = findings.filter((f) => f.severity === "CRITICAL" && !f.dismissed_at).length;
   const verdictColor = review.verdict ? VERDICT_COLOR[review.verdict] ?? "var(--text-muted)" : "var(--text-muted)";
 
@@ -103,6 +107,10 @@ export function ReviewRunAccordion({
         <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
           {findings.length} finding{findings.length === 1 ? "" : "s"}
           {blockers > 0 ? ` · ${blockers} blocker${blockers === 1 ? "" : "s"}` : ""}
+        </span>
+        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+          {te("counts.open", { count: counts.open })}, {te("counts.accepted", { count: counts.accepted })},{" "}
+          {te("counts.dismissed", { count: counts.dismissed })}
         </span>
         <span style={{ flex: 1 }} />
         {review.score != null && (
