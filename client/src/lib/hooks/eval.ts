@@ -41,7 +41,10 @@ export const evalKeys = {
   casesAll: ["eval", WORKSPACE_KEY, "cases"] as const,
   case: (id: string | null | undefined) => ["eval", WORKSPACE_KEY, "case", id] as const,
   caseAll: ["eval", WORKSPACE_KEY, "case"] as const,
-  draft: (findingId: string | null | undefined) => ["eval", WORKSPACE_KEY, "draft", findingId] as const,
+  draft: (findingId: string | null | undefined, owner?: EvalDraftOwner | null) =>
+    owner
+      ? (["eval", WORKSPACE_KEY, "draft", findingId, owner.kind, owner.id] as const)
+      : (["eval", WORKSPACE_KEY, "draft", findingId] as const),
   active: ["eval", WORKSPACE_KEY, "active"] as const,
   run: (id: string | null | undefined) => ["eval", WORKSPACE_KEY, "run", id] as const,
   overview: (kind: EvalOwnerKind, id: string | null | undefined, days?: EvalOverviewDays) =>
@@ -57,6 +60,12 @@ export const evalKeys = {
   currentBatch: ["eval", WORKSPACE_KEY, "batch", "current"] as const,
   batch: (id: string | null | undefined) => ["eval", WORKSPACE_KEY, "batch", id] as const,
 };
+
+/** Owner picked by the user for an external finding (it has no agent of its own). */
+export interface EvalDraftOwner {
+  kind: EvalOwnerKind;
+  id: string;
+}
 
 export interface EvalEstimateParams {
   trials: number;
@@ -147,10 +156,17 @@ export function useEvalCase(id: string | null | undefined) {
   });
 }
 
-export function useEvalDraft(findingId: string | null | undefined, enabled: boolean) {
+export function useEvalDraft(
+  findingId: string | null | undefined,
+  enabled: boolean,
+  owner?: EvalDraftOwner | null,
+) {
   return useQuery({
-    queryKey: evalKeys.draft(findingId),
-    queryFn: () => api.get<EvalCaseDraftResponse>(`/findings/${findingId}/eval-draft`),
+    queryKey: evalKeys.draft(findingId, owner),
+    queryFn: () => {
+      const q = owner ? `?owner_kind=${encodeURIComponent(owner.kind)}&owner_id=${encodeURIComponent(owner.id)}` : "";
+      return api.get<EvalCaseDraftResponse>(`/findings/${findingId}/eval-draft${q}`);
+    },
     enabled: enabled && !!findingId,
     staleTime: 0,
     gcTime: 0, // a preview is tied to the PR head at the time; never reuse an old one
@@ -162,7 +178,11 @@ export function useSaveEvalCase(kind: EvalOwnerKind, id: string) {
   return useMutation({
     mutationFn: (input: EvalCaseSaveInput) =>
       api.post<EvalCaseDetail>(`/${ownerPath(kind)}/${id}/eval-cases`, input),
-    onSuccess: () => invalidateOwner(qc, kind, id),
+    onSuccess: () => {
+      invalidateOwner(qc, kind, id);
+      // the finding now has an eval case: refresh finding links (["reviews", prId, "links"])
+      qc.invalidateQueries({ queryKey: ["reviews"], predicate: (q) => q.queryKey[2] === "links" });
+    },
   });
 }
 

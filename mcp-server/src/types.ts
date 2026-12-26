@@ -53,6 +53,8 @@ export interface Review {
   summary: string | null;
   score: number | null;
   created_at: string;
+  /** 'devdigest' or absent = our own agents; any other value = imported external review. */
+  source?: string;
   findings: Finding[];
 }
 

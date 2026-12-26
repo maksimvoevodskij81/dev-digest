@@ -129,7 +129,14 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       const reviewRows = await container.db
         .select({ prId: t.reviews.prId, score: t.reviews.score })
         .from(t.reviews)
-        .where(and(inArray(t.reviews.prId, prIds), eq(t.reviews.kind, 'review')))
+        .where(
+          and(
+            inArray(t.reviews.prId, prIds),
+            eq(t.reviews.kind, 'review'),
+            // An imported review has no score; it must not blank the list score.
+            eq(t.reviews.source, 'devdigest'),
+          ),
+        )
         .orderBy(desc(t.reviews.createdAt));
       // Rows are newest-first → first seen per PR is the latest review.
       for (const rv of reviewRows) {

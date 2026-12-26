@@ -29,12 +29,21 @@ flowchart TD
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config)"]
   SETTINGS["/settings/:section<br/>API keys · models"]
+  MASON["/mason<br/>board"] --> MTICKET["/mason/tickets/[key]<br/>ticket"]
+  MASON --> MINBOX["/mason/inbox<br/>inbox"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
   AGENTS -->|"/agents · /agents/:id"| API
   SETTINGS -->|"/settings · /providers"| API
+  MASON -->|"GET /mason/board"| API
+  MTICKET -->|"GET /mason/tickets/:key"| API
+  MINBOX -->|"GET /mason/inbox"| API
 ```
+
+Mason pages (`/mason`, `/mason/tickets/[key]`, `/mason/inbox`) are read only. They need the server to find a
+flow-engine CLI with `status --json` / `inbox --json`; `FLOW_ENGINE` is read when the server starts (restart after
+a change). The CLI gets an allowlisted env only (no keys or tokens).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

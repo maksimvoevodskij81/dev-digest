@@ -49,6 +49,8 @@ const EnvSchema = z.object({
    * keys and clones.
    */
   DEVDIGEST_HOME: z.string().optional(),
+  /** Path to the flow-engine CLI (Mason cockpit). Read once at start; no UI setting. */
+  FLOW_ENGINE: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -92,6 +94,8 @@ export type AppConfig = {
   externalFetchEnabled: boolean;
   /** Project-context document roots (globs). `null` -> DEFAULT_PROJECT_CONTEXT_ROOTS. */
   projectContextRoots: string[] | null;
+  /** Mason CLI path from env FLOW_ENGINE; null/undefined -> adapter default. */
+  masonCliPath?: string | null;
 };
 
 const RootsSchema = z.array(z.string().min(1)).min(1);
@@ -146,5 +150,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
     externalFetchEnabled: parsed.INTENT_EXTERNAL_FETCH_ENABLED !== 'false',
     projectContextRoots: parseProjectContextRoots(parsed.PROJECT_CONTEXT_ROOTS),
+    masonCliPath: parsed.FLOW_ENGINE || null,
   };
 }

@@ -33,6 +33,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
+import type { MasonCli, MasonReadCommand } from '@devdigest/shared/contracts/mason.js';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import type {
   GitHubActionsClient,
@@ -176,8 +177,12 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** listAllReviewComments throws this. */
+  listCommentsError?: Error;
+  /** listAllReviewComments reports truncated: true. */
+  truncated?: boolean;
   /** Result of getRepoFork (default: not a fork). */
-  repoFork?: { fork: boolean; parentOwner: string | null };
+  repoFork?: { fork: boolean; parentOwner: string | null; sourceOwner?: string | null };
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -185,6 +190,8 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  public listCommentsCalls = 0;
+  public listCommentsOpts: { limit?: number; isRetryable?: (err: unknown) => boolean }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -247,6 +254,22 @@ export class MockGitHubClient implements GitHubClient {
     return this.opts.comments ?? [];
   }
 
+  async listAllReviewComments(
+    _repo: RepoRef,
+    _n: number,
+    opts: { limit?: number; isRetryable?: (err: unknown) => boolean } = {},
+  ): Promise<{ comments: PrReviewComment[]; truncated: boolean }> {
+    this.listCommentsCalls++;
+    this.listCommentsOpts.push(opts);
+    if (this.opts.listCommentsError) throw this.opts.listCommentsError;
+    const all = this.opts.comments ?? [];
+    const limit = opts.limit ?? 500;
+    return {
+      comments: all.slice(0, limit),
+      truncated: (this.opts.truncated ?? false) || all.length > limit,
+    };
+  }
+
   async createReviewComment(
     _repo: RepoRef,
     _n: number,
@@ -287,8 +310,13 @@ export class MockGitHubClient implements GitHubClient {
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
   }
 
-  async getRepoFork(_repo: RepoRef): Promise<{ fork: boolean; parentOwner: string | null }> {
-    return this.opts.repoFork ?? { fork: false, parentOwner: null };
+  async getRepoFork(
+    _repo: RepoRef,
+  ): Promise<{ fork: boolean; parentOwner: string | null; sourceOwner: string | null }> {
+    const r = this.opts.repoFork;
+    return r
+      ? { fork: r.fork, parentOwner: r.parentOwner, sourceOwner: r.sourceOwner ?? null }
+      : { fork: false, parentOwner: null, sourceOwner: null };
   }
 
   async currentLogin(): Promise<string> {
@@ -442,5 +470,27 @@ export class MockGitHubActionsClient implements GitHubActionsClient {
   async listPullCommitShas(repo: ActionsRepoRef, prNumber: number) {
     this.calls.push({ method: 'listPullCommitShas', args: [repo, prNumber] });
     return this.commits[prNumber] ?? [];
+  }
+}
+
+export interface MockMasonCliOptions {
+  status?: unknown;
+  inbox?: unknown;
+  /** Keyed by ticket key. A value that is an `Error` is thrown. */
+  explain?: Record<string, unknown>;
+}
+
+export class MockMasonCli implements MasonCli {
+  calls: MasonReadCommand[] = [];
+  constructor(private opts: MockMasonCliOptions = {}) {}
+  async read(cmd: MasonReadCommand): Promise<unknown> {
+    this.calls.push(cmd);
+    let value: unknown;
+    if (cmd.cmd === 'status') value = this.opts.status;
+    else if (cmd.cmd === 'inbox') value = this.opts.inbox;
+    else value = this.opts.explain?.[cmd.key];
+    if (value === undefined) throw new Error(`MockMasonCli: no canned value for ${cmd.cmd}`);
+    if (value instanceof Error) throw value;
+    return value;
   }
 }

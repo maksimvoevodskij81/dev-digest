@@ -10,3 +10,5 @@ export const SEV_COLOR: Record<string, string> = {
 
 /** Fallback colour for an unknown severity. */
 export const SEV_COLOR_FALLBACK = "var(--text-muted)";
+
+/** Text of the "already made from this finding" chips (no messages file is owned by this task). */

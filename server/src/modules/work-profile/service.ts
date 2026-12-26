@@ -61,12 +61,27 @@ export class WorkProfileService {
     const found = missing.length
       ? await this.repo.forkInfo(workspaceId, missing.map((s) => s.fullName))
       : [];
-    const byName = new Map(found.map((r) => [r.fullName, r]));
-    const filled = subjects.map((s) => {
-      if (s.forkCheck !== undefined) return s;
-      const row = byName.get(s.fullName);
-      // Not found in the DB: forkCheck stays undefined -> work with a reason (fail safe).
-      return row ? { ...s, forkParentOwner: row.forkParentOwner, forkCheck: row.forkCheck } : s;
+    // Rows by lowercase name; two rows may differ only by case, so keep all and let every one count
+    // (the strictest wins in combineProfiles).
+    const byName = new Map<string, typeof found>();
+    for (const r of found) {
+      const k = r.fullName.toLowerCase();
+      byName.set(k, [...(byName.get(k) ?? []), r]);
+    }
+    const filled = subjects.flatMap((s) => {
+      if (s.forkCheck !== undefined) return [s];
+      const rows = byName.get(s.fullName.toLowerCase());
+      if (rows) {
+        return rows.map((row) => ({
+          ...s,
+          forkParentOwner: row.forkParentOwner,
+          forkSourceOwner: row.forkSourceOwner,
+          forkCheck: row.forkCheck,
+        }));
+      }
+      // Not found in the DB: a PR-body reference counts as not a fork (AC-2c); a studio repo stays
+      // undefined -> work with a reason (fail safe).
+      return [s.ref ? { ...s, forkCheck: 'not_fork' as const } : s];
     });
     return combineProfiles(filled.map((s) => classifyRepo(s, owners)));
   }

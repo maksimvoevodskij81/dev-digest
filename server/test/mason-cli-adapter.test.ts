@@ -1,0 +1,341 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { ProcessMasonCli, killAllMasonChildren } from '../src/adapters/mason/index.js';
+import { DEFAULT_CLI_PATH } from '../src/adapters/mason/constants.js';
+import { MockMasonCli } from '../src/adapters/mocks.js';
+import { loadConfig } from '../src/platform/config.js';
+import { MasonCliError } from '../src/platform/mason-errors.js';
+import { NotFoundError, ValidationError } from '../src/platform/errors.js';
+import { FakeCliDir } from './helpers/mason-fake-cli.js';
+
+const posix = process.platform !== 'win32';
+
+/** Run `fn`, return the thrown value (fails if nothing is thrown). */
+async function thrown(fn: () => Promise<unknown>): Promise<any> {
+  try {
+    await fn();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('expected a throw');
+}
+
+const lines = (file: string): string[] =>
+  existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+
+describe.skipIf(!posix)('ProcessMasonCli', () => {
+  let fake: FakeCliDir;
+  beforeEach(() => {
+    fake = new FakeCliDir();
+  });
+  afterEach(() => fake.cleanup());
+
+  const make = (cli: string, extra: Record<string, unknown> = {}, env: NodeJS.ProcessEnv = {}) =>
+    new ProcessMasonCli({
+      cliPath: cli,
+      baseEnv: { PATH: process.env.PATH, FLOW_HOME: fake.home, ...env },
+      ...extra,
+    });
+
+  describe('argv', () => {
+    it('runs from a path with spaces and ; as one argv entry', async () => {
+      mkdirSync(join(fake.root, 'a b;c'));
+      const argsFile = join(fake.root, 'args');
+      const cli = fake.script(
+        join('a b;c', 'flow-engine'),
+        `for a in "$@"; do echo "$a" >> '${argsFile}'; done\necho '{"ok":true}'`,
+      );
+      const res = await make(cli).read({ cmd: 'status' });
+      // The command ran and nothing after the ';' was executed as a shell command.
+      expect(res).toEqual({ ok: true });
+      expect(lines(argsFile)).toEqual(['status', '--json']);
+    });
+
+    it('builds the exact argv for status, inbox and explain', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      const adapter = make(cli);
+      await adapter.read({ cmd: 'status' });
+      await adapter.read({ cmd: 'inbox' });
+      await adapter.read({ cmd: 'explain', key: 'ABC-1' });
+      // Each call is only the read verb plus --json (never --dry-run, never a write verb).
+      expect(lines(argsFile)).toEqual([
+        'status', '--json', 'inbox', '--json', 'explain', 'ABC-1', '--json',
+      ]);
+    });
+
+    it('cannot run approve (runtime guard on a cast)', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      const err = await thrown(() => make(cli).read({ cmd: 'approve', key: 'ABC-1' } as never));
+      // An unknown verb is refused with 422 and the CLI is never started.
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(lines(argsFile)).toEqual([]);
+    });
+
+    it('refuses a bad key with 422 before spawning', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-1; rm -rf' }));
+      // Key regex fails: validation error and the fake CLI log stays empty.
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.statusCode).toBe(422);
+      expect(lines(argsFile)).toEqual([]);
+    });
+  });
+
+  describe('environment', () => {
+    it('passes only the allowlist plus FLOW_HOME', async () => {
+      const envFile = join(fake.root, 'env');
+      const cli = fake.script('fe', `env > '${envFile}'\necho '{}'`);
+      const allowed = {
+        PATH: process.env.PATH,
+        HOME: '/home/u',
+        LANG: 'C',
+        LC_ALL: 'C',
+        REPOS_ROOT: '/repos',
+        FLOW_FOO: 'bar',
+        FLOW_HOME: fake.home,
+      };
+      const adapter = new ProcessMasonCli({
+        cliPath: cli,
+        baseEnv: {
+          ...allowed,
+          ANTHROPIC_API_KEY: 'fake',
+          GITHUB_TOKEN: 'fake',
+          DATABASE_URL: 'x',
+          FLOW_DRY_RUN: '1',
+        },
+      });
+      await adapter.read({ cmd: 'status' });
+      const seen: Record<string, string> = {};
+      for (const l of lines(envFile)) {
+        const i = l.indexOf('=');
+        seen[l.slice(0, i)] = l.slice(i + 1);
+      }
+      for (const shellAdded of ['PWD', 'OLDPWD', 'SHLVL', '_']) delete seen[shellAdded];
+      // The four forbidden names never reach the CLI.
+      for (const bad of ['ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'DATABASE_URL', 'FLOW_DRY_RUN']) {
+        expect(seen).not.toHaveProperty(bad);
+      }
+      // What the CLI sees is exactly the allowlisted subset plus FLOW_HOME.
+      expect(seen).toEqual(allowed);
+    });
+
+    it('defaults FLOW_HOME when the base env has none', async () => {
+      const envFile = join(fake.root, 'env');
+      const cli = fake.script('fe', `echo "$FLOW_HOME" > '${envFile}'\necho '{}'`);
+      const adapter = new ProcessMasonCli({ cliPath: cli, baseEnv: { PATH: process.env.PATH } });
+      // The default home may not exist on this machine: both outcomes are valid, never a crash.
+      const err = await thrown(async () => {
+        await adapter.read({ cmd: 'status' });
+        throw new Error('ok');
+      });
+      if (err instanceof MasonCliError) expect(err.code).toBe('MASON_HOME_MISSING');
+      else expect(lines(envFile)[0]).toBe(join(homedir(), 'flow'));
+    });
+  });
+
+  describe('config', () => {
+    it('reads FLOW_ENGINE once; empty or unset means the default path', () => {
+      // Env value is carried into the config as is.
+      expect(loadConfig({ FLOW_ENGINE: '/x/y' }).masonCliPath).toBe('/x/y');
+      // An empty value counts as unset.
+      expect(loadConfig({ FLOW_ENGINE: '' }).masonCliPath ?? DEFAULT_CLI_PATH).toBe(DEFAULT_CLI_PATH);
+      expect(loadConfig({}).masonCliPath ?? DEFAULT_CLI_PATH).toBe(DEFAULT_CLI_PATH);
+    });
+  });
+
+  describe('install and home checks', () => {
+    it('missing file, non-executable file and directory -> MASON_NOT_INSTALLED', async () => {
+      const dir = join(fake.root, 'adir');
+      mkdirSync(dir, { mode: 0o755 });
+      const plain = fake.script('plain', 'echo {}', 0o644);
+      for (const p of [join(fake.root, 'nope'), plain, dir]) {
+        const err = await thrown(() => make(p).read({ cmd: 'status' }));
+        // Each is refused with the install code and the path in details.
+        expect(err).toBeInstanceOf(MasonCliError);
+        expect(err.code).toBe('MASON_NOT_INSTALLED');
+        expect(err.details.cliPath).toBe(p);
+      }
+    });
+
+    it('missing home -> MASON_HOME_MISSING', async () => {
+      const { cli } = fake.logging('fe');
+      const adapter = new ProcessMasonCli({
+        cliPath: cli,
+        baseEnv: { PATH: process.env.PATH, FLOW_HOME: join(fake.root, 'no-home') },
+      });
+      const err = await thrown(() => adapter.read({ cmd: 'status' }));
+      // The home folder does not exist: dedicated code.
+      expect(err.code).toBe('MASON_HOME_MISSING');
+    });
+  });
+
+  describe('exit codes', () => {
+    it('finds "no such ticket:" on its own line after a warning line', async () => {
+      const cli = fake.script('fe', 'echo "warn: stale cache" >&2\necho "no such ticket: ABC-9" >&2\nexit 2');
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
+      // A warning before the message must not turn the 404 into a 502.
+      expect(err).toBeInstanceOf(NotFoundError);
+    });
+
+    it('does not treat "no such ticket:" in the middle of a line as a 404', async () => {
+      const cli = fake.script('fe', 'echo "oops no such ticket: ABC-9" >&2\nexit 2');
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
+      // Only a line that starts with the message counts.
+      expect(err.code).toBe('MASON_CLI_ERROR');
+    });
+
+    it('exit 2 + "no such ticket:" -> 404', async () => {
+      const cli = fake.script('fe', 'echo "no such ticket: ABC-9" >&2\nexit 2');
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
+      // The CLI says the ticket is unknown: NotFoundError (404).
+      expect(err).toBeInstanceOf(NotFoundError);
+      expect(err.statusCode).toBe(404);
+    });
+
+    it('exit 2 with other text -> MASON_CLI_ERROR, home shown as ~', async () => {
+      const cli = fake.script('fe', `echo "bad record at ${homedir()}/flow/x.json" >&2\nexit 2`);
+      const err = await thrown(() => make(cli).read({ cmd: 'explain', key: 'ABC-9' }));
+      // Not the "no such ticket" text: generic CLI error; absolute home path is masked.
+      expect(err.code).toBe('MASON_CLI_ERROR');
+      expect(err.details.exitCode).toBe(2);
+      expect(err.message).toContain('~/flow/x.json');
+      expect(err.message).not.toContain(homedir());
+    });
+
+    it('exit 3 -> MASON_BUSY (409)', async () => {
+      const cli = fake.script('fe', 'exit 3');
+      const err = await thrown(() => make(cli).read({ cmd: 'status' }));
+      // Exit 3 means the engine is busy.
+      expect(err.code).toBe('MASON_BUSY');
+      expect(err.statusCode).toBe(409);
+    });
+
+    it('keeps a fake token in stderr out of message and details', async () => {
+      const token = 'ghp_' + 'a'.repeat(30);
+      const cli = fake.script('fe', `echo "auth failed ${token}" >&2\nexit 1`);
+      const err = await thrown(() => make(cli).read({ cmd: 'status' }));
+      // The secret is redacted everywhere the browser could see it.
+      expect(JSON.stringify({ m: err.message, d: err.details })).not.toContain(token);
+    });
+  });
+
+  describe('output', () => {
+    it('garbage stdout -> MASON_BAD_OUTPUT with a short excerpt and the update hint', async () => {
+      const cli = fake.script('fe', `head -c 2000 /dev/zero | tr '\\0' 'x'`);
+      const err = await thrown(() => make(cli).read({ cmd: 'status' }));
+      // Not JSON: bad output, excerpt capped at 300, hint present.
+      expect(err.code).toBe('MASON_BAD_OUTPUT');
+      expect(err.details.excerpt.length).toBeLessThanOrEqual(300);
+      expect(err.message).toContain('update flow-engine');
+    });
+
+    it('5 MiB stdout -> MASON_BAD_OUTPUT', async () => {
+      const cli = fake.script('fe', `head -c 5242880 /dev/zero | tr '\\0' 'a'`);
+      const err = await thrown(() => make(cli).read({ cmd: 'status' }));
+      // Over the 4 MiB cap: killed and refused.
+      expect(err.code).toBe('MASON_BAD_OUTPUT');
+    });
+  });
+
+  describe('timeout and concurrency', () => {
+    it('timeout kills the whole process group', async () => {
+      const pidFile = join(fake.root, 'pid');
+      const cli = fake.script('fe', `sleep 30 &\necho $! > '${pidFile}'\nwait`);
+      const err = await thrown(() => make(cli, { timeoutMs: 300 }).read({ cmd: 'status' }));
+      // Timeout code, and the grandchild `sleep` is dead too.
+      expect(err.code).toBe('MASON_TIMEOUT');
+      const pid = Number(lines(pidFile)[0]);
+      expect(pid).toBeGreaterThan(0);
+      let alive = true;
+      for (let i = 0; i < 20 && alive; i++) {
+        try {
+          process.kill(pid, 0);
+          await new Promise((r) => setTimeout(r, 50));
+        } catch {
+          alive = false;
+        }
+      }
+      expect(alive).toBe(false);
+    });
+
+    it('timeout clock starts at spawn, not while queued', async () => {
+      const cli = fake.script('fe', `sleep 0.3\necho '{"ok":1}'`);
+      const adapter = make(cli, { timeoutMs: 500 });
+      const results = await Promise.all(
+        [1, 2, 3].map(() => adapter.read({ cmd: 'status' })),
+      );
+      // The third read waits ~300 ms for a slot, then runs 300 ms (600 > the 500 ms timeout): it still succeeds.
+      expect(results).toEqual([{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
+    });
+
+    it('runs at most 2 reads at once', async () => {
+      const log = join(fake.root, 'markers');
+      const cli = fake.script('fe', `echo start >> '${log}'\nsleep 0.2\necho end >> '${log}'\necho '{}'`);
+      const adapter = make(cli);
+      await Promise.all([1, 2, 3, 4, 5].map(() => adapter.read({ cmd: 'status' })));
+      let cur = 0;
+      let max = 0;
+      for (const m of lines(log)) {
+        cur += m === 'start' ? 1 : -1;
+        max = Math.max(max, cur);
+      }
+      // All 5 ran, never more than 2 at the same time.
+      expect(lines(log).filter((m) => m === 'start')).toHaveLength(5);
+      expect(max).toBeLessThanOrEqual(2);
+    });
+
+
+    it('a queued read that waits too long fails with MASON_BUSY and never spawns', async () => {
+      const log = join(fake.root, 'spawns');
+      const cli = fake.script('fe', `echo run >> '${log}'\nsleep 0.6\necho '{}'`);
+      const adapter = make(cli, { maxConcurrent: 1, queueTimeoutMs: 150 });
+      const first = adapter.read({ cmd: 'status' });
+      const second = thrown(() => adapter.read({ cmd: 'status' }));
+      // The waiter gave up after 150 ms: busy error (409).
+      expect((await second).code).toBe('MASON_BUSY');
+      await first;
+      // Give a wrongly kept waiter time to spawn; only the first read ever started the CLI.
+      await new Promise((r) => setTimeout(r, 100));
+      expect(lines(log)).toHaveLength(1);
+      // The slot is free again for a later read.
+      expect(await adapter.read({ cmd: 'status' })).toEqual({});
+    });
+  });
+
+  describe('shutdown', () => {
+    it('killAllMasonChildren kills the live process group', async () => {
+      const pidFile = join(fake.root, 'pid');
+      const cli = fake.script('fe', `echo $$ > '${pidFile}'\nsleep 30`);
+      const read = thrown(() => make(cli, { timeoutMs: 10_000 }).read({ cmd: 'status' }));
+      for (let i = 0; i < 100 && lines(pidFile).length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+      killAllMasonChildren();
+      // The read ends at once (not after 10 s) with a CLI error.
+      expect((await read).code).toBe('MASON_CLI_ERROR');
+      const pid = Number(lines(pidFile)[0]);
+      let alive = true;
+      for (let i = 0; i < 20 && alive; i++) {
+        try {
+          process.kill(pid, 0);
+          await new Promise((r) => setTimeout(r, 50));
+        } catch {
+          alive = false;
+        }
+      }
+      // The CLI process is gone.
+      expect(alive).toBe(false);
+    });
+  });
+});
+
+describe('MockMasonCli', () => {
+  it('records calls and throws Error values', async () => {
+    const mock = new MockMasonCli({ status: { tickets: [] }, explain: { 'ABC-1': new Error('boom') } });
+    // A plain value is returned and the call is recorded.
+    expect(await mock.read({ cmd: 'status' })).toEqual({ tickets: [] });
+    // An Error value is thrown.
+    await expect(mock.read({ cmd: 'explain', key: 'ABC-1' })).rejects.toThrow('boom');
+    expect(mock.calls).toEqual([{ cmd: 'status' }, { cmd: 'explain', key: 'ABC-1' }]);
+  });
+});

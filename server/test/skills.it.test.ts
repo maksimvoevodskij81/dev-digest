@@ -164,6 +164,17 @@ d('skills (Postgres)', () => {
     expect((await create('Not Kebab')).statusCode).toBe(422);
   });
 
+  it('PUT with only expected_version or an unchanged body returns the skill (no empty UPDATE, no 500)', async () => {
+    const created = (await create('noop-update-skill', 'same body')).json();
+    const a = await app.inject({ method: 'PUT', url: `/skills/${created.id}`, payload: { expected_version: 1 } });
+    // expected: nothing to write, the existing skill comes back unchanged
+    expect(a.statusCode).toBe(200);
+    expect(a.json()).toMatchObject({ id: created.id, version: 1, body: 'same body' });
+    const b = await app.inject({ method: 'PUT', url: `/skills/${created.id}`, payload: { body: 'same body' } });
+    expect(b.statusCode).toBe(200);
+    expect(b.json()).toMatchObject({ version: 1 });
+  });
+
   it('PUT body → v2 row; metadata-only keeps v2; versions newest first; restore v1 → v3', async () => {
     const id = (await create('versioned-skill', 'body one')).json().id as string;
 

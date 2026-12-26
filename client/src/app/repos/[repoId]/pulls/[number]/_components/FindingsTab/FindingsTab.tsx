@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { Icon, Badge, Button, SectionLabel, EmptyState } from "@devdigest/ui";
+import { useTranslations } from "next-intl";
+import { Icon, Badge, Button, SectionLabel } from "@devdigest/ui";
+import { useImportComments } from "@/lib/hooks/external-findings";
 import { RunStatus } from "../RunStatus";
 import { RunHistory } from "../RunHistory/RunHistory";
-import { ReviewRunAccordion } from "../ReviewRunAccordion";
+import { SourceGroups } from "../SourceGroups";
 import { s } from "./styles";
 import type { FindingRecord, ReviewRecord, RunSummary, PrCommit } from "@devdigest/shared";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -41,6 +43,10 @@ export function FindingsTab({
   onDelete,
   onRunDone,
 }: FindingsTabProps) {
+  const te = useTranslations("externalFindings.tab");
+  const importComments = useImportComments(prId);
+  const { mutate: runImport } = importComments;
+  const handleImport = useCallback(() => runImport(), [runImport]);
   const handleCancelAll = useCallback(() => {
     liveRunIds.forEach((id) => cancelMutation.mutate(id));
   }, [liveRunIds, cancelMutation]);
@@ -140,32 +146,23 @@ export function FindingsTab({
 
       <SectionLabel
         icon="AlertOctagon"
-        right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>grouped by run · newest first</span>}
+        right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>{te("groupedHint")}</span>}
       >
-        Review runs
+        {te("reviewRuns")}
       </SectionLabel>
-      {runs.length === 0 ? (
-        reviewRunning || liveRunIds.length > 0 ? null : (
-          <EmptyState
-            icon="Sparkles"
-            title="No findings yet"
-            body="Run a review to generate findings. Use Run Review ▾ above (run all enabled agents or a specific one)."
-          />
-        )
-      ) : (
-        prId &&
-        runs.map((review, i) => (
-          <ReviewRunAccordion
-            key={review.id}
-            review={review}
-            prId={prId}
-            defaultOpen={i === 0}
-            repoFullName={repoFullName}
-            headSha={headSha}
-            targetRunId={target?.runId ?? null}
-            targetNonce={target?.n ?? 0}
-          />
-        ))
+      {prId && (
+        <SourceGroups
+          reviews={runs}
+          prId={prId}
+          repoFullName={repoFullName}
+          headSha={headSha}
+          agentRunning={reviewRunning || liveRunIds.length > 0}
+          targetRunId={target?.runId ?? null}
+          targetNonce={target?.n ?? 0}
+          importPending={importComments.isPending}
+          importError={importComments.isError ? importComments.error.message : null}
+          onImport={handleImport}
+        />
       )}
     </section>
   );

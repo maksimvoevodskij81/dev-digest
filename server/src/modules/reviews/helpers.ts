@@ -3,6 +3,7 @@
  * their arguments — no DB / network / `this`).
  */
 import type { Finding, WorkProfile } from '@devdigest/shared';
+import type { ExternalFindingFlags } from '@devdigest/shared/contracts/external-findings.js';
 import type { LlmRoute } from '../work-profile/helpers.js';
 import type { FindingRow, PullRow, ReviewRow } from './repository.js';
 
@@ -59,6 +60,12 @@ export interface ReviewDtoFinding extends Finding {
   review_id: string;
   accepted_at: string | null;
   dismissed_at: string | null;
+  /** 'devdigest' for agent findings, else the source label (copilot, aikido, ...). */
+  source: string;
+  external_id: number | null;
+  html_url: string | null;
+  author: string | null;
+  flags: ExternalFindingFlags;
 }
 
 export interface ReviewDto {
@@ -72,6 +79,7 @@ export interface ReviewDto {
   summary: string | null;
   score: number | null;
   model: string | null;
+  source: string;
   grounding?: string | null;
   created_at: string;
   findings: ReviewDtoFinding[];
@@ -95,6 +103,16 @@ export function findingRowToDto(row: FindingRow): ReviewDtoFinding {
     review_id: row.reviewId,
     accepted_at: row.acceptedAt?.toISOString() ?? null,
     dismissed_at: row.dismissedAt?.toISOString() ?? null,
+    source: row.source ?? 'devdigest',
+    external_id: row.externalId ?? null,
+    html_url: row.htmlUrl ?? null,
+    author: row.author ?? null,
+    flags: {
+      edited: row.edited ?? false,
+      outdated: row.outdated ?? false,
+      deleted_on_github: row.deletedOnGithub ?? false,
+      body_cut: row.bodyCut ?? false,
+    },
   };
 }
 
@@ -114,6 +132,7 @@ export function reviewToDto(
     summary: review.summary,
     score: review.score,
     model: review.model,
+    source: review.source ?? 'devdigest',
     created_at: review.createdAt.toISOString(),
     findings: findings.map(findingRowToDto),
   };

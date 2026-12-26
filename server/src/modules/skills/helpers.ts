@@ -47,7 +47,47 @@ export function toSkillVersionDto(row: SkillVersionRow, currentVersion: number):
     body: row.body,
     created_at: row.createdAt.toISOString(),
     current: row.version === currentVersion,
+    change_note: row.changeNote ?? null,
   };
+}
+
+// ---- add-to-skill draft (AC-71) ----------------------------------------------
+
+export const SKILL_DRAFT_RATIONALE_MAX = 1500;
+
+export interface SkillDraftFinding {
+  id: string;
+  title: string;
+  rationale: string;
+  file: string;
+  startLine: number;
+  source: string;
+  htmlUrl: string | null;
+}
+
+export function findingChangeNote(finding: { id: string; source: string }): string {
+  return `From finding ${finding.id} (source: ${finding.source})`;
+}
+
+/**
+ * Text the owner edits before saving it into a skill. Pure: no LLM, no write.
+ * Everything is plain text (markdown the owner can edit); the rationale is cut
+ * to 1,500 chars; the link is kept only for an https://github.com/ URL.
+ */
+export function buildFindingSkillDraft(f: SkillDraftFinding): { text: string; change_note: string } {
+  const rationale = f.rationale.trim();
+  const cut =
+    rationale.length > SKILL_DRAFT_RATIONALE_MAX
+      ? `${rationale.slice(0, SKILL_DRAFT_RATIONALE_MAX)}...`
+      : rationale;
+  const lines = [
+    `- ${f.title.trim()}`,
+    `  Where: ${f.file}:${f.startLine}`,
+    `  Source: ${f.source}`,
+  ];
+  if (f.htmlUrl && f.htmlUrl.startsWith('https://github.com/')) lines.push(`  Link: ${f.htmlUrl}`);
+  if (cut) lines.push(`  Why: ${cut.replace(/\r?\n/g, '\n       ')}`);
+  return { text: lines.join('\n'), change_note: findingChangeNote(f) };
 }
 
 // ---- version rule (R2) -----------------------------------------------------

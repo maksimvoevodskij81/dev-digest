@@ -1,0 +1,143 @@
+import { describe, it, expect } from 'vitest';
+import {
+  MasonBoard,
+  MasonTicket,
+  MasonInbox,
+  MasonInboxList,
+  MasonErrorCode,
+  MASON_KEY_RE,
+  MASON_ITEM_ID_RE,
+} from '../src/vendor/shared/contracts/mason.js';
+
+const tokens = { input: 10, output: 2, cacheRead: 50, cacheWrite: 8 };
+
+const explain = () => ({
+  schema: 'explain.v1',
+  key: 'ABC-1',
+  kind: 'feature',
+  route: 'default',
+  stage: 'build',
+  stages: ['refine', 'plan', 'build'],
+  park: null,
+  children: [
+    { id: 'c1', repo: 'org/a', title: 'First', status: 'merged', pr: 12, dependsOn: [] },
+    { id: 'c2', repo: 'org/b', title: 'Second', status: 'todo', pr: null, dependsOn: ['c1'] },
+  ],
+  open: [
+    {
+      id: 'ABC-1-1',
+      kind: 'question',
+      child: null,
+      title: 'Which way?',
+      createdAt: '2026-12-20T10:00:00Z',
+      files: ['a.md'],
+      choices: ['approve', 'reject'],
+      depth: 'deep',
+    },
+  ],
+  decidedNotHandled: ['ABC-1-0'],
+  tokens,
+  traps: [
+    { code: 'RUN_TO_APPLY', say: 'run it' },
+    { code: 'LOCKED', command: 'run ABC-1', say: 'busy', fix: 'wait' },
+  ],
+  next: { command: 'run ABC-1', paid: true, why: 'continue' },
+});
+
+describe('mason contract', () => {
+  it('parses a status board with two tickets and one skipped', () => {
+    // Expect: both tickets and the skipped entry survive the parse.
+    const board = MasonBoard.parse({
+      tickets: [
+        { key: 'ABC-1', kind: 'feature', stage: 'build', park: null, openItems: 1, tokens, costUsd: 0.5 },
+        { key: 'ABC-2', kind: 'bug', stage: 'plan', park: 'waiting', openItems: 0, tokens, costUsd: 0 },
+      ],
+      skipped: [{ key: 'ABC-3', reason: 'old-flow' }],
+    });
+    expect(board.tickets).toHaveLength(2);
+    expect(board.skipped).toEqual([{ key: 'ABC-3', reason: 'old-flow' }]);
+  });
+
+  it('accepts null tokens and costUsd on a board item (spec shape)', () => {
+    // Expect: null is allowed for both fields.
+    const r = MasonBoard.safeParse({
+      tickets: [{ key: 'ABC-1', kind: 'k', stage: 's', park: null, openItems: 0, tokens: null, costUsd: null }],
+      skipped: [],
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it('parses explain.v1 with children, open items, traps and next', () => {
+    // Expect: pr null and a number both work, child null works, next object works.
+    const t = MasonTicket.parse(explain());
+    expect(t.children.map((c) => c.pr)).toEqual([12, null]);
+    expect(t.open[0]?.child).toBeNull();
+    expect(t.traps[0]?.command).toBeUndefined();
+    expect(t.traps[1]?.fix).toBe('wait');
+    expect(t.next?.paid).toBe(true);
+  });
+
+  it('parses explain.v1 with next null and no route', () => {
+    // Expect: next null and a missing optional route are fine.
+    const { route: _route, ...rest } = explain();
+    const t = MasonTicket.parse({ ...rest, next: null });
+    expect(t.next).toBeNull();
+    expect(t.route).toBeUndefined();
+  });
+
+  it('ignores unknown fields, also inside a child, an open item and a trap', () => {
+    // Expect: parse succeeds and the extra keys are stripped everywhere.
+    const raw = explain() as Record<string, any>;
+    raw.extra = 1;
+    raw.children[0].extra = 1;
+    raw.open[0].extra = 1;
+    raw.traps[0].extra = 1;
+    const t = MasonTicket.parse(raw) as Record<string, any>;
+    expect(t.extra).toBeUndefined();
+    expect(t.children[0].extra).toBeUndefined();
+    expect(t.open[0].extra).toBeUndefined();
+    expect(t.traps[0].extra).toBeUndefined();
+  });
+
+  it('accepts a new enum value such as stage "future-stage"', () => {
+    // Expect: enums are plain strings, so a new value does not break parsing.
+    const r = MasonTicket.safeParse({ ...explain(), stage: 'future-stage' });
+    expect(r.success).toBe(true);
+  });
+
+  it('rejects schema explain.v2', () => {
+    // Expect: only the explain.v1 literal parses.
+    expect(MasonTicket.safeParse({ ...explain(), schema: 'explain.v2' }).success).toBe(false);
+  });
+
+  it('parses the inbox list and the enriched inbox', () => {
+    // Expect: the CLI shape has 5 fields; the DTO adds files, choices, depth.
+    const item = { id: 'ABC-1-1', ticket: 'ABC-1', kind: 'question', title: 't', createdAt: '2026-12-20' };
+    expect(MasonInboxList.safeParse({ items: [item] }).success).toBe(true);
+    expect(
+      MasonInbox.safeParse({ items: [{ ...item, files: [], choices: ['approve'], depth: 'short' }] }).success,
+    ).toBe(true);
+    expect(MasonInbox.safeParse({ items: [item] }).success).toBe(false);
+  });
+
+  it('lists all 9 error codes', () => {
+    // Expect: the enum has exactly the 9 codes of the spec.
+    expect(MasonErrorCode.options).toHaveLength(9);
+  });
+
+  it('MASON_KEY_RE accepts ABC-123 and rejects unsafe values', () => {
+    // Expect: only a clean KEY passes; trailing newline and shell text fail.
+    expect(MASON_KEY_RE.test('ABC-123')).toBe(true);
+    for (const bad of ['abc-1', 'ABC-1; rm -rf', 'ABC-1\n', '../x']) {
+      expect(MASON_KEY_RE.test(bad)).toBe(false);
+    }
+  });
+
+  it('MASON_ITEM_ID_RE accepts ABC-1-12 and rejects 41 chars and spaces', () => {
+    // Expect: 40 chars max, letters digits and dash only.
+    expect(MASON_ITEM_ID_RE.test('ABC-1-12')).toBe(true);
+    expect(MASON_ITEM_ID_RE.test('a'.repeat(40))).toBe(true);
+    expect(MASON_ITEM_ID_RE.test('a'.repeat(41))).toBe(false);
+    expect(MASON_ITEM_ID_RE.test('a b')).toBe(false);
+  });
+});
