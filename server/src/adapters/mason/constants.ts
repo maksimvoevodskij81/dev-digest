@@ -2,6 +2,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export const READ_TIMEOUT_MS = 15_000;
+export const DECIDE_TIMEOUT_MS = 60_000;
+/** End of a run's output kept for the page. */
+export const RUN_TAIL_MAX = 2_000;
 /** Longest a read may wait for a free CLI slot before it fails with MASON_BUSY. */
 export const QUEUE_WAIT_TIMEOUT_MS = 15_000;
 export const MAX_STDOUT_BYTES = 4 * 1024 * 1024;

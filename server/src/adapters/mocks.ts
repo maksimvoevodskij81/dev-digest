@@ -34,7 +34,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
-import type { MasonCli, MasonReadCommand } from '@devdigest/shared/contracts/mason.js';
+import type { MasonCli, MasonReadCommand, MasonRunHandle } from '@devdigest/shared/contracts/mason.js';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import type {
   GitHubActionsClient,
@@ -497,7 +497,28 @@ export interface MockMasonCliOptions {
 
 export class MockMasonCli implements MasonCli {
   calls: MasonReadCommand[] = [];
+  /** Write commands in order, e.g. `approve ABC-1-2`, `run ABC-1`. */
+  writes: string[] = [];
+  /** Runs before each write; throw here to fail it. */
+  onWrite: (cmd: string) => void | Promise<void> = () => {};
+  /** Ends the running `run` with this result. */
+  finishRun: (r: { exitCode: number | null; tail: string }) => void = () => {};
   constructor(private opts: MockMasonCliOptions = {}) {}
+  async decide(itemId: string, reject: boolean): Promise<void> {
+    await this.write(`${reject ? 'reject' : 'approve'} ${itemId}`);
+  }
+
+  async startRun(key: string): Promise<MasonRunHandle> {
+    await this.write(`run ${key}`);
+    const done = new Promise<{ exitCode: number | null; tail: string }>((resolve) => (this.finishRun = resolve));
+    return { done, cancel: () => this.finishRun({ exitCode: null, tail: '' }) };
+  }
+
+  private async write(cmd: string): Promise<void> {
+    this.writes.push(cmd);
+    await this.onWrite(cmd);
+  }
+
   async read(cmd: MasonReadCommand): Promise<unknown> {
     this.calls.push(cmd);
     let value: unknown;

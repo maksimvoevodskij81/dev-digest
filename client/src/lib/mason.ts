@@ -11,6 +11,8 @@ export type MasonErrorKind =
   | "MASON_UNSUPPORTED_SCHEMA"
   | "MASON_BUSY"
   | "MASON_CLI_ERROR"
+  | "MASON_ITEM_CLOSED"
+  | "MASON_WRITES_DISABLED"
   | "not_found"
   | "network_error"
   | "unknown";
@@ -23,6 +25,8 @@ const KNOWN_KINDS: readonly MasonErrorKind[] = [
   "MASON_UNSUPPORTED_SCHEMA",
   "MASON_BUSY",
   "MASON_CLI_ERROR",
+  "MASON_ITEM_CLOSED",
+  "MASON_WRITES_DISABLED",
   "not_found",
   "network_error",
 ];

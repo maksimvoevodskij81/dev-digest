@@ -32,7 +32,7 @@ function redactDto<T>(value: T): T {
 }
 
 /**
- * Read-only Mason cockpit use cases. Talks to the CLI only through the `MasonCli` port.
+ * Mason cockpit reads (the writes are in actions.ts). Talks to the CLI only through the `MasonCli` port.
  * No DB, no writes. One instance per plugin so the 10 s cache is shared.
  */
 export class MasonService {
@@ -69,6 +69,17 @@ export class MasonService {
 
   async getTicket(key: string): Promise<MasonTicket> {
     return redactDto(await this.fetchTicket(key));
+  }
+
+  /** Read past the cache, for a decision. Same redacted text as the pages show. */
+  async getFreshTicket(key: string): Promise<MasonTicket> {
+    this.cache.clear(`explain:${key}:`);
+    return this.getTicket(key);
+  }
+
+  /** Drop everything read before a write. */
+  forget(): void {
+    this.cache.clear();
   }
 
   async getInbox(): Promise<MasonInbox> {

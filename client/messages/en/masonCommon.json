@@ -50,6 +50,45 @@
     "unknown": {
       "title": "Something went wrong",
       "body": "Mason data could not be loaded. Try again."
+    },
+    "itemClosed": {
+      "title": "This item is closed or changed",
+      "body": "Read the ticket again before you decide."
+    },
+    "writesDisabled": {
+      "title": "Buttons are off",
+      "body": "Turn on Approve and Reject on the Mason inbox page."
     }
+  },
+  "decision": {
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveLabel": "Approve {id}",
+    "rejectLabel": "Reject {id}",
+    "approveConfirm": "Approve, the ticket may close",
+    "rejectConfirm": "Reject, the ticket may close",
+    "paid": "Approve or Reject also runs the ticket at once. The run can cost money, push code and write to Jira or GitHub.",
+    "closes": "The run may close {key}. Click again to confirm.",
+    "trap": "Careful: {say}",
+    "running": "This ticket is running now.",
+    "terminal": "{choice}, only in the terminal:",
+    "notStarted": {
+      "closes_ticket": "Saved, but {key} was not run: the run may now close the ticket. Look at its page first.",
+      "state_unknown": "Saved, but {key} was not run: its state could not be read. Look at its page first."
+    }
+  },
+  "run": {
+    "title": "Runs started here",
+    "cancel": "Stop",
+    "exit": "exit code {code}",
+    "state": {
+      "running": "{key} is running",
+      "finished": "{key}: run finished",
+      "failed": "{key}: run failed",
+      "cancelled": "{key}: run stopped"
+    }
+  },
+  "writes": {
+    "label": "Approve and Reject buttons"
   }
 }

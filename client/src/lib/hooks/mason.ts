@@ -1,24 +1,30 @@
-/* hooks/mason.ts — read-only Mason cockpit queries (board, ticket, inbox).
-   Each polls every 30 s, stops polling in the error state, keeps one request in flight
+/* hooks/mason.ts — Mason cockpit queries (board, ticket, inbox, runs) and the decide / cancel actions.
+   Each read polls every 30 s, stops polling in the error state, keeps one request in flight
    and never toasts (the page shows MasonErrorState instead). */
 "use client";
 
-import { useQuery, type Query } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
 import { api } from "../api";
 import {
   MASON_KEY_RE,
   type MasonBoard,
+  type MasonDecision,
+  type MasonDecisionResult,
   type MasonInbox,
+  type MasonRuns,
   type MasonTicket,
 } from "@devdigest/shared/contracts/mason.js";
 
 export const MASON_POLL_MS = 30_000;
+const RUN_POLL_MS = 2_000;
 
 /** Own root `["mason", ...]`: Part A `["reviews", ...]` invalidation never touches these. */
 export const masonKeys = {
   board: ["mason", "board"] as const,
   ticket: (key: string) => ["mason", "ticket", key] as const,
   inbox: ["mason", "inbox"] as const,
+  runs: ["mason-runs"] as const,
 };
 
 /** A failing CLI is not polled; the page has a Retry button. */
@@ -61,4 +67,50 @@ export function useMasonInbox() {
     ...POLL_OPTIONS,
   });
   return { ...q, refresh: () => q.refetch({ cancelRefetch: false }) };
+}
+
+/** Runs started from this page and the on/off switch. Polls fast only while something runs. */
+export function useMasonRuns() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: masonKeys.runs,
+    queryFn: () => api.get<MasonRuns>("/mason/runs"),
+    ...POLL_OPTIONS,
+    refetchInterval: (query: Query<MasonRuns>) =>
+      query.state.data?.jobs.some((j) => j.state === "running") ? RUN_POLL_MS : pollInterval(query),
+  });
+  // A run that ended has changed the ticket: read the pages again.
+  const running = (q.data?.jobs ?? []).filter((j) => j.state === "running").length;
+  const before = useRef(running);
+  useEffect(() => {
+    if (running < before.current) void qc.invalidateQueries({ queryKey: ["mason"] });
+    before.current = running;
+  }, [running, qc]);
+  return q;
+}
+
+function useRefreshMason() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["mason"] });
+    void qc.invalidateQueries({ queryKey: masonKeys.runs });
+  };
+}
+
+/** Approve or reject one item; the server then starts `run`. Never retried. */
+export function useDecideMason(ticketKey: string) {
+  const refresh = useRefreshMason();
+  return useMutation({
+    mutationFn: (d: MasonDecision) => api.post<MasonDecisionResult>(`/mason/tickets/${ticketKey}/decide`, d),
+    // Also after an error: a timed out command may have finished.
+    onSettled: refresh,
+  });
+}
+
+export function useCancelMasonRun() {
+  const refresh = useRefreshMason();
+  return useMutation({
+    mutationFn: (ticketKey: string) => api.post<MasonRuns>(`/mason/tickets/${ticketKey}/cancel`),
+    onSettled: refresh,
+  });
 }

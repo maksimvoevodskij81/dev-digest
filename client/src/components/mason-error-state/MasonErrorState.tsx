@@ -13,6 +13,8 @@ const NS: Record<MasonErrorKind, string> = {
   MASON_UNSUPPORTED_SCHEMA: "unsupportedSchema",
   MASON_BUSY: "busy",
   MASON_CLI_ERROR: "cliError",
+  MASON_ITEM_CLOSED: "itemClosed",
+  MASON_WRITES_DISABLED: "writesDisabled",
   not_found: "notFound",
   network_error: "network",
   unknown: "unknown",

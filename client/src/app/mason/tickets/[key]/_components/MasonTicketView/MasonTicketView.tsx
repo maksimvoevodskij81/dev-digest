@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
+import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
 import { useMasonTicket } from "@/lib/hooks/mason";
@@ -15,7 +16,7 @@ import { TrapsList } from "./_components/TrapsList";
 import { NextStep } from "./_components/NextStep";
 import { s } from "./styles";
 
-/* Read-only ticket page. All Mason text (titles, say, why, files) is rendered as plain React text. */
+/* Ticket page. All Mason text (titles, say, why, files) is rendered as plain React text. */
 export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
   const t = useTranslations("masonTicket");
   const common = useTranslations("masonCommon");
@@ -65,7 +66,8 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
             )}
 
             <ChildrenTable children={ticket.children} />
-            <OpenItemsList items={ticket.open} />
+            <MasonRunPanel ticketKey={ticket.key} />
+            <OpenItemsList ticketKey={ticket.key} items={ticket.open} />
 
             <section aria-labelledby="mt-decided">
               <h2 id="mt-decided" style={s.h2}>{t("decided.title")}</h2>

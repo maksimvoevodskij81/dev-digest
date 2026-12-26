@@ -4,25 +4,33 @@ import { z } from 'zod';
 import {
   MASON_KEY_RE,
   MasonBoard,
+  MasonDecision,
+  MasonDecisionResult,
   MasonInbox,
+  MasonRuns,
   MasonTicket,
 } from '@devdigest/shared/contracts/mason.js';
 import { getContext } from '../_shared/context.js';
+import { MasonActions } from './actions.js';
 import { MasonService } from './service.js';
 
 const KeyParams = z.object({ key: z.string().regex(MASON_KEY_RE) });
 const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
 
 /**
- * Mason cockpit, read only. Thin delivery layer (GET only).
+ * Mason cockpit. Thin delivery layer. The two POST routes need the setting `mason_writes_enabled`.
  *   GET /mason/board        -> MasonBoard
  *   GET /mason/tickets/:key -> MasonTicket
  *   GET /mason/inbox        -> MasonInbox
+ *   GET /mason/runs         -> MasonRuns
+ *   POST /mason/tickets/:key/decide -> approve or reject one item, then start `run` (paid)
+ *   POST /mason/tickets/:key/cancel -> stop that run
  */
 export default async function masonRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   // One service per plugin (not per request): it owns the 10 s cache.
   const service = new MasonService(app.container);
+  const actions = new MasonActions(app.container, service);
 
   app.get('/mason/board', { schema: { response: { 200: MasonBoard } }, config: RATE_LIMIT }, async (req) => {
     await getContext(app.container, req);
@@ -42,4 +50,27 @@ export default async function masonRoutes(appBase: FastifyInstance) {
     await getContext(app.container, req);
     return service.getInbox();
   });
+
+  app.get('/mason/runs', { schema: { response: { 200: MasonRuns } }, config: RATE_LIMIT }, async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    return actions.runs(workspaceId);
+  });
+
+  app.post(
+    '/mason/tickets/:key/decide',
+    { schema: { params: KeyParams, body: MasonDecision, response: { 200: MasonDecisionResult } }, config: RATE_LIMIT },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return actions.decide(workspaceId, req.params.key, req.body, app.log);
+    },
+  );
+
+  app.post(
+    '/mason/tickets/:key/cancel',
+    { schema: { params: KeyParams, response: { 200: MasonRuns } }, config: RATE_LIMIT },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return actions.cancel(workspaceId, req.params.key, app.log);
+    },
+  );
 }

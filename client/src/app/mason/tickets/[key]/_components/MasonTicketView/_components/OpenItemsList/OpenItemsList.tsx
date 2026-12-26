@@ -2,9 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import type { MasonTicket } from "@devdigest/shared/contracts/mason";
+import { MasonDecisionBar } from "@/components/mason-decision";
 import { s } from "../../styles";
 
-export function OpenItemsList({ items }: { items: MasonTicket["open"] }) {
+export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: MasonTicket["open"] }) {
   const t = useTranslations("masonTicket.open");
   return (
     <section aria-labelledby="mt-open">
@@ -29,6 +30,7 @@ export function OpenItemsList({ items }: { items: MasonTicket["open"] }) {
               <div style={s.meta}>
                 <span>{t("choices")}: {it.choices.length > 0 ? it.choices.join(" | ") : t("none")}</span>
               </div>
+              <MasonDecisionBar ticketKey={ticketKey} item={it} />
             </li>
           ))}
         </ul>

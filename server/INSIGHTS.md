@@ -30,6 +30,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-25 · `agent_runs.duration_ms` is 0, not null, when the shared preparation of a review fails, so a plain `avg` is too low. Average only values above 0 · evidence: server/src/modules/reviews/run-executor.ts:99, server/src/modules/agent-performance/repository.ts (runStats)
 - 2026-12-20 · A review row with no agent (external findings: `source` != 'devdigest', null verdict/score) leaks into every reader that takes "the latest review": PR list score, smart-diff, MCP `latestPerAgent`, client brief `selectLatestReview`. Filter by `source` in each reader when adding a new review kind · evidence: server/src/modules/smart-diff/helpers.ts (selectLatestReviews)
 - 2026-12-26 · PR comments live in FIVE GitHub places: review threads, review bodies, conversation comments, and (timeline only) commit comments and dismissed-review messages. A list built from `pulls.listReviewComments` alone misses the reviewer's final "I withdraw this" · evidence: server/src/adapters/github/discussion.ts (readDiscussion)
+- 2026-12-26 · Mason item ids match a pattern that also allows a leading `-`, so `--all-push` passes it and would approve everything; the adapter refuses ids that start with `-` · evidence: server/src/adapters/mason/process-cli.ts (decide)
 
 ## Tool & Library Notes
 - 2026-12-08 · `ValidationError` is always HTTP 422 here, never 400 - write acceptance checks and tests for 422 · evidence: server/src/platform/errors.ts:27 (ValidationError)
@@ -71,6 +72,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-19 · `ci-routes.test.ts` builds the real container with no DB: any DB read placed before the pure 422 validations turns them into 500. Keep cheap validations first, DB-backed checks after · evidence: server/src/modules/ci/export-service.ts (prepare)
 - 2026-12-20 · `pnpm dev` (tsx watch) restarts on every server file edit, so a review started while subagents edit files fails with "Interrupted by a server restart" (and the MCP call reports the API unreachable). Run live DevDigest reviews only when no agent is editing server/ · evidence: server/package.json (dev script)
 - 2026-12-20 · `project-context-service.test.ts` "500 files in under 2 s" fails when several agents run test suites at once; it passes alone - rerun it alone before treating it as a regression · evidence: server/test/project-context-service.test.ts
+- 2026-12-26 · Flaky "a queued read that waits too long fails with MASON_BUSY": two reads raced for the one slot; the test now waits until the first CLI has started · evidence: server/test/mason-cli-adapter.test.ts
 
 ## Session Notes
 - 2026-12-08 · L05 Project Context + PR Brief via SDD (spec-creator -> implementation-planner -> /run-plan -> reviewers) · appended 4 entries (reasoning model vs output cap, 422, flaky reviews IT, Anthropic repair turn); unit 615/615, integration 76/76
@@ -92,6 +94,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-20 · Mason cockpit B1 (CLI adapter, read routes): appended 1 entry (timing test flakes under parallel load).
 - 2026-12-26 · Full PR discussion with completeness check (`GET /pulls/:id/discussion`): appended 2 entries.
 - 2026-12-26 · Discussion summary (own module, because `external-findings` is guarded as model-free by a test): appended 2 entries.
+- 2026-12-26 · Mason approve, reject and run buttons: appended 2 entries.
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)

@@ -1,6 +1,6 @@
 {
   "title": "Mason inbox",
-  "subtitle": "Open decisions from all tickets, newest first. This page is read only.",
+  "subtitle": "Open decisions from all tickets, newest first.",
   "listLabel": "Open decisions",
   "emptyTitle": "No open decisions",
   "emptyBody": "Mason is not waiting for you on any ticket.",

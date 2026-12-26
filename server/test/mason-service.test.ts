@@ -303,12 +303,12 @@ describe('mason module static checks', () => {
   const files = readdirSync(dir).filter((f) => f.endsWith('.ts'));
   const src = (f: string) => readFileSync(join(dir, f), 'utf8');
 
-  it('has no I/O, adapter, DB or write code', () => {
+  it('has no I/O, adapter or DB code outside the repository', () => {
     const forbidden = [
-      /node:child_process/, /node:fs/, /adapters\//, /\bfetch\(/, /db\/schema/, /container\.db/,
+      /node:child_process/, /node:fs/, /adapters\//, /\bfetch\(/, /db\/schema/,
       /\bt\.[a-zA-Z]+/, /writeFile/, /appendFile/,
     ];
-    for (const f of files) {
+    for (const f of files.filter((f) => f !== 'repository.ts')) {
       for (const re of forbidden) {
         // none of the forbidden patterns appears in any module file
         expect(re.test(src(f)), `${f} matches ${re}`).toBe(false);
@@ -316,10 +316,9 @@ describe('mason module static checks', () => {
     }
   });
 
-  it('routes only declare GET handlers and never touch container.masonCli', () => {
-    const routes = src('routes.ts');
-    // read-only delivery layer
-    expect(/app\.(post|put|patch|delete)\(|\.(put|patch|delete)\(/.test(routes)).toBe(false);
-    expect(routes).not.toContain('masonCli');
+  it('only actions.ts starts write commands, and the routes never touch container.masonCli', () => {
+    // the port's write calls live in one file, behind the setting and the per-ticket guard
+    expect(files.filter((f) => /masonCli\.(decide|startRun)\(/.test(src(f)))).toEqual(['actions.ts']);
+    expect(src('routes.ts')).not.toContain('masonCli');
   });
 });
