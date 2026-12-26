@@ -9,6 +9,7 @@ import { Button, SectionLabel } from "@devdigest/ui";
 import type { DiscussionComment, DiscussionThread } from "@devdigest/shared/contracts/pr-discussion.js";
 import { usePrDiscussion } from "@/lib/hooks/external-findings";
 import { safeCommentUrl } from "@/lib/external-findings";
+import { WhatMatters } from "./_components/WhatMatters";
 import { preview, splitThreads } from "./helpers";
 import { s } from "./styles";
 
@@ -119,6 +120,8 @@ export function Discussion({ prId }: { prId: string }) {
             {t("discussion.readAt", { time: new Date(data.fetched_at).toLocaleString() })}
             {data.approved_by.length > 0 && ` · ${t("discussion.approvedBy", { authors: data.approved_by.join(", ") })}`}
           </div>
+
+          {data.loaded > 0 && <WhatMatters prId={prId} fingerprint={data.fingerprint} />}
 
           {ended ? (
             <div style={s.hint}>{t(`discussion.ended.${data.pr_state}`)}</div>

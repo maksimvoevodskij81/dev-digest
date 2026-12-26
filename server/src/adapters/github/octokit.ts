@@ -14,7 +14,7 @@ import type {
   RawDiscussion,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
-import { readDiscussion } from './discussion.js';
+import { readDiscussion, readFileAt, type GraphqlRunner } from './discussion.js';
 
 const TIMEOUT = 30_000;
 
@@ -256,12 +256,15 @@ export class OctokitGitHubClient implements GitHubClient {
   }
 
   async getDiscussion(repo: RepoRef, n: number): Promise<RawDiscussion> {
-    return readDiscussion(
-      (query, vars) => withRetry(() => withTimeout(this.octokit.graphql(query, vars), TIMEOUT)),
-      repo,
-      n,
-    );
+    return readDiscussion(this.graphql, repo, n);
   }
+
+  async getFileAt(repo: RepoRef, sha: string, path: string): Promise<string | null> {
+    return readFileAt(this.graphql, repo, sha, path);
+  }
+
+  private graphql: GraphqlRunner = (query, vars) =>
+    withRetry(() => withTimeout(this.octokit.graphql(query, vars), TIMEOUT));
 
   async createReviewComment(
     repo: RepoRef,

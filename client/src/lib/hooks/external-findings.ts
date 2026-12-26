@@ -11,13 +11,14 @@ import type {
   FindingLinksResponse,
   FindingSkillDraft,
 } from "@devdigest/shared/contracts/external-findings.js";
-import type { PrDiscussion } from "@devdigest/shared/contracts/pr-discussion.js";
+import type { DiscussionSummaryResponse, PrDiscussion } from "@devdigest/shared/contracts/pr-discussion.js";
 
 /** Finding links live under the ["reviews", prId] prefix on purpose: finding actions,
    runs and review deletes invalidate that prefix, so the links refresh with no new wiring. */
 export const externalKeys = {
   importStatus: (prId: string | null | undefined) => ["external-import-status", prId] as const,
   discussion: (prId: string | null | undefined) => ["pr-discussion", prId] as const,
+  discussionSummary: (prId: string | null | undefined) => ["pr-discussion-summary", prId] as const,
   links: (prId: string | null | undefined) => ["reviews", prId, "links"] as const,
   skillDraft: (findingId: string | null | undefined) => ["finding-skill-draft", findingId] as const,
 };
@@ -67,6 +68,26 @@ export function usePrDiscussion(prId: string | null | undefined) {
     queryFn: () => api.get<PrDiscussion>(`/pulls/${prId}/discussion`),
     enabled: !!prId,
     staleTime: 0,
+  });
+}
+
+/** Last model summary of the discussion, or null. Reading it never calls the model. */
+export function useDiscussionSummary(prId: string) {
+  return useQuery({
+    queryKey: externalKeys.discussionSummary(prId),
+    queryFn: () => api.get<DiscussionSummaryResponse>(`/pulls/${prId}/discussion/summary`),
+  });
+}
+
+/** One model call; the server reads GitHub again, so the list on the page is refreshed too. */
+export function useGenerateDiscussionSummary(prId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<DiscussionSummaryResponse>(`/pulls/${prId}/discussion/summary`),
+    onSuccess: (res) => {
+      qc.setQueryData(externalKeys.discussionSummary(prId), res);
+      qc.invalidateQueries({ queryKey: externalKeys.discussion(prId) });
+    },
   });
 }
 
