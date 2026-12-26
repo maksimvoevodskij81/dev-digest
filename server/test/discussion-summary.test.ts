@@ -20,53 +20,91 @@ const raw = (over: Partial<RawDiscussion> = {}): RawDiscussion => ({
   ...over,
 });
 const withNote = raw({ reviews: [{ ...said('note', 'rev', 'Fine. But never ran on a real server.'), state: 'APPROVED' }] });
-const units = (r: RawDiscussion = withNote, code = new Map<string, string>()) => buildUnits(buildDiscussion(r, at), code);
+const units = (r: RawDiscussion = withNote, code = new Map<string, string>()) => buildUnits(buildDiscussion(r, at), code, 'dev');
+const ground = (out: SummaryModelOutput, us = units(), sent = new Set(us.map((u) => u.key))) => groundSummary(out, us, sent);
+const src = (ref: string, quote: string) => ({ ref, quote });
 const item = (over: Partial<SummaryModelOutput['items'][number]> = {}): SummaryModelOutput['items'][number] => ({
-  title: 't', detail: 'd', importance: 'should', code_check: 'confirmed', code_note: 'seen', quote: 'rows are lost here', refs: ['T1'], ...over,
+  title: 't', detail: 'd', importance: 'should', code_check: 'confirmed', code_note: 'seen', sources: [src('T1', 'the rows are lost here')], ...over,
 });
 const ids = (refs: { id: string }[]) => refs.map((r) => r.id);
 
 describe('groundSummary', () => {
   it('returns every text the model did not mention', () => {
-    const g = groundSummary({ items: [item()], no_action: [] }, units(), []);
     // expected: the skipped bot thread and note are named, not lost
-    expect(ids(g.unplaced).sort()).toEqual(['bot', 'note']);
+    expect(ids(ground({ items: [item()], no_action: [] }).unplaced).sort()).toEqual(['bot', 'note']);
     // expected: the same when the model returns nothing at all
-    expect(groundSummary({ items: [], no_action: [] }, units(), []).unplaced).toHaveLength(3);
+    expect(ground({ items: [], no_action: [] }).unplaced).toHaveLength(3);
   });
 
-  it('does not let the model set aside an open comment of a person', () => {
-    const no_action = [{ ref: 'T1', reason: 'fine' }, { ref: 'T2', reason: 'style' }, { ref: 'N1', reason: 'praise' }];
-    const g = groundSummary({ items: [], no_action }, units(), []);
-    // expected: the person's open thread goes to the reader; a bot thread and a note may be set aside, with the reason
+  it('does not let the model set aside a text where a person waits', () => {
+    const no_action = [src('T1', ''), src('T2', ''), src('N1', '')].map(({ ref }) => ({ ref, reason: 'fine' }));
+    const g = ground({ items: [], no_action });
+    // expected: the open thread goes to the reader; the open bot thread and the person's note stay visible
     expect(ids(g.unplaced)).toEqual(['person']);
-    expect(g.no_action.map((n) => [n.ref.id, n.reason])).toEqual([['bot', 'style'], ['note', 'praise']]);
+    expect(g.no_action.map((n) => [n.ref.id, n.look])).toEqual([['bot', true], ['note', true]]);
+    const blocked = raw({ reviews: [{ ...said('note', 'boss', 'Do not release before the test'), state: 'CHANGES_REQUESTED' }] });
+    // expected: the note of a person who asked for changes can not be set aside
+    expect(ids(ground({ items: [], no_action }, units(blocked)).unplaced)).toContain('note');
   });
 
-  it('drops an item with invented words or no real source, and gives its texts back', () => {
-    const bad = [item({ quote: 'the database is deleted' }), item({ quote: '' }), item({ refs: ['T9'] })];
-    const g = groundSummary({ items: bad, no_action: [] }, units(), []);
-    // expected: no item survives and the thread is handed to the reader
-    expect(g.items).toEqual([]);
+  it('protects a bot thread when a colleague joined it, not when only the PR author answered', () => {
+    const joined = (who: string) => {
+      const t = thread('bot', 'copilot', 'Possible crash', {}, false);
+      t.comments.push({ ...said('r', who, 'Real bug, fix before merge'), is_draft: false });
+      return ground({ items: [], no_action: [{ ref: 'T1', reason: 'style' }] }, units(raw({ threads: [t] })));
+    };
+    // expected: a colleague's words block the model; the author's own reply does not
+    expect(ids(joined('colleague').unplaced)).toEqual(['bot']);
+    expect(joined('dev').no_action[0]).toMatchObject({ look: true });
+  });
+
+  it('drops an item with invented words, counts it, and gives its texts back', () => {
+    const bad = [item({ sources: [src('T1', 'the database is deleted every night')] }), item({ sources: [src('T1', '')] }), item({ sources: [src('T1', 'rows')] }), item({ sources: [src('T9', 'the rows are lost here')] })];
+    const g = ground({ items: bad, no_action: [] });
+    // expected: nothing survives, also not a one-word quote, and the thread is handed to the reader
+    expect(g).toMatchObject({ items: [], dropped: 4 });
     expect(ids(g.unplaced)).toContain('person');
+    // expected: a good item about the same text does not hide that another one was dropped
+    expect(ids(ground({ items: [item(), bad[0]!], no_action: [] }).unplaced)).toContain('person');
+  });
+
+  it('needs a real quote for every source of an item', () => {
+    const g = ground({ items: [item({ sources: [src('T1', 'the rows are lost here'), src('T2', 'the rows are lost here')] })], no_action: [] });
+    // expected: only the quoted thread is covered, the lazy extra one goes to the reader
+    expect(g.items[0]!.sources.map((r) => [r.id, r.quote_by])).toEqual([['person', 'rev']]);
+    expect(ids(g.unplaced)).toContain('bot');
+  });
+
+  it('does not accept a claim about a text the model never got', () => {
+    const us = units();
+    const g = ground({ items: [], no_action: [{ ref: 'N1', reason: 'praise' }] }, us, new Set(['T1', 'T2']));
+    // expected: the unsent note is for the reader
+    expect(g.no_action).toEqual([]);
+    expect(ids(g.unplaced)).toContain('note');
   });
 
   it('lifts the importance of an open comment of a person, and of a blocking reviewer', () => {
     const optional = { items: [item({ importance: 'optional' })], no_action: [] };
     // expected: a person's open thread is at least "should"
-    expect(groundSummary(optional, units(), []).items[0]).toMatchObject({ importance: 'should', raised_by_rule: true });
+    expect(ground(optional).items[0]).toMatchObject({ importance: 'should', raised_by_rule: true });
+    const blocked = raw({ reviews: [{ ...said('note', 'rev', 'See my comments'), state: 'CHANGES_REQUESTED' }] });
     // expected: "must" when this person asked for changes
-    expect(groundSummary(optional, units(), ['rev']).items[0]).toMatchObject({ importance: 'must', raised_by_rule: true });
-    const bot = { items: [item({ importance: 'optional', refs: ['T2'], quote: 'Rename this value' })], no_action: [] };
-    // expected: a bot's suggestion keeps the model's choice
-    expect(groundSummary(bot, units(), ['rev']).items[0]).toMatchObject({ importance: 'optional', raised_by_rule: false });
+    expect(ground(optional, units(blocked)).items[0]).toMatchObject({ importance: 'must', raised_by_rule: true });
+    const bot = { items: [item({ importance: 'optional', sources: [src('T2', 'Rename this value')] })], no_action: [] };
+    // expected: a bot's suggestion keeps the model's choice; a short comment may be quoted whole
+    expect(ground(bot).items[0]).toMatchObject({ importance: 'optional', raised_by_rule: false });
   });
 
-  it('claims a code check only when code was given, and sorts by importance', () => {
-    const out = { items: [item({ quote: 'never ran on a real server', refs: ['N1'] }), item({ importance: 'must' as const })], no_action: [] };
-    const g = groundSummary(out, units(withNote, new Map([['src/person.ts', 'a\nb']])), []);
+  it('claims a code check only when the current code was given for every source, and sorts by importance', () => {
+    const code = new Map([['src/person.ts', 'a\nb']]);
+    const note = src('N1', 'never ran on a real server');
+    const out = { items: [item({ sources: [note] }), item({ importance: 'must' as const })], no_action: [] };
     // expected: "must" first with its check; the note had no code, so the model's claim is removed
-    expect(g.items.map((i) => [i.importance, i.code_check, i.code_note])).toEqual([['must', 'confirmed', 'seen'], ['should', 'cannot_tell', '']]);
+    expect(ground(out, units(withNote, code)).items.map((i) => [i.importance, i.code_check, i.code_note])).toEqual([['must', 'confirmed', 'seen'], ['should', 'cannot_tell', '']]);
+    const old = units(raw({ threads: [thread('person', 'rev', 'The rows are lost here', { is_outdated: true })] }), code);
+    // expected: an outdated line may point at other code, so no code is given and no check is claimed
+    expect(old[0]!.text).toContain('CURRENT CODE: not given');
+    expect(ground({ items: [item()], no_action: [] }, old).items[0]!.code_check).toBe('cannot_tell');
   });
 });
 
@@ -96,6 +134,11 @@ describe('buildSummaryPrompt', () => {
 });
 
 describe('DiscussionSummaryService', () => {
+  const repo = {
+    getPullWithRepo: async (_ws: string, id: string) =>
+      id === 'missing' ? undefined : { pr: { id, number: 1 }, repo: { owner: 'acme', name: 'r', forkCheck: 'ok' } },
+  };
+
   function setup(discussion: RawDiscussion, data: SummaryModelOutput = { items: [item()], no_action: [] }) {
     const calls: { tier?: string; repos?: { owner: string }[] }[] = [];
     const gh = new MockGitHubClient({ discussion, filesAt: { 'src/person.ts': 'x\ny' } });
@@ -108,12 +151,8 @@ describe('DiscussionSummaryService', () => {
         return { completeStructured: async () => ({ data, model: 'm', costUsd: 0.01 }) };
       },
     } as unknown as Container;
-    const repo = {
-      getPullWithRepo: async (_ws: string, id: string) =>
-        id === 'missing' ? undefined : { pr: { id, number: 1 }, repo: { owner: 'acme', name: 'r', forkCheck: 'ok' } },
-    };
     const service = new DiscussionSummaryService(container, repo as never, () => new Date(at), async () => ({ provider: 'anthropic', model: 'm' }));
-    return { service, calls };
+    return { service, calls, container };
   }
 
   it('makes one routed call, keeps the result, and matches the page fingerprint', async () => {
@@ -137,6 +176,15 @@ describe('DiscussionSummaryService', () => {
     expect(gap.calls).toHaveLength(0);
     await expect(setup(raw({ threads: [] })).service.generate('ws', 'pr-c')).rejects.toThrow('no comments');
     await expect(setup(raw()).service.get('ws', 'missing')).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('hides a token that a provider or GitHub error repeats', async () => {
+    const { container } = setup(raw());
+    const boom = async () => { throw new Error('bad key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789'); };
+    container.llm = (async () => ({ completeStructured: boom })) as never;
+    const s = new DiscussionSummaryService(container, repo as never, () => new Date(at), async () => ({ provider: 'anthropic', model: 'm' }));
+    // expected: the reader sees a failure without the key
+    await expect(s.generate('ws', 'pr-d')).rejects.toMatchObject({ code: 'DISCUSSION_SUMMARY_FAILED', message: expect.not.stringContaining('abcdefghij') });
   });
 
   it('a new comment, an edit or a new commit changes the fingerprint', () => {

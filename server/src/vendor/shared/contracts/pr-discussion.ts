@@ -81,6 +81,13 @@ export const SummaryRef = z.object({
 });
 export type SummaryRef = z.infer<typeof SummaryRef>;
 
+export const SummarySource = SummaryRef.extend({
+  /** Checked by code: `quote_by` wrote these words in this thread or note. */
+  quote: z.string(),
+  quote_by: z.string(),
+});
+export type SummarySource = z.infer<typeof SummarySource>;
+
 export const SummaryImportance = z.enum(['must', 'should', 'optional']);
 export type SummaryImportance = z.infer<typeof SummaryImportance>;
 
@@ -96,9 +103,7 @@ export const SummaryItem = z.object({
   /** The model's reading of the current code; `cannot_tell` whenever it saw no code. */
   code_check: SummaryCodeCheck,
   code_note: z.string(),
-  /** Checked by code: these words are in one of the refs. */
-  quote: z.string(),
-  refs: z.array(SummaryRef),
+  sources: z.array(SummarySource),
 });
 export type SummaryItem = z.infer<typeof SummaryItem>;
 
@@ -110,9 +115,12 @@ export const DiscussionSummary = z.object({
   /** PrDiscussion.fingerprint it was written for; another value means it is out of date. */
   fingerprint: z.string(),
   items: z.array(SummaryItem),
-  no_action: z.array(z.object({ ref: SummaryRef, reason: z.string() })),
-  /** Texts the model skipped, or set aside against the rules: the reader must open them. */
+  /** `look`: not closed clearly, or written by a person, so it must not be folded away. */
+  no_action: z.array(z.object({ ref: SummaryRef, reason: z.string(), look: z.boolean() })),
+  /** Texts the model skipped, never got, misquoted or set aside against the rules: the reader must open them. */
   unplaced: z.array(SummaryRef),
+  /** Items removed because no source had their words. */
+  dropped: z.number(),
 });
 export type DiscussionSummary = z.infer<typeof DiscussionSummary>;
 

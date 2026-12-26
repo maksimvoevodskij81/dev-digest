@@ -136,7 +136,10 @@
     "unplaced": "Read these yourself, the summary does not cover them ({count}):",
     "nothing": "The model found nothing that still needs action.",
     "noAction": "No action needed, with the reason",
-    "raised": "raised: a person's comment is still open",
+    "look": "The model sees no action here, check the reason",
+    "loadFailed": "The last summary could not be loaded.",
+    "dropped": "Points removed because their quote was not found in the comments: {count}. Read the full texts below.",
+    "raised": "raised: a person still waits",
     "made": "Written by {model}, {time}",
     "caution": "A model can be wrong or miss a detail: the full texts are below.",
     "importance": {

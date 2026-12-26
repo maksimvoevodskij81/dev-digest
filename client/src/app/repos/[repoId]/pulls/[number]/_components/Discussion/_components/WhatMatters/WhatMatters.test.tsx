@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 const ref = (id: string, author = "rev"): SummaryRef => ({ id, author, place: "src/a.ts:3", html_url: "https://github.com/acme/r/pull/1#x" });
 const make = (over: Partial<DiscussionSummary> = {}): DiscussionSummary => ({
-  generated_at: "2026-12-26T10:00:00Z", model: "m", cost_usd: 0.02, fingerprint: "f1", items: [], no_action: [], unplaced: [], ...over,
+  generated_at: "2026-12-26T10:00:00Z", model: "m", cost_usd: 0.02, fingerprint: "f1", items: [], no_action: [], unplaced: [], dropped: 0, ...over,
 });
 function show(sum: DiscussionSummary | null, m: Record<string, unknown> = {}) {
   summary = sum;
@@ -40,12 +40,12 @@ describe("WhatMatters", () => {
 
   it("shows an item with its importance, quote and a link to the source", () => {
     show(make({
-      items: [{ title: "Lost rows", detail: "d", importance: "must", raised_by_rule: true, code_check: "cannot_tell", code_note: "", quote: "rows are lost", refs: [ref("t1")] }],
+      items: [{ title: "Lost rows", detail: "d", importance: "must", raised_by_rule: true, code_check: "cannot_tell", code_note: "", sources: [{ ...ref("t1", "copilot"), quote: "rows are lost", quote_by: "rev" }] }],
     }));
     // expected: the reader can always open the original
-    expect(screen.getByRole("link", { name: "rev · a.ts:3" }).getAttribute("href")).toBe("https://github.com/acme/r/pull/1#x");
+    expect(screen.getByRole("link", { name: "copilot · a.ts:3" }).getAttribute("href")).toBe("https://github.com/acme/r/pull/1#x");
     expect(screen.getByText("Must")).toBeTruthy();
-    expect(screen.getByText("rows are lost")).toBeTruthy();
+    expect(screen.getByText("rev: rows are lost")).toBeTruthy();
     expect(screen.getByText("Not checked against the code.")).toBeTruthy();
     // expected: a fresh and full summary has no warnings
     expect(screen.queryByRole("alert")).toBeNull();
@@ -57,6 +57,15 @@ describe("WhatMatters", () => {
     // expected: two red lines, the second one names the skipped text
     expect(alerts[0]).toContain("changed after this summary");
     expect(alerts[1]).toContain("colleague");
+  });
+
+  it("folds only what is safe to fold, and counts removed points", () => {
+    show(make({ dropped: 1, no_action: [{ ref: ref("a", "bot"), reason: "closed", look: false }, { ref: ref("b"), reason: "just praise", look: true }] }));
+    // expected: the person's text is outside the fold, the closed bot thread is inside
+    expect(screen.getByText(/just praise/).closest("details")).toBeNull();
+    expect(screen.getByText(/closed/).closest("details")).not.toBeNull();
+    // expected: a removed point is announced
+    expect(screen.getByRole("alert").textContent).toContain("not found in the comments: 1");
   });
 
   it("a failed run says so and keeps the last summary", () => {

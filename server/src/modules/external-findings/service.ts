@@ -51,7 +51,7 @@ function safeMessage(err: unknown): string {
 }
 
 /** Error of a failed GitHub read; a missing work token keeps its own error (it names the secret). */
-function unavailable(err: unknown): unknown {
+export function unavailable(err: unknown): unknown {
   if (err instanceof WorkConfigError) return err;
   return new AppError(
     EXTERNAL_IMPORT_UNAVAILABLE,
