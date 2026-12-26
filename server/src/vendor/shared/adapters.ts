@@ -171,7 +171,7 @@ export interface CommitFilesPayload {
 export interface RawDiscussionText {
   id: string;
   author: string;
-  /** A GitHub user account; false for apps and bots. */
+  /** False for bots; a deleted account counts as a person. */
   is_person: boolean;
   body: string;
   created_at: string | null;
@@ -196,6 +196,7 @@ export interface RawNote extends RawDiscussionText {
   kind: 'conversation' | 'commit' | 'dismissal';
 }
 export interface RawDiscussion {
+  state: 'open' | 'closed' | 'merged';
   /** Login of the PR author. */
   author: string;
   threads: RawThread[];

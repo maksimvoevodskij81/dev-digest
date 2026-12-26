@@ -61,6 +61,7 @@ export function buildDiscussion(raw: RawDiscussion, fetchedAt: string): PrDiscus
   const loaded = threads.reduce((n, t) => n + t.comments.length, 0) + notes.length;
   return {
     fetched_at: fetchedAt,
+    pr_state: raw.state,
     complete: raw.missing === 0,
     loaded,
     expected: loaded + raw.missing,

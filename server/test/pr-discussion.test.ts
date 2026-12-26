@@ -27,7 +27,7 @@ const thread = (authors: string[], over: Partial<RawThread> = {}): RawThread => 
   ...over,
 });
 const raw = (over: Partial<RawDiscussion> = {}): RawDiscussion => ({
-  author: AUTHOR, threads: [], reviews: [], notes: [], missing: 0, ...over,
+  state: 'open', author: AUTHOR, threads: [], reviews: [], notes: [], missing: 0, ...over,
 });
 const build = (r: RawDiscussion) => buildDiscussion(r, '2026-12-26T00:00:00Z');
 
@@ -154,11 +154,11 @@ describe('readDiscussion', () => {
     const r = await readDiscussion(async () => pull({
       timelineItems: page([
         { __typename: 'PullRequestCommitCommentThread', id: 'e1', path: 'a.ts', comments: { totalCount: 2, nodes: [node('cc')] } },
-        { __typename: 'ReviewDismissedEvent', id: 'e2', url: 'u', createdAt: '2026-12-20T10:00:00Z', dismissalMessage: 'too old', actor: author, review: { author: { login: 'rev' } } },
+        { __typename: 'ReviewDismissedEvent', id: 'e2', url: 'u', createdAt: '2026-12-20T10:00:00Z', dismissalMessage: 'too old', previousReviewState: 'CHANGES_REQUESTED', actor: author, review: { author: { login: 'rev' } } },
       ], 3),
     }), repo, 1);
     // expected: both are shown with their context
-    expect(r.notes.map((n) => [n.kind, n.body])).toEqual([['commit', 'a.ts\ncc'], ['dismissal', 'Dismissed the review of rev. too old']]);
+    expect(r.notes.map((n) => [n.kind, n.body])).toEqual([['commit', 'a.ts\ncc'], ['dismissal', 'Dismissed the review of rev (was CHANGES_REQUESTED). too old']]);
     // expected: one unread commit comment and one unread event
     expect(r.missing).toBe(2);
   });
@@ -174,6 +174,20 @@ describe('readDiscussion', () => {
     const endless = await readDiscussion(async () => pull({ comments: page([node(`n${++n}`)], 50, `cur${n}`) }), repo, 1);
     // expected: the page limit stops the loop and the rest is reported
     expect([endless.notes.length, endless.missing]).toEqual([10, 40]);
+  });
+
+  it('keeps the largest total when a later page reports only what is left', async () => {
+    const event = (id: string) => ({ __typename: 'PullRequestCommitCommentThread', id, path: null, comments: { totalCount: 1, nodes: [node(id)] } });
+    let n = 0;
+    const r = await readDiscussion(async () =>
+      ++n === 1 ? pull({ timelineItems: page([event('e1'), null], 3, 'next') }) : pull({ timelineItems: page([event('e3')], 1) }), repo, 1);
+    // expected: the unreadable event of page one is still a gap
+    expect([r.notes.length, r.missing]).toEqual([2, 1]);
+  });
+
+  it.each([['OPEN', 'open'], ['CLOSED', 'closed'], ['MERGED', 'merged']])('maps PR state %s to %s', async (state, want) => {
+    // expected: only GitHub's own state decides if the PR is over
+    expect((await readDiscussion(async () => pull({ state }), repo, 1)).state).toBe(want);
   });
 
   it('fails when the pull request is not there', async () => {

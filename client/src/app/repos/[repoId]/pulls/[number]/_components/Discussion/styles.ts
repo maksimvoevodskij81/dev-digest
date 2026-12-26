@@ -19,6 +19,7 @@ export const s = {
   heading: { margin: 0, fontSize: 14, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
   hint: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
   section: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+  foldedList: { display: "flex", flexDirection: "column", gap: 10, marginTop: 10 } satisfies CSSProperties,
   summary: { cursor: "pointer", fontSize: 14, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
   card: (attention: boolean): CSSProperties => ({
     display: "flex",

@@ -66,6 +66,21 @@ export function Discussion({ prId }: { prId: string }) {
   const { data, isError, error, isFetching, fetchStatus, refetch } = usePrDiscussion(prId);
   const { attention, closed } = splitThreads(data?.threads ?? []);
   const blocked = data?.changes_requested_by ?? [];
+  // A merged or closed PR has nothing left to decide: everything is folded, with a count of what stayed unclear.
+  const ended = !!data && data.pr_state !== "open";
+  const folded = ended ? [...attention, ...closed] : closed;
+  const notes = data?.notes.map((n) => (
+    <article key={n.id} style={s.card(false)}>
+      <CommentText
+        c={n}
+        label={
+          n.review_state && t.has(`discussion.reviewState.${n.review_state}`)
+            ? t(`discussion.reviewState.${n.review_state}`)
+            : t(`discussion.kind.${n.kind}`)
+        }
+      />
+    </article>
+  ));
 
   return (
     <section style={s.root} aria-label={t("discussion.title")}>
@@ -91,7 +106,7 @@ export function Discussion({ prId }: { prId: string }) {
         </div>
       )}
       {blocked.length > 0 && (
-        <div role="alert" style={s.alert}>
+        <div role={ended ? undefined : "alert"} style={ended ? s.status : s.alert}>
           {t("discussion.changesRequested", { authors: blocked.join(", ") })}
         </div>
       )}
@@ -105,46 +120,46 @@ export function Discussion({ prId }: { prId: string }) {
             {data.approved_by.length > 0 && ` · ${t("discussion.approvedBy", { authors: data.approved_by.join(", ") })}`}
           </div>
 
-          <section style={s.section} aria-label={t("discussion.attention")}>
-            <h3 style={s.heading}>
-              {t("discussion.attention")} ({attention.length})
-            </h3>
-            {attention.length === 0 ? (
-              data.complete && <div style={s.hint}>{t("discussion.attentionEmpty")}</div>
-            ) : (
-              attention.map((th) => <ThreadCard key={th.id} thread={th} />)
-            )}
-          </section>
-
-          {data.notes.length > 0 && (
-            <section style={s.section} aria-label={t("discussion.notes")}>
+          {ended ? (
+            <div style={s.hint}>{t(`discussion.ended.${data.pr_state}`)}</div>
+          ) : (
+            <section style={s.section} aria-label={t("discussion.attention")}>
               <h3 style={s.heading}>
-                {t("discussion.notes")} ({data.notes.length})
+                {t("discussion.attention")} ({attention.length})
               </h3>
-              <div style={s.hint}>{t("discussion.notesHint")}</div>
-              {data.notes.map((n) => (
-                <article key={n.id} style={s.card(false)}>
-                  <CommentText
-                    c={n}
-                    label={
-                      n.review_state && t.has(`discussion.reviewState.${n.review_state}`)
-                        ? t(`discussion.reviewState.${n.review_state}`)
-                        : t(`discussion.kind.${n.kind}`)
-                    }
-                  />
-                </article>
-              ))}
+              {attention.length === 0
+                ? data.complete && <div style={s.hint}>{t("discussion.attentionEmpty")}</div>
+                : attention.map((th) => <ThreadCard key={th.id} thread={th} />)}
             </section>
           )}
 
-          {closed.length > 0 && (
+          {data.notes.length > 0 &&
+            (ended ? (
+              <details>
+                <summary style={s.summary}>
+                  {t("discussion.notes")} ({data.notes.length})
+                </summary>
+                <div style={s.foldedList}>{notes}</div>
+              </details>
+            ) : (
+              <section style={s.section} aria-label={t("discussion.notes")}>
+                <h3 style={s.heading}>
+                  {t("discussion.notes")} ({data.notes.length})
+                </h3>
+                <div style={s.hint}>{t("discussion.notesHint")}</div>
+                {notes}
+              </section>
+            ))}
+
+          {folded.length > 0 && (
             <details>
               <summary style={s.summary}>
-                {t("discussion.closed")} ({closed.length})
+                {t(ended ? "discussion.threads" : "discussion.closed")} ({folded.length})
+                {ended && attention.length > 0 && ` · ${t("discussion.unclear", { count: attention.length })}`}
               </summary>
-              <div style={{ ...s.section, marginTop: 10 }}>
-                <div style={s.hint}>{t("discussion.closedHint")}</div>
-                {closed.map((th) => (
+              <div style={s.foldedList}>
+                {!ended && <div style={s.hint}>{t("discussion.closedHint")}</div>}
+                {folded.map((th) => (
                   <ThreadCard key={th.id} thread={th} />
                 ))}
               </div>

@@ -18,7 +18,7 @@ const thread = (id: string, status: DiscussionThread["status"]): DiscussionThrea
   id, status, path: "src/a.ts", line: 3, is_outdated: false, resolved_by: null, comments: [comment(id)],
 });
 const data = (over: Partial<PrDiscussion> = {}): PrDiscussion => ({
-  fetched_at: "2026-12-26T10:00:00Z", complete: true, loaded: 1, expected: 1,
+  fetched_at: "2026-12-26T10:00:00Z", pr_state: "open", complete: true, loaded: 1, expected: 1,
   changes_requested_by: [], approved_by: [], threads: [], notes: [], ...over,
 });
 function show(q: Record<string, unknown>) {
@@ -43,6 +43,28 @@ describe("Discussion", () => {
     // expected: the closed thread is on the page too, outside the top list
     expect(within(top).queryByText("body done")).toBeNull();
     expect(screen.getByText("body done")).toBeTruthy();
+  });
+
+  it("folds everything on a merged PR but counts what had no clear answer", () => {
+    show({
+      data: data({
+        pr_state: "merged", changes_requested_by: ["rev"],
+        threads: [thread("done", "closed"), thread("open", "open_unanswered")],
+        notes: [{ ...comment("n"), kind: "review", review_state: "APPROVED" }],
+      }),
+    });
+    // expected: nothing on top and no red alert
+    expect(screen.queryByText(/Needs a look/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // expected: the open thread is counted in the folded title, and every text is still on the page
+    expect(screen.getByText("Threads (2) · 1 without a clear answer")).toBeTruthy();
+    for (const id of ["done", "open", "n"]) expect(screen.getByText(`body ${id}`).closest("details")).toBeTruthy();
+  });
+
+  it("a gap stays red on a merged PR", () => {
+    show({ data: data({ pr_state: "merged", complete: false, loaded: 1, expected: 2 }) });
+    // expected: merged does not silence the completeness warning
+    expect(screen.getByRole("alert").textContent).toContain("Only 1 of at least 2");
   });
 
   it("warns in red and does not claim completeness when something is missing", () => {

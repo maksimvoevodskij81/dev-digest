@@ -51,6 +51,8 @@ export type DiscussionNote = z.infer<typeof DiscussionNote>;
 /** GET /pulls/:id/discussion */
 export const PrDiscussion = z.object({
   fetched_at: z.string(),
+  /** State on GitHub at the moment of the read. */
+  pr_state: z.enum(['open', 'closed', 'merged']),
   /** False when GitHub reports more than was read, or something could not be placed. */
   complete: z.boolean(),
   /** Texts shown on the page / texts GitHub says exist. */

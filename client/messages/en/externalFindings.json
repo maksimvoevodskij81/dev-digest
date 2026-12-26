@@ -94,6 +94,12 @@
     "attentionEmpty": "No open threads. Read the texts below: they can still ask for something.",
     "notes": "Review summaries and general comments",
     "notesHint": "These are not sorted. A review summary can withdraw a comment or add a condition.",
+    "threads": "Threads",
+    "unclear": "{count} without a clear answer",
+    "ended": {
+      "merged": "This pull request is merged, so there is nothing left to decide here.",
+      "closed": "This pull request is closed, so there is nothing left to decide here."
+    },
     "closed": "Closed threads",
     "closedHint": "Closed after the author replied, or closed by the reviewer. A reply can also be a refusal.",
     "draft": "draft, not sent",

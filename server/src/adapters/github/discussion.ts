@@ -12,7 +12,7 @@ const QUERY = `query($owner: String!, $name: String!, $number: Int!,
   $threads: String, $reviews: String, $comments: String, $events: String,
   $withThreads: Boolean!, $withReviews: Boolean!, $withComments: Boolean!, $withEvents: Boolean!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    ${AUTHOR}
+    state ${AUTHOR}
     reviewThreads(first: 100, after: $threads) @include(if: $withThreads) { ${PAGE} nodes {
       id isResolved isOutdated path line originalLine resolvedBy { login }
       comments(first: 100) { totalCount nodes { id url body createdAt state ${AUTHOR} } } } }
@@ -24,7 +24,7 @@ const QUERY = `query($owner: String!, $name: String!, $number: Int!,
       @include(if: $withEvents) { totalCount: filteredCount pageInfo { hasNextPage endCursor } nodes {
         ... on PullRequestCommitCommentThread { __typename id path
           comments(first: 100) { totalCount nodes { id url body createdAt ${AUTHOR} } } }
-        ... on ReviewDismissedEvent { __typename id url createdAt dismissalMessage
+        ... on ReviewDismissedEvent { __typename id url createdAt dismissalMessage previousReviewState
           actor { login __typename } review { author { login } } } } }
   } } }`;
 
@@ -45,11 +45,12 @@ interface GqlThread {
 type GqlEvent =
   | { __typename: 'PullRequestCommitCommentThread'; id: string; path: string | null; comments: { totalCount: number; nodes: (GqlText | null)[] } }
   | {
-      __typename: 'ReviewDismissedEvent'; id: string; url: string; createdAt: string; dismissalMessage: string | null;
+      __typename: 'ReviewDismissedEvent'; id: string; url: string; createdAt: string; dismissalMessage: string | null; previousReviewState: string;
       actor: GqlAuthor | null; review: { author: { login: string } | null } | null;
     };
 interface Page<T> { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (T | null)[] }
 interface GqlPull {
+  state: 'OPEN' | 'CLOSED' | 'MERGED';
   author: GqlAuthor | null;
   reviewThreads?: Page<GqlThread>;
   reviews?: Page<GqlReview>;
@@ -60,7 +61,7 @@ interface GqlPull {
 const text = (c: GqlText): RawDiscussionText => ({
   id: c.id,
   author: c.author?.login ?? 'ghost',
-  is_person: c.author?.__typename === 'User',
+  is_person: c.author?.__typename !== 'Bot',
   body: c.body,
   created_at: c.submittedAt ?? c.createdAt ?? null,
   html_url: c.url,
@@ -72,7 +73,7 @@ function eventNotes(e: GqlEvent): RawNote[] {
       .filter((c) => c != null)
       .map((c) => ({ ...text(c), kind: 'commit', body: e.path ? `${e.path}\n${c.body}` : c.body }));
   }
-  const body = [`Dismissed the review of ${e.review?.author?.login ?? 'ghost'}.`, e.dismissalMessage].filter(Boolean).join(' ');
+  const body = [`Dismissed the review of ${e.review?.author?.login ?? 'ghost'} (was ${e.previousReviewState}).`, e.dismissalMessage].filter(Boolean).join(' ');
   return [{ ...text({ id: e.id, url: e.url, body, createdAt: e.createdAt, author: e.actor }), kind: 'dismissal' }];
 }
 
@@ -92,6 +93,7 @@ export async function readDiscussion(
   const total = { threads: 0, reviews: 0, comments: 0, events: 0 };
   let missingReplies = 0;
   let author = '';
+  let state: RawDiscussion['state'] = 'open';
   const cursor: Record<keyof typeof total, string | null> = { threads: null, reviews: null, comments: null, events: null };
   const more = { threads: true, reviews: true, comments: true, events: true };
 
@@ -103,6 +105,7 @@ export async function readDiscussion(
     const pr = data.repository?.pullRequest;
     if (!pr) throw new Error('GitHub returned no pull request');
     author = pr.author?.login ?? 'ghost';
+    state = pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : 'open';
 
     for (const t of pr.reviewThreads?.nodes ?? []) {
       if (!t || threads.has(t.id)) continue;
@@ -137,7 +140,8 @@ export async function readDiscussion(
     const pages = [['threads', pr.reviewThreads], ['reviews', pr.reviews], ['comments', pr.comments], ['events', pr.timelineItems]] as const;
     for (const [key, p] of pages) {
       if (!p) continue;
-      total[key] = p.totalCount;
+      // filteredCount may shrink to "what is left" on later pages: keep the largest.
+      total[key] = Math.max(total[key], p.totalCount);
       more[key] = p.pageInfo.hasNextPage;
       cursor[key] = p.pageInfo.endCursor;
     }
@@ -145,6 +149,7 @@ export async function readDiscussion(
 
   const gap = (want: number, got: number) => Math.max(0, want - got);
   return {
+    state,
     author,
     threads: [...threads.values()],
     reviews: [...reviews.values()],
