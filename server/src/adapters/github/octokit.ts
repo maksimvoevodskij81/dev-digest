@@ -11,8 +11,10 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  RawDiscussion,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { readDiscussion } from './discussion.js';
 
 const TIMEOUT = 30_000;
 
@@ -251,6 +253,14 @@ export class OctokitGitHubClient implements GitHubClient {
       truncated = true;
     }
     return { comments, truncated };
+  }
+
+  async getDiscussion(repo: RepoRef, n: number): Promise<RawDiscussion> {
+    return readDiscussion(
+      (query, vars) => withRetry(() => withTimeout(this.octokit.graphql(query, vars), TIMEOUT)),
+      repo,
+      n,
+    );
   }
 
   async createReviewComment(

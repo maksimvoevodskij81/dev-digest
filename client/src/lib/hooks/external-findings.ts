@@ -11,11 +11,13 @@ import type {
   FindingLinksResponse,
   FindingSkillDraft,
 } from "@devdigest/shared/contracts/external-findings.js";
+import type { PrDiscussion } from "@devdigest/shared/contracts/pr-discussion.js";
 
 /** Finding links live under the ["reviews", prId] prefix on purpose: finding actions,
    runs and review deletes invalidate that prefix, so the links refresh with no new wiring. */
 export const externalKeys = {
   importStatus: (prId: string | null | undefined) => ["external-import-status", prId] as const,
+  discussion: (prId: string | null | undefined) => ["pr-discussion", prId] as const,
   links: (prId: string | null | undefined) => ["reviews", prId, "links"] as const,
   skillDraft: (findingId: string | null | undefined) => ["finding-skill-draft", findingId] as const,
 };
@@ -55,6 +57,16 @@ export function useImportStatus(prId: string | null | undefined) {
     queryKey: externalKeys.importStatus(prId),
     queryFn: () => api.get<ExternalImportStatus>(`/pulls/${prId}/comments/import-status`),
     enabled: !!prId,
+  });
+}
+
+/** Every comment of the PR, read live from GitHub on each opening of the tab. */
+export function usePrDiscussion(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: externalKeys.discussion(prId),
+    queryFn: () => api.get<PrDiscussion>(`/pulls/${prId}/discussion`),
+    enabled: !!prId,
+    staleTime: 0,
   });
 }
 

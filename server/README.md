@@ -67,7 +67,7 @@ flowchart TB
     repos["repos<br/>/repos"]
     pulls["pulls<br/>/pulls/:id · /pulls/:id/comments"]
     polling["polling<br/>/repos/:id/poll"]
-    extFindings["external-findings<br/>/pulls/:id/comments/(import|import-status)"]
+    extFindings["external-findings<br/>/pulls/:id/comments/(import|import-status)<br/>/pulls/:id/discussion"]
   end
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/pulls/:id/finding-links · /findings/:id/(skill-draft|eval-draft)<br/>/runs/:id/(events|trace)"]
@@ -103,6 +103,7 @@ as findings. Module: `modules/external-findings`. Nothing is ever written back t
 |-------|-------|
 | `POST /pulls/:id/comments/import` | no body; imports now; returns `{ imported, updated, unchanged, flagged_deleted, skipped_by_author, truncated }`; rate limited to 30 per minute |
 | `GET /pulls/:id/comments/import-status` | `{ last_attempt_at, last_success_at, last_error, last_result }` for the status line on the Findings tab |
+| `GET /pulls/:id/discussion` | every thread, review summary and conversation comment, read live from GitHub and sorted by fixed rules; `complete: false` when GitHub counts more than was read; nothing is stored; rate limited to 30 per minute |
 | `POST /repos/:id/poll` | also starts the comment import in the background (max 50 PRs, 500 comments per PR, no retry on 429, stops at the first GitHub rate limit) and returns at once with `comments_import_queued: true`; `comments_imported` and `comments_failed` stay 0, the result is in `GET /pulls/:id/comments/import-status` |
 | `GET /pulls/:id/finding-links` | map `finding id -> { eval_case, skill_note }` (each `null` when nothing was made from that finding) |
 | `GET /findings/:id/skill-draft` | `{ finding_id, source, text, change_note }`; a draft only, nothing is saved |

@@ -83,6 +83,8 @@ export const s = {
   } satisfies CSSProperties,
   metaRow: {
     display: "flex",
+    flexWrap: "wrap",
+    overflowWrap: "anywhere",
     alignItems: "center",
     gap: 12,
     marginTop: 5,

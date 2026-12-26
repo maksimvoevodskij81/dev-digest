@@ -357,3 +357,18 @@ describe('module is read only (AC-56, AC-58)', () => {
     }
   });
 });
+
+describe('ExternalFindingsService.getDiscussion', () => {
+  it('returns the live discussion, 404 for a foreign PR and a masked 502 when GitHub fails', async () => {
+    // expected: an empty but complete discussion of the PR
+    expect(await setup(new MockGitHubClient()).service.getDiscussion('ws', 'pr1')).toMatchObject({ complete: true, loaded: 0 });
+    // expected: a PR of another workspace is not found
+    await expect(setup(new MockGitHubClient()).service.getDiscussion('ws', 'missing')).rejects.toMatchObject({ statusCode: 404 });
+    const token = `ghp_${'a'.repeat(36)}`;
+    const { service } = setup(new MockGitHubClient({ discussion: new Error(`bad credentials ${token}`) }));
+    const err = await service.getDiscussion('ws', 'pr1').catch((e: AppError) => e);
+    // expected: an error (not an empty list), without the token in its text
+    expect(err).toMatchObject({ code: 'EXTERNAL_IMPORT_UNAVAILABLE', statusCode: 502 });
+    expect((err as AppError).message).not.toContain(token);
+  });
+});

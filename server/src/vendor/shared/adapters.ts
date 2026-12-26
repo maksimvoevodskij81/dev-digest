@@ -168,6 +168,38 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+export interface RawDiscussionText {
+  id: string;
+  author: string;
+  /** A GitHub user account; false for apps and bots. */
+  is_person: boolean;
+  body: string;
+  created_at: string | null;
+  html_url: string;
+}
+export interface RawReview extends RawDiscussionText {
+  state: string;
+}
+export interface RawThread {
+  id: string;
+  is_resolved: boolean;
+  is_outdated: boolean;
+  resolved_by: string | null;
+  path: string;
+  line: number | null;
+  comments: RawDiscussionText[];
+}
+export interface RawDiscussion {
+  head_sha: string;
+  /** Login of the PR author. */
+  author: string;
+  threads: RawThread[];
+  reviews: RawReview[];
+  comments: RawDiscussionText[];
+  /** Items GitHub counts but did not return. */
+  missing: number;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -183,6 +215,8 @@ export interface GitHubClient {
     n: number,
     opts?: { limit?: number; isRetryable?: (err: unknown) => boolean },
   ): Promise<{ comments: PrReviewComment[]; truncated: boolean }>;
+  /** Every thread, review and conversation comment of a PR (GraphQL). Errors propagate. */
+  getDiscussion(repo: RepoRef, n: number): Promise<RawDiscussion>;
   /** Create one inline review comment (or reply) on a PR; returns the new comment. */
   createReviewComment(
     repo: RepoRef,

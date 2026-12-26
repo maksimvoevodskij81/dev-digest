@@ -15,6 +15,7 @@ import type {
   GitHubReviewPayload,
   CreateReviewCommentInput,
   PrReviewComment,
+  RawDiscussion,
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
@@ -181,6 +182,8 @@ export interface MockGitHubOptions {
   listCommentsError?: Error;
   /** listAllReviewComments reports truncated: true. */
   truncated?: boolean;
+  /** getDiscussion result; an Error is thrown. */
+  discussion?: RawDiscussion | Error;
   /** Result of getRepoFork (default: not a fork). */
   repoFork?: { fork: boolean; parentOwner: string | null; sourceOwner?: string | null };
 }
@@ -268,6 +271,12 @@ export class MockGitHubClient implements GitHubClient {
       comments: all.slice(0, limit),
       truncated: (this.opts.truncated ?? false) || all.length > limit,
     };
+  }
+
+  async getDiscussion(): Promise<RawDiscussion> {
+    const d = this.opts.discussion;
+    if (d instanceof Error) throw d;
+    return d ?? { head_sha: 'a1b2c3d4', author: 'mock-user', threads: [], reviews: [], comments: [], missing: 0 };
   }
 
   async createReviewComment(

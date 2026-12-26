@@ -79,5 +79,41 @@
   "links": {
     "evalCase": "Eval case exists",
     "skillNote": "Skill note: {name} v{version}"
+  },
+  "discussion": {
+    "title": "Comments on GitHub",
+    "refresh": "Refresh",
+    "loading": "Reading comments from GitHub...",
+    "failed": "Comments could not be read from GitHub, so this list may miss something. {reason}",
+    "incomplete": "Only {loaded} of {expected} comments were loaded. Check the pull request on GitHub before you decide.",
+    "changesRequested": "Changes requested by {authors}",
+    "allLoaded": "All comments on GitHub loaded: {count}.",
+    "readAt": "Read {time}",
+    "approvedBy": "Approved by {authors}",
+    "attention": "Needs a look",
+    "attentionEmpty": "No open threads. Read the texts below: they can still ask for something.",
+    "notes": "Review summaries and general comments",
+    "notesHint": "These are not sorted. A review summary can withdraw a comment or add a condition.",
+    "closed": "Answered and closed",
+    "closedBy": "closed by {author}",
+    "codeChanged": "code changed since",
+    "showRest": "Show the rest ({count} more characters)",
+    "showLess": "Show less",
+    "status": {
+      "open_unanswered": "Open, no answer",
+      "open_answered": "Open, author answered",
+      "closed_unanswered": "Closed without an answer",
+      "closed": "Closed"
+    },
+    "kind": {
+      "review": "Review",
+      "conversation": "General comment"
+    },
+    "reviewState": {
+      "APPROVED": "Approved",
+      "CHANGES_REQUESTED": "Changes requested",
+      "DISMISSED": "Dismissed review",
+      "PENDING": "Your unsent draft"
+    }
   }
 }
