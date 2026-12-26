@@ -1,4 +1,4 @@
-import type { RawDiscussion, RawDiscussionText, RawReview, RawThread } from '@devdigest/shared';
+import type { RawDiscussion, RawDiscussionText, RawNote, RawReview, RawThread } from '@devdigest/shared';
 
 /** Runs one GraphQL request. */
 export type GraphqlRunner = (query: string, vars: Record<string, unknown>) => Promise<unknown>;
@@ -9,21 +9,27 @@ const MAX_PAGES = 10;
 const AUTHOR = 'author { login __typename }';
 const PAGE = 'totalCount pageInfo { hasNextPage endCursor }';
 const QUERY = `query($owner: String!, $name: String!, $number: Int!,
-  $threads: String, $reviews: String, $comments: String,
-  $withThreads: Boolean!, $withReviews: Boolean!, $withComments: Boolean!) {
+  $threads: String, $reviews: String, $comments: String, $events: String,
+  $withThreads: Boolean!, $withReviews: Boolean!, $withComments: Boolean!, $withEvents: Boolean!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    headRefOid ${AUTHOR}
+    ${AUTHOR}
     reviewThreads(first: 100, after: $threads) @include(if: $withThreads) { ${PAGE} nodes {
       id isResolved isOutdated path line originalLine resolvedBy { login }
-      comments(first: 100) { totalCount nodes { id url body createdAt ${AUTHOR} } } } }
+      comments(first: 100) { totalCount nodes { id url body createdAt state ${AUTHOR} } } } }
     reviews(first: 100, after: $reviews) @include(if: $withReviews) { ${PAGE} nodes {
       id url body state submittedAt ${AUTHOR} } }
     comments(first: 100, after: $comments) @include(if: $withComments) { ${PAGE} nodes {
       id url body createdAt ${AUTHOR} } }
+    timelineItems(first: 100, after: $events, itemTypes: [PULL_REQUEST_COMMIT_COMMENT_THREAD, REVIEW_DISMISSED_EVENT])
+      @include(if: $withEvents) { totalCount: filteredCount pageInfo { hasNextPage endCursor } nodes {
+        ... on PullRequestCommitCommentThread { __typename id path
+          comments(first: 100) { totalCount nodes { id url body createdAt ${AUTHOR} } } }
+        ... on ReviewDismissedEvent { __typename id url createdAt dismissalMessage
+          actor { login __typename } review { author { login } } } } }
   } } }`;
 
 interface GqlAuthor { login: string; __typename: string }
-interface GqlText { id: string; url: string; body: string; createdAt?: string; submittedAt?: string | null; author: GqlAuthor | null }
+interface GqlText { id: string; url: string; body: string; createdAt?: string; submittedAt?: string | null; state?: string; author: GqlAuthor | null }
 interface GqlReview extends GqlText { state: string }
 interface GqlThread {
   id: string;
@@ -35,13 +41,20 @@ interface GqlThread {
   resolvedBy: { login: string } | null;
   comments: { totalCount: number; nodes: (GqlText | null)[] };
 }
+/** Comments made on a commit page and dismissed reviews live only in the PR timeline. */
+type GqlEvent =
+  | { __typename: 'PullRequestCommitCommentThread'; id: string; path: string | null; comments: { totalCount: number; nodes: (GqlText | null)[] } }
+  | {
+      __typename: 'ReviewDismissedEvent'; id: string; url: string; createdAt: string; dismissalMessage: string | null;
+      actor: GqlAuthor | null; review: { author: { login: string } | null } | null;
+    };
 interface Page<T> { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (T | null)[] }
 interface GqlPull {
-  headRefOid: string;
   author: GqlAuthor | null;
   reviewThreads?: Page<GqlThread>;
   reviews?: Page<GqlReview>;
   comments?: Page<GqlText>;
+  timelineItems?: Page<GqlEvent>;
 }
 
 const text = (c: GqlText): RawDiscussionText => ({
@@ -52,6 +65,16 @@ const text = (c: GqlText): RawDiscussionText => ({
   created_at: c.submittedAt ?? c.createdAt ?? null,
   html_url: c.url,
 });
+
+function eventNotes(e: GqlEvent): RawNote[] {
+  if (e.__typename === 'PullRequestCommitCommentThread') {
+    return e.comments.nodes
+      .filter((c) => c != null)
+      .map((c) => ({ ...text(c), kind: 'commit', body: e.path ? `${e.path}\n${c.body}` : c.body }));
+  }
+  const body = [`Dismissed the review of ${e.review?.author?.login ?? 'ghost'}.`, e.dismissalMessage].filter(Boolean).join(' ');
+  return [{ ...text({ id: e.id, url: e.url, body, createdAt: e.createdAt, author: e.actor }), kind: 'dismissal' }];
+}
 
 /**
  * Read all threads, reviews and conversation comments of a PR. `missing` counts what GitHub says
@@ -64,28 +87,28 @@ export async function readDiscussion(
 ): Promise<RawDiscussion> {
   const threads = new Map<string, RawThread>();
   const reviews = new Map<string, RawReview>();
-  const comments = new Map<string, RawDiscussionText>();
-  const total = { threads: 0, reviews: 0, comments: 0 };
+  const notes = new Map<string, RawNote>();
+  const seen = { comments: new Set<string>(), events: new Set<string>() };
+  const total = { threads: 0, reviews: 0, comments: 0, events: 0 };
   let missingReplies = 0;
-  let head = '';
   let author = '';
-  const cursor: Record<'threads' | 'reviews' | 'comments', string | null> = { threads: null, reviews: null, comments: null };
-  const more = { threads: true, reviews: true, comments: true };
+  const cursor: Record<keyof typeof total, string | null> = { threads: null, reviews: null, comments: null, events: null };
+  const more = { threads: true, reviews: true, comments: true, events: true };
 
-  for (let page = 0; page < MAX_PAGES && (more.threads || more.reviews || more.comments); page++) {
+  for (let page = 0; page < MAX_PAGES && Object.values(more).some(Boolean); page++) {
     const data = (await run(QUERY, {
       owner: repo.owner, name: repo.name, number, ...cursor,
-      withThreads: more.threads, withReviews: more.reviews, withComments: more.comments,
+      withThreads: more.threads, withReviews: more.reviews, withComments: more.comments, withEvents: more.events,
     })) as { repository: { pullRequest: GqlPull | null } | null };
     const pr = data.repository?.pullRequest;
     if (!pr) throw new Error('GitHub returned no pull request');
-    head = pr.headRefOid;
     author = pr.author?.login ?? 'ghost';
 
     for (const t of pr.reviewThreads?.nodes ?? []) {
       if (!t || threads.has(t.id)) continue;
-      const own = t.comments.nodes.filter((c) => c != null).map(text);
-      missingReplies += t.comments.totalCount - own.length;
+      const own = t.comments.nodes.filter((c) => c != null).map((c) => ({ ...text(c), is_draft: c.state === 'PENDING' }));
+      const missing = Math.max(0, t.comments.totalCount - own.length);
+      missingReplies += missing;
       threads.set(t.id, {
         id: t.id,
         is_resolved: t.isResolved,
@@ -94,12 +117,25 @@ export async function readDiscussion(
         path: t.path,
         line: t.line ?? t.originalLine,
         comments: own,
+        missing,
       });
     }
     for (const r of pr.reviews?.nodes ?? []) if (r) reviews.set(r.id, { ...text(r), state: r.state });
-    for (const c of pr.comments?.nodes ?? []) if (c) comments.set(c.id, text(c));
+    for (const c of pr.comments?.nodes ?? []) {
+      if (!c) continue;
+      seen.comments.add(c.id);
+      notes.set(c.id, { ...text(c), kind: 'conversation' });
+    }
+    for (const e of pr.timelineItems?.nodes ?? []) {
+      if (!e || seen.events.has(e.id)) continue;
+      seen.events.add(e.id);
+      const own = eventNotes(e);
+      for (const n of own) notes.set(n.id, n);
+      if ('comments' in e) missingReplies += Math.max(0, e.comments.totalCount - own.length);
+    }
 
-    for (const [key, p] of [['threads', pr.reviewThreads], ['reviews', pr.reviews], ['comments', pr.comments]] as const) {
+    const pages = [['threads', pr.reviewThreads], ['reviews', pr.reviews], ['comments', pr.comments], ['events', pr.timelineItems]] as const;
+    for (const [key, p] of pages) {
       if (!p) continue;
       total[key] = p.totalCount;
       more[key] = p.pageInfo.hasNextPage;
@@ -109,12 +145,12 @@ export async function readDiscussion(
 
   const gap = (want: number, got: number) => Math.max(0, want - got);
   return {
-    head_sha: head,
     author,
     threads: [...threads.values()],
     reviews: [...reviews.values()],
-    comments: [...comments.values()],
+    notes: [...notes.values()],
     missing:
-      gap(total.threads, threads.size) + gap(total.reviews, reviews.size) + gap(total.comments, comments.size) + missingReplies,
+      gap(total.threads, threads.size) + gap(total.reviews, reviews.size) +
+      gap(total.comments, seen.comments.size) + gap(total.events, seen.events.size) + missingReplies,
   };
 }

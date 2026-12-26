@@ -276,7 +276,7 @@ export class MockGitHubClient implements GitHubClient {
   async getDiscussion(): Promise<RawDiscussion> {
     const d = this.opts.discussion;
     if (d instanceof Error) throw d;
-    return d ?? { head_sha: 'a1b2c3d4', author: 'mock-user', threads: [], reviews: [], comments: [], missing: 0 };
+    return d ?? { author: 'mock-user', threads: [], reviews: [], notes: [], missing: 0 };
   }
 
   async createReviewComment(

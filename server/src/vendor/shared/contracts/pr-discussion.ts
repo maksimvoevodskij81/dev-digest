@@ -9,7 +9,10 @@ import { z } from 'zod';
 export const DiscussionComment = z.object({
   id: z.string(),
   author: z.string(),
-  source: z.string(),
+  /** False for bots and apps. */
+  is_person: z.boolean(),
+  /** Your own text that was not sent on GitHub yet. */
+  is_draft: z.boolean(),
   /** Full text, never cut. */
   body: z.string(),
   created_at: z.string().nullable(),
@@ -18,12 +21,12 @@ export const DiscussionComment = z.object({
 export type DiscussionComment = z.infer<typeof DiscussionComment>;
 
 /**
- * `open_unanswered`   - open, the PR author does not have the last word
- * `open_answered`     - open, the PR author wrote last, the reviewer has not closed it
- * `closed_unanswered` - closed by the PR author (or unknown) without the author's last word
- * `closed`            - closed with the author's answer, or closed by somebody else
+ * `open_unanswered` - open, the PR author does not have the last word
+ * `open_answered`   - open, the PR author wrote last, the reviewer has not closed it
+ * `closed_unclear`  - closed, but the last word is not the author's, or replies are missing
+ * `closed`          - closed and the PR author wrote last, or the reviewer closed the own comment
  */
-export const DiscussionThreadStatus = z.enum(['open_unanswered', 'open_answered', 'closed_unanswered', 'closed']);
+export const DiscussionThreadStatus = z.enum(['open_unanswered', 'open_answered', 'closed_unclear', 'closed']);
 export type DiscussionThreadStatus = z.infer<typeof DiscussionThreadStatus>;
 
 export const DiscussionThread = z.object({
@@ -40,7 +43,7 @@ export type DiscussionThread = z.infer<typeof DiscussionThread>;
 
 /** A text outside the threads. Never sorted as "done": only a reader can tell what it says. */
 export const DiscussionNote = DiscussionComment.extend({
-  kind: z.enum(['review', 'conversation']),
+  kind: z.enum(['review', 'conversation', 'commit', 'dismissal']),
   review_state: z.string().nullable(),
 });
 export type DiscussionNote = z.infer<typeof DiscussionNote>;
@@ -48,7 +51,6 @@ export type DiscussionNote = z.infer<typeof DiscussionNote>;
 /** GET /pulls/:id/discussion */
 export const PrDiscussion = z.object({
   fetched_at: z.string(),
-  head_sha: z.string(),
   /** False when GitHub reports more than was read, or something could not be placed. */
   complete: z.boolean(),
   /** Texts shown on the page / texts GitHub says exist. */

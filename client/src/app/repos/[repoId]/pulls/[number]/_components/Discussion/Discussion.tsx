@@ -15,13 +15,14 @@ import { s } from "./styles";
 function CommentText({ c, label }: { c: DiscussionComment; label?: string }) {
   const t = useTranslations("externalFindings");
   const [open, setOpen] = React.useState(false);
-  const { text, hidden } = preview(c.body);
+  const { text, hidden } = preview(c);
   const url = safeCommentUrl(c.html_url);
   return (
     <div>
       <div style={s.row}>
         <span style={s.author}>{c.author}</span>
         {label && <span style={s.chip}>{label}</span>}
+        {c.is_draft && <span style={s.chip}>{t("discussion.draft")}</span>}
         {c.created_at && <span>{new Date(c.created_at).toLocaleString()}</span>}
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" style={s.link}>
@@ -62,7 +63,7 @@ function ThreadCard({ thread }: { thread: DiscussionThread }) {
 
 export function Discussion({ prId }: { prId: string }) {
   const t = useTranslations("externalFindings");
-  const { data, isError, error, isFetching, refetch } = usePrDiscussion(prId);
+  const { data, isError, error, isFetching, fetchStatus, refetch } = usePrDiscussion(prId);
   const { attention, closed } = splitThreads(data?.threads ?? []);
   const blocked = data?.changes_requested_by ?? [];
 
@@ -94,12 +95,12 @@ export function Discussion({ prId }: { prId: string }) {
           {t("discussion.changesRequested", { authors: blocked.join(", ") })}
         </div>
       )}
-      {!data && isFetching && <div style={s.status}>{t("discussion.loading")}</div>}
+      {!data && !isError && <div style={s.status}>{t("discussion.loading")}</div>}
 
       {data && (
         <>
           <div style={s.status} role="status">
-            {data.complete && !isError && t("discussion.allLoaded", { count: data.loaded })}{" "}
+            {data.complete && !isError && fetchStatus === "idle" && t("discussion.allLoaded", { count: data.loaded })}{" "}
             {t("discussion.readAt", { time: new Date(data.fetched_at).toLocaleString() })}
             {data.approved_by.length > 0 && ` · ${t("discussion.approvedBy", { authors: data.approved_by.join(", ") })}`}
           </div>
@@ -109,7 +110,7 @@ export function Discussion({ prId }: { prId: string }) {
               {t("discussion.attention")} ({attention.length})
             </h3>
             {attention.length === 0 ? (
-              <div style={s.hint}>{t("discussion.attentionEmpty")}</div>
+              data.complete && <div style={s.hint}>{t("discussion.attentionEmpty")}</div>
             ) : (
               attention.map((th) => <ThreadCard key={th.id} thread={th} />)
             )}
@@ -142,6 +143,7 @@ export function Discussion({ prId }: { prId: string }) {
                 {t("discussion.closed")} ({closed.length})
               </summary>
               <div style={{ ...s.section, marginTop: 10 }}>
+                <div style={s.hint}>{t("discussion.closedHint")}</div>
                 {closed.map((th) => (
                   <ThreadCard key={th.id} thread={th} />
                 ))}

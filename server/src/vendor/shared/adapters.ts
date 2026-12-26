@@ -187,15 +187,20 @@ export interface RawThread {
   resolved_by: string | null;
   path: string;
   line: number | null;
-  comments: RawDiscussionText[];
+  /** `is_draft`: written by the token owner and not sent yet, so nobody else sees it. */
+  comments: (RawDiscussionText & { is_draft: boolean })[];
+  /** Replies GitHub counts but did not return. */
+  missing: number;
+}
+export interface RawNote extends RawDiscussionText {
+  kind: 'conversation' | 'commit' | 'dismissal';
 }
 export interface RawDiscussion {
-  head_sha: string;
   /** Login of the PR author. */
   author: string;
   threads: RawThread[];
   reviews: RawReview[];
-  comments: RawDiscussionText[];
+  notes: RawNote[];
   /** Items GitHub counts but did not return. */
   missing: number;
 }

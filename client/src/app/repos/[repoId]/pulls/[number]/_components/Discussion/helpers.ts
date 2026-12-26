@@ -1,14 +1,15 @@
-import type { DiscussionThread } from "@devdigest/shared/contracts/pr-discussion.js";
+import type { DiscussionComment, DiscussionThread } from "@devdigest/shared/contracts/pr-discussion.js";
 
-/** Longer texts start folded, with a visible "show the rest" button. */
-export const PREVIEW_CHARS = 400;
+/** Longer bot texts start folded, with a visible "show the rest" button. */
+export const PREVIEW_CHARS = 600;
 
-export function preview(body: string): { text: string; hidden: number } {
-  if (body.length <= PREVIEW_CHARS) return { text: body, hidden: 0 };
+/** A person's text is never folded: the condition that matters is often in its last line. */
+export function preview({ body, is_person }: Pick<DiscussionComment, "body" | "is_person">): { text: string; hidden: number } {
+  if (is_person || body.length <= PREVIEW_CHARS) return { text: body, hidden: 0 };
   return { text: body.slice(0, PREVIEW_CHARS), hidden: body.length - PREVIEW_CHARS };
 }
 
-const ATTENTION_ORDER = ["open_unanswered", "closed_unanswered", "open_answered"];
+const ATTENTION_ORDER = ["open_unanswered", "closed_unclear", "open_answered"];
 
 /** Only `closed` goes to the folded list; a status this page does not know stays on top. */
 export function splitThreads(threads: DiscussionThread[]): { attention: DiscussionThread[]; closed: DiscussionThread[] } {

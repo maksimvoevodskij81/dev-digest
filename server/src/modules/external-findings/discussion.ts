@@ -1,51 +1,43 @@
 import type { RawDiscussion, RawDiscussionText, RawThread } from '@devdigest/shared';
-import type { ExternalReviewSource } from '@devdigest/shared/contracts/external-findings.js';
 import type { DiscussionComment, DiscussionThreadStatus, PrDiscussion } from '@devdigest/shared/contracts/pr-discussion.js';
-import { HUMAN_SOURCE } from './constants.js';
 
 /** Pure rules of the discussion view: no DB, no GitHub, no clock, no model. */
 
-const lower = (s: string) => s.toLowerCase();
-/** GraphQL gives `aikido-pr-checks`, REST gives `aikido-pr-checks[bot]`. */
-const plainLogin = (s: string) => lower(s).replace(/\[bot\]$/, '');
-
-/** Mapped login -> its label, person -> `human`, any other bot -> its own login (never dropped). */
-export function discussionSource(c: Pick<RawDiscussionText, 'author' | 'is_person'>, sources: ExternalReviewSource[]): string {
-  const login = plainLogin(c.author);
-  const mapped = sources.find((s) => plainLogin(s.login) === login);
-  if (mapped) return mapped.source;
-  if (c.is_person) return HUMAN_SOURCE;
-  // GraphQL names the Copilot reviewer differently from REST ("Copilot").
-  return login === 'copilot-pull-request-reviewer' ? 'copilot' : login;
-}
+/** GitHub shows every deleted account as `ghost`, so two ghosts are not the same person. */
+const GHOST = 'ghost';
+const same = (a: string | null, b: string) => a != null && a !== GHOST && a.toLowerCase() === b.toLowerCase();
 
 /**
- * A thread leaves the "look at this" list only when it is resolved on GitHub AND either the PR
- * author wrote last or somebody else resolved it. In doubt it stays in the list.
+ * A thread leaves the "look at this" list only when it is resolved, fully read, and either the
+ * PR author wrote last or a reviewer closed the own unanswered comment. In doubt it stays:
+ * GitHub gives no resolve time, so a late "still broken" looks the same as an early comment.
  */
 export function threadStatus(t: RawThread, prAuthor: string): DiscussionThreadStatus {
-  const last = t.comments.at(-1);
-  const answered = last != null && lower(last.author) === lower(prAuthor);
+  const sent = t.comments.filter((c) => !c.is_draft);
+  const answered = t.missing === 0 && same(sent.at(-1)?.author ?? null, prAuthor);
   if (!t.is_resolved) return answered ? 'open_answered' : 'open_unanswered';
-  const closedByOther = t.resolved_by != null && lower(t.resolved_by) !== lower(prAuthor);
-  return answered || closedByOther ? 'closed' : 'closed_unanswered';
+  const closedOwn = t.missing === 0 && sent.length === 1 && same(t.resolved_by, sent[0]!.author);
+  return answered || closedOwn ? 'closed' : 'closed_unclear';
 }
 
 const DECISIONS = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']);
 
 /** Reviewers by their latest decision; plain comments do not change a decision. */
-function decisions(raw: RawDiscussion): Map<string, string> {
-  const latest = new Map<string, string>();
+function latestDecisions(raw: RawDiscussion): { author: string; state: string }[] {
+  const latest = new Map<string, { author: string; state: string }>();
   const byTime = [...raw.reviews].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
-  for (const r of byTime) if (DECISIONS.has(r.state)) latest.set(r.author, r.state);
-  return latest;
+  for (const { id, author, state } of byTime) {
+    if (DECISIONS.has(state)) latest.set(author === GHOST ? id : author, { author, state });
+  }
+  return [...latest.values()];
 }
 
-export function buildDiscussion(raw: RawDiscussion, sources: ExternalReviewSource[], fetchedAt: string): PrDiscussion {
-  const comment = (c: RawDiscussionText): DiscussionComment => ({
+export function buildDiscussion(raw: RawDiscussion, fetchedAt: string): PrDiscussion {
+  const comment = (c: RawDiscussionText, is_draft = false): DiscussionComment => ({
     id: c.id,
     author: c.author,
-    source: discussionSource(c, sources),
+    is_person: c.is_person,
+    is_draft,
     body: c.body,
     created_at: c.created_at,
     html_url: c.html_url,
@@ -57,19 +49,18 @@ export function buildDiscussion(raw: RawDiscussion, sources: ExternalReviewSourc
     line: t.line,
     is_outdated: t.is_outdated,
     resolved_by: t.resolved_by,
-    comments: t.comments.map(comment),
+    comments: t.comments.map((c) => comment(c, c.is_draft)),
   }));
   // A review with an empty body only carries inline comments, and those are in the threads.
   const notes = [
-    ...raw.reviews.filter((r) => r.body.trim() !== '').map((r) => ({ ...comment(r), kind: 'review' as const, review_state: r.state })),
-    ...raw.comments.map((c) => ({ ...comment(c), kind: 'conversation' as const, review_state: null })),
+    ...raw.reviews.filter((r) => r.body.trim() !== '').map((r) => ({ ...comment(r, r.state === 'PENDING'), kind: 'review' as const, review_state: r.state })),
+    ...raw.notes.map((c) => ({ ...comment(c), kind: c.kind, review_state: null })),
   ].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
-  const latest = decisions(raw);
-  const withState = (state: string) => [...latest].filter(([, s]) => s === state).map(([author]) => author);
+  const latest = latestDecisions(raw);
+  const withState = (state: string) => latest.filter((d) => d.state === state).map((d) => d.author);
   const loaded = threads.reduce((n, t) => n + t.comments.length, 0) + notes.length;
   return {
     fetched_at: fetchedAt,
-    head_sha: raw.head_sha,
     complete: raw.missing === 0,
     loaded,
     expected: loaded + raw.missing,

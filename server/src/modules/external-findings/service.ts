@@ -97,11 +97,10 @@ export class ExternalFindingsService {
     const found = await this.repo.getPullWithRepo(workspaceId, prId);
     if (!found) throw new NotFoundError('Pull request not found');
     const { pr, repo } = found;
-    const sources = resolveSources(await this.repo.getSources(workspaceId));
     try {
       const gh = await this.container.github(repo.owner);
       const raw = await gh.getDiscussion({ owner: repo.owner, name: repo.name }, pr.number);
-      return buildDiscussion(raw, sources, this.now().toISOString());
+      return buildDiscussion(raw, this.now().toISOString());
     } catch (err) {
       throw unavailable(err);
     }

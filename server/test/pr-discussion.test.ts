@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { RawDiscussion, RawDiscussionText, RawThread } from '@devdigest/shared';
-import { DEFAULT_EXTERNAL_REVIEW_SOURCES } from '@devdigest/shared/contracts/external-findings.js';
 import { PrDiscussion } from '@devdigest/shared/contracts/pr-discussion.js';
-import { buildDiscussion, discussionSource, threadStatus } from '../src/modules/external-findings/discussion.js';
+import { buildDiscussion, threadStatus } from '../src/modules/external-findings/discussion.js';
 import { readDiscussion } from '../src/adapters/github/discussion.js';
 
 const AUTHOR = 'dev-one';
@@ -23,13 +22,14 @@ const thread = (authors: string[], over: Partial<RawThread> = {}): RawThread => 
   resolved_by: null,
   path: 'src/a.ts',
   line: 3,
-  comments: authors.map((a) => text(a)),
+  comments: authors.map((a) => ({ ...text(a), is_draft: false })),
+  missing: 0,
   ...over,
 });
 const raw = (over: Partial<RawDiscussion> = {}): RawDiscussion => ({
-  head_sha: 'sha1', author: AUTHOR, threads: [], reviews: [], comments: [], missing: 0, ...over,
+  author: AUTHOR, threads: [], reviews: [], notes: [], missing: 0, ...over,
 });
-const build = (r: RawDiscussion) => buildDiscussion(r, DEFAULT_EXTERNAL_REVIEW_SOURCES, '2026-12-26T00:00:00Z');
+const build = (r: RawDiscussion) => buildDiscussion(r, '2026-12-26T00:00:00Z');
 
 describe('threadStatus', () => {
   it.each([
@@ -38,11 +38,14 @@ describe('threadStatus', () => {
     [['rev', AUTHOR], false, null, 'open_answered'],
     [['rev', AUTHOR, 'rev'], false, null, 'open_unanswered'],
     // expected: "resolved" alone is not enough when the author closed it without the last word
-    [['rev'], true, AUTHOR, 'closed_unanswered'],
-    [['rev', AUTHOR, 'rev'], true, AUTHOR, 'closed_unanswered'],
-    [['rev', 'rev-two'], true, AUTHOR, 'closed_unanswered'],
-    [['rev'], true, null, 'closed_unanswered'],
-    // expected: closed with an answer, or closed by the reviewer
+    [['rev'], true, AUTHOR, 'closed_unclear'],
+    [['rev', AUTHOR, 'rev'], true, AUTHOR, 'closed_unclear'],
+    [['rev', 'rev-two'], true, AUTHOR, 'closed_unclear'],
+    [['rev'], true, null, 'closed_unclear'],
+    // expected: a reviewer's or teammate's close can come before a late comment, so it stays visible
+    [['rev', AUTHOR, 'rev'], true, 'rev', 'closed_unclear'],
+    [['rev'], true, 'rev-two', 'closed_unclear'],
+    // expected: closed with an answer, or the reviewer closed the own comment
     [['rev', AUTHOR], true, AUTHOR, 'closed'],
     [['rev'], true, 'rev', 'closed'],
     [['rev', 'Dev-One'], true, 'DEV-ONE', 'closed'],
@@ -51,14 +54,17 @@ describe('threadStatus', () => {
   });
 });
 
-describe('discussionSource', () => {
-  it('labels people, known bots under both GitHub names, and keeps unknown bots', () => {
-    const of = (author: string, is_person: boolean) => discussionSource({ author, is_person }, DEFAULT_EXTERNAL_REVIEW_SOURCES);
-    // expected: GraphQL names map to the same labels as the import uses; nobody is dropped
-    expect(of('copilot-pull-request-reviewer', false)).toBe('copilot');
-    expect(of('aikido-pr-checks', false)).toBe('aikido');
-    expect(of('colleague', true)).toBe('human');
-    expect(of('new-bot', false)).toBe('new-bot');
+describe('threadStatus in doubt', () => {
+  const resolved = { is_resolved: true, resolved_by: AUTHOR };
+  it('never folds a thread with unread replies, an unsent answer or a deleted account', () => {
+    // expected: the unread replies may say "not fixed"
+    expect(threadStatus(thread(['rev', AUTHOR], { ...resolved, missing: 1 }), AUTHOR)).toBe('closed_unclear');
+    const draft = thread(['rev', AUTHOR], resolved);
+    draft.comments[1]!.is_draft = true;
+    // expected: the reviewer never saw the draft answer
+    expect(threadStatus(draft, AUTHOR)).toBe('closed_unclear');
+    // expected: another deleted account is not the deleted author
+    expect(threadStatus(thread(['rev', 'ghost'], resolved), 'ghost')).toBe('closed_unclear');
   });
 });
 
@@ -70,11 +76,11 @@ describe('buildDiscussion', () => {
         { ...text('rev', { id: 'r-empty', body: '  ' }), state: 'COMMENTED' },
         { ...text('rev', { id: 'r-full' }), state: 'APPROVED' },
       ],
-      comments: [text(AUTHOR, { id: 'general' })],
+      notes: [{ ...text(AUTHOR, { id: 'general' }), kind: 'conversation' }],
     });
     const d = build(r);
     const shown = [...d.threads.flatMap((t) => t.comments), ...d.notes].map((c) => c.id).sort();
-    const given = [...r.threads.flatMap((t) => t.comments), ...r.reviews, ...r.comments].map((c) => c.id);
+    const given = [...r.threads.flatMap((t) => t.comments), ...r.reviews, ...r.notes].map((c) => c.id);
     // expected: same ids, no duplicates, minus the empty review
     expect(shown).toEqual(given.filter((id) => id !== 'r-empty').sort());
     expect(d).toMatchObject({ complete: true, loaded: 5, expected: 5 });
@@ -85,11 +91,11 @@ describe('buildDiscussion', () => {
   it('keeps a long text whole', () => {
     const body = 'x'.repeat(20_000);
     // expected: no cut, unlike the findings import
-    expect(build(raw({ comments: [text('rev', { body })] })).notes[0]!.body).toHaveLength(20_000);
+    expect(build(raw({ notes: [{ ...text('rev', { body }), kind: 'commit' }] })).notes[0]!.body).toHaveLength(20_000);
   });
 
   it('reports a gap instead of "all loaded"', () => {
-    const d = build(raw({ comments: [text('rev')], missing: 2 }));
+    const d = build(raw({ notes: [{ ...text('rev'), kind: 'conversation' }], missing: 2 }));
     // expected: 1 of 3, not complete
     expect(d).toMatchObject({ complete: false, loaded: 1, expected: 3 });
   });
@@ -104,11 +110,13 @@ describe('buildDiscussion', () => {
         review('b', 'COMMENTED', '2026-12-20T13:00:00Z'),
         review('c', 'CHANGES_REQUESTED', '2026-12-20T10:00:00Z'),
         review('c', 'DISMISSED', '2026-12-20T11:00:00Z'),
+        review('ghost', 'CHANGES_REQUESTED', '2026-12-20T10:00:00Z'),
+        review('ghost', 'APPROVED', '2026-12-20T11:00:00Z'),
       ],
     }));
-    // expected: a later plain comment does not lift "changes requested"; a dismissal does
-    expect(d.changes_requested_by).toEqual(['b']);
-    expect(d.approved_by).toEqual(['a']);
+    // expected: a later plain comment does not lift "changes requested"; a dismissal does; two deleted accounts stay apart
+    expect(d.changes_requested_by).toEqual(['ghost', 'b']);
+    expect(d.approved_by).toEqual(['a', 'ghost']);
   });
 });
 
@@ -123,7 +131,7 @@ describe('readDiscussion', () => {
   const page = (nodes: unknown[], totalCount: number, endCursor: string | null = null) =>
     ({ totalCount, nodes, pageInfo: { hasNextPage: endCursor != null, endCursor } });
   const pull = (over: object) => ({
-    repository: { pullRequest: { headRefOid: 'sha1', author, reviewThreads: page([], 0), reviews: page([], 0), comments: page([], 0), ...over } },
+    repository: { pullRequest: { author, reviewThreads: page([], 0), reviews: page([], 0), comments: page([], 0), timelineItems: page([], 0), ...over } },
   });
 
   it('follows the next page of one list without reading the finished ones again', async () => {
@@ -132,27 +140,40 @@ describe('readDiscussion', () => {
       calls.push(vars);
       return calls.length === 1
         ? pull({ reviewThreads: page([gqlThread('t1')], 2, 'next'), comments: page([node('n1')], 1) })
-        : { repository: { pullRequest: { headRefOid: 'sha1', author, reviewThreads: page([gqlThread('t2')], 2) } } };
+        : { repository: { pullRequest: { author, reviewThreads: page([gqlThread('t2')], 2) } } };
     }, repo, 1);
     // expected: both threads and the comment, nothing missing
     expect(r.threads.map((t) => [t.id, t.line])).toEqual([['t1', 7], ['t2', 7]]);
-    expect(r.comments).toHaveLength(1);
+    expect(r.notes).toHaveLength(1);
     expect(r.missing).toBe(0);
     // expected: page two asks only for threads, from the cursor
-    expect(calls[1]).toMatchObject({ threads: 'next', withThreads: true, withReviews: false, withComments: false });
+    expect(calls[1]).toMatchObject({ threads: 'next', withThreads: true, withReviews: false, withComments: false, withEvents: false });
+  });
+
+  it('reads commit comments and dismissed reviews from the timeline', async () => {
+    const r = await readDiscussion(async () => pull({
+      timelineItems: page([
+        { __typename: 'PullRequestCommitCommentThread', id: 'e1', path: 'a.ts', comments: { totalCount: 2, nodes: [node('cc')] } },
+        { __typename: 'ReviewDismissedEvent', id: 'e2', url: 'u', createdAt: '2026-12-20T10:00:00Z', dismissalMessage: 'too old', actor: author, review: { author: { login: 'rev' } } },
+      ], 3),
+    }), repo, 1);
+    // expected: both are shown with their context
+    expect(r.notes.map((n) => [n.kind, n.body])).toEqual([['commit', 'a.ts\ncc'], ['dismissal', 'Dismissed the review of rev. too old']]);
+    // expected: one unread commit comment and one unread event
+    expect(r.missing).toBe(2);
   });
 
   it('counts replies, null nodes and unread pages as missing', async () => {
     const replies = await readDiscussion(async () => pull({ reviewThreads: page([gqlThread('t1', 130)], 1) }), repo, 1);
     // expected: 129 replies GitHub counted but did not send
-    expect(replies.missing).toBe(129);
+    expect([replies.missing, replies.threads[0]!.missing]).toEqual([129, 129]);
     const nulls = await readDiscussion(async () => pull({ reviews: page([null], 1) }), repo, 1);
     // expected: a review we may not read is a gap, not silence
     expect(nulls.missing).toBe(1);
     let n = 0;
     const endless = await readDiscussion(async () => pull({ comments: page([node(`n${++n}`)], 50, `cur${n}`) }), repo, 1);
     // expected: the page limit stops the loop and the rest is reported
-    expect([endless.comments.length, endless.missing]).toEqual([10, 40]);
+    expect([endless.notes.length, endless.missing]).toEqual([10, 40]);
   });
 
   it('fails when the pull request is not there', async () => {
