@@ -131,15 +131,16 @@
     "again": "Summarize again",
     "running": "Reading...",
     "intro": "A model can read all comments and put the important ones first. It costs a few cents.",
-    "failed": "No summary was made. {reason}",
+    "failed": "No new summary was made. {reason}",
     "stale": "The comments or the code changed after this summary. Summarize again.",
-    "unplaced": "Read these yourself, the summary does not cover them ({count}):",
+    "unplaced": "Read these yourself, the summary does not fully cover them ({count}):",
     "nothing": "The model found nothing that still needs action.",
-    "noAction": "No action needed, with the reason",
+    "noAction": "The model sees no action needed, with the reason",
     "look": "The model sees no action here, check the reason",
     "loadFailed": "The last summary could not be loaded.",
     "dropped": "Points removed because their quote was not found in the comments: {count}. Read the full texts below.",
-    "raised": "raised: a person still waits",
+    "raised": "raised by a rule: open comment or changes requested",
+    "more": "The quote leaves out {comments} other comments and {words} words.",
     "made": "Written by {model}, {time}",
     "caution": "A model can be wrong or miss a detail: the full texts are below.",
     "importance": {
@@ -149,8 +150,8 @@
     },
     "code": {
       "confirmed": "Seen in the current code.",
-      "not_confirmed": "Not seen in the current code.",
-      "cannot_tell": "Not checked against the code."
+      "not_confirmed": "Not seen in the code around the comment.",
+      "cannot_tell": "Could not be checked against the code."
     }
   }
 }

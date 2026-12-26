@@ -75,7 +75,7 @@ interface Unit {
 }
 
 /** The line is only sure to match the current code when GitHub still tracks it. */
-export const hasLiveLine = (t: DiscussionThread): boolean => !t.is_outdated && t.line != null;
+export const hasLiveLine = (t: DiscussionThread): boolean => !t.is_outdated && !t.on_removed_line && t.line != null;
 
 /** Current code around the commented line, with line numbers. */
 export function codeWindow(file: string, line: number): string {
@@ -98,7 +98,7 @@ export function buildUnits(d: PrDiscussion, code: ReadonlyMap<string, string>, p
     const file = hasLiveLine(t) ? code.get(t.path) : undefined;
     const place = t.line == null ? t.path : `${t.path}:${t.line}`;
     const attention = t.status !== 'closed';
-    const people = t.comments.filter((c, k) => c.is_person && (k === 0 || c.author !== prAuthor)).map((c) => c.author);
+    const people = t.comments.filter((c, k) => c.is_person && (k === 0 || c.author !== prAuthor || c.author === 'ghost')).map((c) => c.author);
     return {
       key: `T${i + 1}`,
       ref: { id: t.id, author: first?.author ?? 'ghost', place, html_url: first?.html_url ?? '' },
@@ -112,7 +112,8 @@ export function buildUnits(d: PrDiscussion, code: ReadonlyMap<string, string>, p
       ].join('\n'),
       attention,
       floor: !attention || people.length === 0 ? null : people.some(blocks) ? 'must' : 'should',
-      visible: attention,
+      // "Closed" can also mean that the author refused, so a person's thread stays in sight.
+      visible: attention || people.length > 0,
       hasCode: file != null,
     };
   });
@@ -123,7 +124,7 @@ export function buildUnits(d: PrDiscussion, code: ReadonlyMap<string, string>, p
     text: `N${i + 1} ${n.kind}${n.review_state ? `, ${n.review_state}` : ''}, ${n.created_at ?? 'no date'}\n${block('note', say(n))}`,
     attention: false,
     floor: blocks(n.author) ? 'must' : null,
-    visible: n.is_person,
+    visible: true,
     hasCode: false,
   }));
   return [...threads.filter((u) => u.attention), ...notes, ...threads.filter((u) => !u.attention)];
@@ -157,6 +158,8 @@ export function buildSummaryPrompt(
 /** Same words: spaces, case and markdown marks do not matter. */
 const plain = (s: string) => s.toLowerCase().replace(/[`*_>#]/g, '').replace(/\s+/g, ' ').trim();
 
+const words = (s: string) => plain(s).split(' ').filter(Boolean).length;
+
 const RANK = { must: 0, should: 1, optional: 2 } as const;
 const MIN_QUOTE_WORDS = 5;
 
@@ -164,7 +167,7 @@ const MIN_QUOTE_WORDS = 5;
 function findQuote(u: Unit, quote: string) {
   const q = plain(quote);
   if (!q) return undefined;
-  const long = q.split(' ').length >= MIN_QUOTE_WORDS;
+  const long = words(quote) >= MIN_QUOTE_WORDS;
   return u.bodies.find((b) => (long ? plain(b.body).includes(q) : plain(b.body) === q));
 }
 
@@ -184,10 +187,13 @@ export function groundSummary(
     const own: { unit: Unit; source: SummarySource }[] = [];
     for (const { ref, quote } of item.sources) {
       const unit = byKey.get(ref);
-      if (!unit || own.some((o) => o.unit === unit)) continue;
+      if (!unit) continue;
       const from = findQuote(unit, quote);
-      if (from) own.push({ unit, source: { ...unit.ref, quote, quote_by: from.author } });
-      else doubted.add(ref);
+      if (!from) doubted.add(ref);
+      else if (!own.some((o) => o.unit === unit)) {
+        const unquoted = words(unit.bodies.map((b) => b.body).join(' ')) - words(quote);
+        own.push({ unit, source: { ...unit.ref, quote, quote_by: from.author, more_comments: unit.bodies.length - 1, more_words: Math.max(0, unquoted) } });
+      }
     }
     if (own.length === 0) {
       dropped++;

@@ -17,7 +17,7 @@ const comment = (id: string, body = `body ${id}`) => ({
   id, author: "rev", is_person: true, is_draft: false, body, created_at: "2026-12-20T10:00:00Z", html_url: "https://github.com/acme/r/pull/1#x",
 });
 const thread = (id: string, status: DiscussionThread["status"]): DiscussionThread => ({
-  id, status, path: "src/a.ts", line: 3, is_outdated: false, resolved_by: null, comments: [comment(id)],
+  id, status, path: "src/a.ts", line: 3, is_outdated: false, on_removed_line: false, resolved_by: null, comments: [comment(id)],
 });
 const data = (over: Partial<PrDiscussion> = {}): PrDiscussion => ({
   fetched_at: "2026-12-26T10:00:00Z", fingerprint: "f1", pr_state: "open", complete: true, loaded: 1, expected: 1,

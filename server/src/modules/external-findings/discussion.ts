@@ -49,6 +49,7 @@ export function buildDiscussion(raw: RawDiscussion, fetchedAt: string): PrDiscus
     path: t.path,
     line: t.line,
     is_outdated: t.is_outdated,
+    on_removed_line: t.on_removed_line,
     resolved_by: t.resolved_by,
     comments: t.comments.map((c) => comment(c, c.is_draft)),
   }));

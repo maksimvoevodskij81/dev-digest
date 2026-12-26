@@ -40,13 +40,15 @@ describe("WhatMatters", () => {
 
   it("shows an item with its importance, quote and a link to the source", () => {
     show(make({
-      items: [{ title: "Lost rows", detail: "d", importance: "must", raised_by_rule: true, code_check: "cannot_tell", code_note: "", sources: [{ ...ref("t1", "copilot"), quote: "rows are lost", quote_by: "rev" }] }],
+      items: [{ title: "Lost rows", detail: "d", importance: "must", raised_by_rule: true, code_check: "cannot_tell", code_note: "", sources: [{ ...ref("t1", "copilot"), quote: "rows are lost", quote_by: "rev", more_comments: 1, more_words: 9 }] }],
     }));
     // expected: the reader can always open the original
     expect(screen.getByRole("link", { name: "copilot · a.ts:3" }).getAttribute("href")).toBe("https://github.com/acme/r/pull/1#x");
     expect(screen.getByText("Must")).toBeTruthy();
+    // expected: the page says that the thread has more than the quote
+    expect(screen.getByText(/leaves out 1 other comments and 9 words/)).toBeTruthy();
     expect(screen.getByText("rev: rows are lost")).toBeTruthy();
-    expect(screen.getByText("Not checked against the code.")).toBeTruthy();
+    expect(screen.getByText("Could not be checked against the code.")).toBeTruthy();
     // expected: a fresh and full summary has no warnings
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -64,7 +66,8 @@ describe("WhatMatters", () => {
     // expected: the person's text is outside the fold, the closed bot thread is inside
     expect(screen.getByText(/just praise/).closest("details")).toBeNull();
     expect(screen.getByText(/closed/).closest("details")).not.toBeNull();
-    // expected: a removed point is announced
+    // expected: a removed point is announced, and the page does not claim that nothing was found
+    expect(screen.queryByText(/found nothing/)).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("not found in the comments: 1");
   });
 

@@ -44,6 +44,9 @@ function Item({ item }: { item: SummaryItem }) {
             {r.quote_by !== r.author && `${r.quote_by}: `}
             {r.quote}
           </blockquote>
+          {(r.more_comments > 0 || r.more_words > 0) && (
+            <span style={s.hint}>{t("more", { comments: r.more_comments, words: r.more_words })}</span>
+          )}
         </div>
       ))}
     </article>
@@ -118,7 +121,7 @@ export function WhatMatters({ prId, fingerprint }: { prId: string; fingerprint: 
               {t("dropped", { count: sum.dropped })}
             </div>
           )}
-          {sum.items.length === 0 && <div style={s.hint}>{t("nothing")}</div>}
+          {sum.items.length === 0 && sum.dropped === 0 && sum.unplaced.length === 0 && <div style={s.hint}>{t("nothing")}</div>}
           {sum.items.map((item, i) => (
             <Item key={i} item={item} />
           ))}

@@ -14,7 +14,7 @@ const QUERY = `query($owner: String!, $name: String!, $number: Int!,
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     state headRefOid ${AUTHOR}
     reviewThreads(first: 100, after: $threads) @include(if: $withThreads) { ${PAGE} nodes {
-      id isResolved isOutdated path line originalLine resolvedBy { login }
+      id isResolved isOutdated diffSide path line originalLine resolvedBy { login }
       comments(first: 100) { totalCount nodes { id url body createdAt state ${AUTHOR} } } } }
     reviews(first: 100, after: $reviews) @include(if: $withReviews) { ${PAGE} nodes {
       id url body state submittedAt ${AUTHOR} } }
@@ -35,6 +35,7 @@ interface GqlThread {
   id: string;
   isResolved: boolean;
   isOutdated: boolean;
+  diffSide: 'LEFT' | 'RIGHT';
   path: string;
   line: number | null;
   originalLine: number | null;
@@ -119,6 +120,7 @@ export async function readDiscussion(
         id: t.id,
         is_resolved: t.isResolved,
         is_outdated: t.isOutdated,
+        on_removed_line: t.diffSide === 'LEFT',
         resolved_by: t.resolvedBy?.login ?? null,
         path: t.path,
         line: t.line ?? t.originalLine,

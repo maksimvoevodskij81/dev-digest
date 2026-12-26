@@ -19,6 +19,7 @@ const thread = (authors: string[], over: Partial<RawThread> = {}): RawThread => 
   id: `t${++seq}`,
   is_resolved: false,
   is_outdated: false,
+  on_removed_line: false,
   resolved_by: null,
   path: 'src/a.ts',
   line: 3,
@@ -125,7 +126,7 @@ describe('readDiscussion', () => {
   const author = { login: AUTHOR, __typename: 'User' };
   const node = (id: string) => ({ id, url: 'u', body: id, createdAt: '2026-12-20T10:00:00Z', author });
   const gqlThread = (id: string, total = 1) => ({
-    id, isResolved: true, isOutdated: false, path: 'a.ts', line: null, originalLine: 7, resolvedBy: { login: 'rev' },
+    id, isResolved: true, isOutdated: false, diffSide: 'LEFT', path: 'a.ts', line: null, originalLine: 7, resolvedBy: { login: 'rev' },
     comments: { totalCount: total, nodes: [node(`${id}-c`)] },
   });
   const page = (nodes: unknown[], totalCount: number, endCursor: string | null = null) =>

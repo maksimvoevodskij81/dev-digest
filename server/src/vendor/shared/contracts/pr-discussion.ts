@@ -36,6 +36,8 @@ export const DiscussionThread = z.object({
   line: z.number().int().nullable(),
   /** The commented lines changed after the comment. Not a proof of a fix. */
   is_outdated: z.boolean(),
+  /** The comment is on a removed line, so `line` counts in the old file. */
+  on_removed_line: z.boolean(),
   resolved_by: z.string().nullable(),
   comments: z.array(DiscussionComment),
 });
@@ -85,6 +87,9 @@ export const SummarySource = SummaryRef.extend({
   /** Checked by code: `quote_by` wrote these words in this thread or note. */
   quote: z.string(),
   quote_by: z.string(),
+  /** What the quote leaves out: a later comment here can say something else. */
+  more_comments: z.number(),
+  more_words: z.number(),
 });
 export type SummarySource = z.infer<typeof SummarySource>;
 
@@ -115,7 +120,7 @@ export const DiscussionSummary = z.object({
   /** PrDiscussion.fingerprint it was written for; another value means it is out of date. */
   fingerprint: z.string(),
   items: z.array(SummaryItem),
-  /** `look`: not closed clearly, or written by a person, so it must not be folded away. */
+  /** `look`: not closed clearly, or a person other than the replying PR author wrote there, or a general comment, so it must not be folded away. */
   no_action: z.array(z.object({ ref: SummaryRef, reason: z.string(), look: z.boolean() })),
   /** Texts the model skipped, never got, misquoted or set aside against the rules: the reader must open them. */
   unplaced: z.array(SummaryRef),

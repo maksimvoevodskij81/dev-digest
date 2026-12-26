@@ -11,7 +11,7 @@ const at = '2026-12-20T10:00:00Z';
 const url = 'https://github.com/acme/r/pull/1#x';
 const said = (id: string, author: string, body: string, is_person = true) => ({ id, author, body, is_person, created_at: at, html_url: url });
 const thread = (id: string, author: string, body: string, over: Partial<RawThread> = {}, is_person = true): RawThread => ({
-  id, is_resolved: false, is_outdated: false, resolved_by: null, path: `src/${id}.ts`, line: 2, missing: 0,
+  id, is_resolved: false, is_outdated: false, on_removed_line: false, resolved_by: null, path: `src/${id}.ts`, line: 2, missing: 0,
   comments: [{ ...said(`${id}-c`, author, body, is_person), is_draft: false }], ...over,
 });
 const raw = (over: Partial<RawDiscussion> = {}): RawDiscussion => ({
@@ -75,6 +75,27 @@ describe('groundSummary', () => {
     expect(ids(g.unplaced)).toContain('bot');
   });
 
+  it('says how much of a thread the quote leaves out', () => {
+    const t = thread('person', 'rev', 'please rename this helper function here');
+    t.comments.push({ ...said('r', 'colleague', 'This also deletes rows of all tenants'), is_draft: false });
+    const g = ground({ items: [item({ sources: [src('T1', 'please rename this helper function here')] })], no_action: [] }, units(raw({ threads: [t] })));
+    // expected: one more comment with seven words that the item does not quote
+    expect(g.items[0]!.sources[0]).toMatchObject({ more_comments: 1, more_words: 7 });
+  });
+
+  it('folds only closed bot threads', () => {
+    const closed = (id: string, author: string, is_person: boolean) => {
+      const t = thread(id, author, 'This loses data', { is_resolved: true, resolved_by: 'dev' }, is_person);
+      t.comments.push({ ...said(`${id}-r`, 'dev', 'No, by design'), is_draft: false });
+      return t;
+    };
+    const scan = { ...said('scan', 'aikido', '2 critical vulnerabilities', false), kind: 'conversation' as const };
+    const us = units(raw({ threads: [closed('person', 'rev', true), closed('bot', 'copilot', false)], notes: [scan] }));
+    const g = ground({ items: [], no_action: us.map((u) => ({ ref: u.key, reason: 'done' })) }, us);
+    // expected: a person's closed thread (the reply may be a refusal) and a bot's general comment stay in sight
+    expect(Object.fromEntries(g.no_action.map((n) => [n.ref.id, n.look]))).toEqual({ person: true, scan: true, bot: false });
+  });
+
   it('does not accept a claim about a text the model never got', () => {
     const us = units();
     const g = ground({ items: [], no_action: [{ ref: 'N1', reason: 'praise' }] }, us, new Set(['T1', 'T2']));
@@ -102,6 +123,8 @@ describe('groundSummary', () => {
     // expected: "must" first with its check; the note had no code, so the model's claim is removed
     expect(ground(out, units(withNote, code)).items.map((i) => [i.importance, i.code_check, i.code_note])).toEqual([['must', 'confirmed', 'seen'], ['should', 'cannot_tell', '']]);
     const old = units(raw({ threads: [thread('person', 'rev', 'The rows are lost here', { is_outdated: true })] }), code);
+    // expected: a comment on a removed line gets no code either, its number is from the old file
+    expect(units(raw({ threads: [thread('person', 'rev', 'Why remove this', { on_removed_line: true })] }), code)[0]!.text).toContain('CURRENT CODE: not given');
     // expected: an outdated line may point at other code, so no code is given and no check is claimed
     expect(old[0]!.text).toContain('CURRENT CODE: not given');
     expect(ground({ items: [item()], no_action: [] }, old).items[0]!.code_check).toBe('cannot_tell');

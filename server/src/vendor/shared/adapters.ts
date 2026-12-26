@@ -184,6 +184,8 @@ export interface RawThread {
   id: string;
   is_resolved: boolean;
   is_outdated: boolean;
+  /** On the removed (left) side: `line` counts in the old file. */
+  on_removed_line: boolean;
   resolved_by: string | null;
   path: string;
   line: number | null;
