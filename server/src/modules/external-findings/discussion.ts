@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { RawDiscussion, RawDiscussionText, RawThread } from '@devdigest/shared';
 import type { DiscussionComment, DiscussionThreadStatus, PrDiscussion } from '@devdigest/shared/contracts/pr-discussion.js';
 
@@ -48,6 +49,7 @@ export function buildDiscussion(raw: RawDiscussion, fetchedAt: string): PrDiscus
     path: t.path,
     line: t.line,
     is_outdated: t.is_outdated,
+    on_removed_line: t.on_removed_line,
     resolved_by: t.resolved_by,
     comments: t.comments.map((c) => comment(c, c.is_draft)),
   }));
@@ -61,6 +63,7 @@ export function buildDiscussion(raw: RawDiscussion, fetchedAt: string): PrDiscus
   const loaded = threads.reduce((n, t) => n + t.comments.length, 0) + notes.length;
   return {
     fetched_at: fetchedAt,
+    fingerprint: createHash('sha256').update(JSON.stringify([raw.head_sha, raw.state, threads, notes])).digest('hex'),
     pr_state: raw.state,
     complete: raw.missing === 0,
     loaded,

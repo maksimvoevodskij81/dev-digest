@@ -44,6 +44,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-11 · Import the SDK helper as `@anthropic-ai/sdk/lib/transform-json-schema.js` (with `.js`): tsx and tsc resolve the bare subpath, but vitest (vite) fails with "Failed to load url" · evidence: server/src/adapters/llm/anthropic.ts:2
 - 2026-12-20 · Drizzle upsert on a partial unique index needs `onConflictDoUpdate({ target, targetWhere })`; `onConflictDoNothing` returns no row, so to get the existing id back use a no-op `set` · evidence: server/src/modules/external-findings/repository.ts (upsertReview)
 - 2026-12-26 · GitHub GraphQL names bots differently from REST (`copilot-pull-request-reviewer` vs `Copilot`, `aikido-pr-checks` vs `aikido-pr-checks[bot]`), gives no time for a resolved thread, and returns the token owner's unsent drafts (`state: PENDING`) · evidence: server/src/modules/external-findings/discussion.ts (threadStatus)
+- 2026-12-26 · `server/.env` sets GITHUB_TOKEN; a script started with `--env-file=server/.env` that calls `gh` uses that token and gets 401. Unset GITHUB_TOKEN/GH_TOKEN for the child process · evidence: one-off eval script, 401 "Bad credentials"
 
 ## Decisions
 - 2026-12-02 · Skill import from a local file is stored with `source: 'imported_url'` (UI label "Imported"): the `skill_source` enum has no file value and a new one needs a migration; crit 16 only needs "imported" provenance · evidence: server/src/db/schema/skills.ts (skillSource), docs/lab2/skills-spec.md R7
@@ -53,6 +54,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-02 · Smart Diff counts findings from the LATEST review per `agentId` only (older re-runs would double-count); the same rule is duplicated on purpose in client `selectLatestFindings` — change both together · evidence: server/src/modules/smart-diff/helpers.ts:13 (selectLatestReviews)
 - 2026-11-25 · supersedes: 2026-11-24 · PR list COST = the SUM of all priced runs of the PR; the mentor rejected "latest review" and showed the reference (two $0.038 runs → $0.076). When the slide text and the mentor's demo disagree, the demo is what gets graded · evidence: server/src/modules/pulls/routes.ts (costByPr, sum over agent_runs.cost_usd)
 - 2026-12-09 · Eval executions are sequential and in-process; on timeout the executor marks `error: timeout` but awaits the in-flight provider call before the next trial (adapters cannot cancel). With `deepseek-v4-flash` one execution took ~40 s and one hit the 120 s timeout - pick a non-reasoning model for eval demos · evidence: server/src/modules/eval/executor.ts (runExecution)
+- 2026-12-26 · A model that sorts comments must never decide what is hidden: code accounts for every ref, checks the quote, blocks setting aside a person's open thread, and returns the rest as `unplaced` · evidence: server/src/modules/discussion-summary/summary.ts (groundSummary)
 
 ## Recurring Errors & Fixes
 - 2026-12-08 · `reviews.it.test.ts > finding actions: accept, dismiss` failed once inside the full `.it.test` run (load) and passed alone and on re-run - re-run before chasing it · evidence: server/test/reviews.it.test.ts
@@ -89,6 +91,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-20 · Mason cockpit Part A (external findings import, PR page by source): appended 3 entries (review readers by source, partial-index upsert, dev restart kills runs).
 - 2026-12-20 · Mason cockpit B1 (CLI adapter, read routes): appended 1 entry (timing test flakes under parallel load).
 - 2026-12-26 · Full PR discussion with completeness check (`GET /pulls/:id/discussion`): appended 2 entries.
+- 2026-12-26 · Discussion summary (own module, because `external-findings` is guarded as model-free by a test): appended 2 entries.
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)

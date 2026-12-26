@@ -19,6 +19,7 @@ import multiAgent from './multi-agent/routes.js';
 import ci from './ci/routes.js';
 import agentPerformance from './agent-performance/routes.js';
 import externalFindings from './external-findings/routes.js';
+import discussionSummary from './discussion-summary/routes.js';
 import mason from './mason/routes.js';
 
 /**
@@ -55,5 +56,6 @@ export const modules: Record<string, FastifyPluginAsync> = {
   ci,
   agentPerformance,
   externalFindings,
+  discussionSummary,
   mason,
 };

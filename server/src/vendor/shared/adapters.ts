@@ -184,6 +184,8 @@ export interface RawThread {
   id: string;
   is_resolved: boolean;
   is_outdated: boolean;
+  /** On the removed (left) side: `line` counts in the old file. */
+  on_removed_line: boolean;
   resolved_by: string | null;
   path: string;
   line: number | null;
@@ -197,6 +199,7 @@ export interface RawNote extends RawDiscussionText {
 }
 export interface RawDiscussion {
   state: 'open' | 'closed' | 'merged';
+  head_sha: string;
   /** Login of the PR author. */
   author: string;
   threads: RawThread[];
@@ -223,6 +226,8 @@ export interface GitHubClient {
   ): Promise<{ comments: PrReviewComment[]; truncated: boolean }>;
   /** Every thread, review and conversation comment of a PR (GraphQL). Errors propagate. */
   getDiscussion(repo: RepoRef, n: number): Promise<RawDiscussion>;
+  /** Text of a file at a commit; null when it is missing, binary or cut by GitHub. */
+  getFileAt(repo: RepoRef, sha: string, path: string): Promise<string | null>;
   /** Create one inline review comment (or reply) on a PR; returns the new comment. */
   createReviewComment(
     repo: RepoRef,

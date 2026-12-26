@@ -36,6 +36,15 @@ export const s = {
   }),
   row: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
   path: { overflowWrap: "anywhere", color: "var(--text-secondary)" } satisfies CSSProperties,
+  itemTitle: { fontSize: 14, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  quote: {
+    margin: 0,
+    paddingLeft: 10,
+    borderLeft: "2px solid var(--border)",
+    fontSize: 12,
+    color: "var(--text-muted)",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
   chip: {
     fontSize: 11,
     fontWeight: 600,

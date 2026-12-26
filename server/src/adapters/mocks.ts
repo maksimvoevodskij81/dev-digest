@@ -182,6 +182,8 @@ export interface MockGitHubOptions {
   listCommentsError?: Error;
   /** listAllReviewComments reports truncated: true. */
   truncated?: boolean;
+  /** getFileAt results by path. */
+  filesAt?: Record<string, string>;
   /** getDiscussion result; an Error is thrown. */
   discussion?: RawDiscussion | Error;
   /** Result of getRepoFork (default: not a fork). */
@@ -276,7 +278,11 @@ export class MockGitHubClient implements GitHubClient {
   async getDiscussion(): Promise<RawDiscussion> {
     const d = this.opts.discussion;
     if (d instanceof Error) throw d;
-    return d ?? { state: 'open', author: 'mock-user', threads: [], reviews: [], notes: [], missing: 0 };
+    return d ?? { state: 'open', head_sha: 'a1b2c3d4', author: 'mock-user', threads: [], reviews: [], notes: [], missing: 0 };
+  }
+
+  async getFileAt(_repo: RepoRef, _sha: string, path: string): Promise<string | null> {
+    return this.opts.filesAt?.[path] ?? null;
   }
 
   async createReviewComment(
