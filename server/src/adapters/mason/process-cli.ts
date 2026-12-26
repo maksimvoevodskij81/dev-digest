@@ -3,14 +3,17 @@ import { access, constants as fsConstants, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute } from 'node:path';
 import {
+  MASON_ITEM_ID_RE,
   MASON_KEY_RE,
   type MasonCli,
   type MasonReadCommand,
+  type MasonRunHandle,
 } from '@devdigest/shared/contracts/mason.js';
 import { MasonCliError } from '../../platform/mason-errors.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { excerptHead, redactText } from '../../platform/redact-text.js';
 import {
+  DECIDE_TIMEOUT_MS,
   DEFAULT_CLI_PATH,
   DEFAULT_FLOW_HOME,
   ENV_ALLOWLIST_NAMES,
@@ -22,6 +25,8 @@ import {
   MAX_STDOUT_BYTES,
   QUEUE_WAIT_TIMEOUT_MS,
   READ_TIMEOUT_MS,
+  RUN_ENV_NAMES,
+  RUN_TAIL_MAX,
   STDOUT_HINT,
 } from './constants.js';
 
@@ -29,6 +34,7 @@ export interface ProcessMasonCliOptions {
   /** From `config.masonCliPath` (env FLOW_ENGINE, read once). No per-call path exists. */
   cliPath?: string | null;
   timeoutMs?: number;
+  decideTimeoutMs?: number;
   maxStdoutBytes?: number;
   maxConcurrent?: number;
   /** Max wait for a free slot; then MASON_BUSY and the queued read never spawns. */
@@ -37,7 +43,7 @@ export interface ProcessMasonCliOptions {
   baseEnv?: NodeJS.ProcessEnv;
 }
 
-/** Closed switch: the only argv this adapter can ever build. Never `--dry-run`. */
+/** Closed switch: the only argv `read` can ever build. Never `--dry-run`. */
 function buildArgs(cmd: MasonReadCommand): string[] {
   switch (cmd.cmd) {
     case 'status':
@@ -105,6 +111,7 @@ interface RunResult {
 export class ProcessMasonCli implements MasonCli {
   private readonly cliPath: string;
   private readonly timeoutMs: number;
+  private readonly decideTimeoutMs: number;
   private readonly maxStdoutBytes: number;
   private readonly maxConcurrent: number;
   private readonly queueTimeoutMs: number;
@@ -115,6 +122,7 @@ export class ProcessMasonCli implements MasonCli {
   constructor(opts: ProcessMasonCliOptions = {}) {
     this.cliPath = opts.cliPath || DEFAULT_CLI_PATH;
     this.timeoutMs = opts.timeoutMs ?? READ_TIMEOUT_MS;
+    this.decideTimeoutMs = opts.decideTimeoutMs ?? DECIDE_TIMEOUT_MS;
     this.maxStdoutBytes = opts.maxStdoutBytes ?? MAX_STDOUT_BYTES;
     this.maxConcurrent = opts.maxConcurrent ?? MAX_CONCURRENT_READS;
     this.queueTimeoutMs = opts.queueTimeoutMs ?? QUEUE_WAIT_TIMEOUT_MS;
@@ -124,19 +132,63 @@ export class ProcessMasonCli implements MasonCli {
   async read(cmd: MasonReadCommand): Promise<unknown> {
     // Validate first: a bad key must never reach spawn.
     const args = buildArgs(cmd);
-    await this.checkCli();
-    const flowHome = this.baseEnv.FLOW_HOME || DEFAULT_FLOW_HOME;
-    await this.checkHome(flowHome);
-    const env = this.buildEnv(flowHome);
+    const env = await this.prepare();
 
     await this.acquire();
     let res: RunResult;
     try {
-      res = await this.run(args, env);
+      res = await this.run(args, env, { timeoutMs: this.timeoutMs });
     } finally {
       this.release();
     }
     return this.interpret(cmd, res);
+  }
+
+  async decide(itemId: string, reject: boolean): Promise<void> {
+    if (!MASON_ITEM_ID_RE.test(itemId) || itemId.startsWith('-')) throw new ValidationError('Invalid item id');
+    this.refuseDryRun();
+    const env = await this.prepare();
+    const res = await this.run(['approve', itemId, ...(reject ? ['--reject'] : [])], env, { timeoutMs: this.decideTimeoutMs });
+    if (res.code === 0) return;
+    if (/^unknown inbox id:/m.test(res.stderr)) {
+      throw new MasonCliError('MASON_ITEM_CLOSED', 'This item is already closed');
+    }
+    throw this.failure(res);
+  }
+
+  async startRun(key: string): Promise<MasonRunHandle> {
+    if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
+    this.refuseDryRun();
+    const env = await this.prepare();
+    for (const name of RUN_ENV_NAMES) {
+      if (this.baseEnv[name] !== undefined) env[name] = this.baseEnv[name];
+    }
+    let pid: number | undefined;
+    const tail = (text: string) => redactText(tildeHome(text), Infinity).trim().slice(-RUN_TAIL_MAX);
+    const done = this.run(['run', key], env, { timeoutMs: null, onSpawn: (p) => (pid = p) }).then(
+      (r) => ({ exitCode: r.code, tail: tail(`${r.stdout}\n${r.stderr}`) }),
+      (e: unknown) => ({ exitCode: null, tail: tail(e instanceof Error ? e.message : 'run failed') }),
+    );
+    return {
+      done,
+      // Only while the group is ours: after the end the pid can belong to another program.
+      cancel: () => {
+        if (pid !== undefined && liveGroups.has(pid)) killGroup(pid);
+      },
+    };
+  }
+
+  /** The variable is not forwarded, so a write would be real although the owner asked for a dry run. */
+  private refuseDryRun(): void {
+    if (this.baseEnv.FLOW_DRY_RUN !== '1') return;
+    throw new MasonCliError('MASON_WRITES_DISABLED', 'The server was started with FLOW_DRY_RUN=1, so Approve and Reject are off');
+  }
+
+  private async prepare(): Promise<NodeJS.ProcessEnv> {
+    await this.checkCli();
+    const flowHome = this.baseEnv.FLOW_HOME || DEFAULT_FLOW_HOME;
+    await this.checkHome(flowHome);
+    return this.buildEnv(flowHome);
   }
 
   private async checkCli(): Promise<void> {
@@ -200,8 +252,16 @@ export class ProcessMasonCli implements MasonCli {
     else this.running--;
   }
 
-  /** The timeout clock starts here, at spawn, not while queued for a slot. */
-  private run(args: string[], env: NodeJS.ProcessEnv): Promise<RunResult> {
+  /**
+   * The timeout clock starts here, at spawn, not while queued for a slot. Without a timeout the output
+   * keeps only its end: a long paid run must not die because it printed much.
+   */
+  private run(
+    args: string[],
+    env: NodeJS.ProcessEnv,
+    opts: { timeoutMs: number | null; onSpawn?: (pid: number) => void },
+  ): Promise<RunResult> {
+    const { timeoutMs } = opts;
     return new Promise((resolve, reject) => {
       let child;
       try {
@@ -219,6 +279,7 @@ export class ProcessMasonCli implements MasonCli {
       if (pid !== undefined) {
         liveGroups.add(pid);
         installExitHook();
+        opts.onSpawn?.(pid);
       }
       let settled = false;
       const settle = (fn: () => void) => {
@@ -228,20 +289,24 @@ export class ProcessMasonCli implements MasonCli {
         if (pid !== undefined) liveGroups.delete(pid);
         fn();
       };
-      const timer = setTimeout(() => {
+      const timer = timeoutMs === null ? undefined : setTimeout(() => {
         killGroup(pid);
         settle(() =>
           reject(
-            new MasonCliError('MASON_TIMEOUT', `flow-engine did not answer in ${this.timeoutMs} ms`),
+            new MasonCliError('MASON_TIMEOUT', `flow-engine did not answer in ${timeoutMs} ms`),
           ),
         );
-      }, this.timeoutMs);
+      }, timeoutMs);
 
       const out: Buffer[] = [];
       let outBytes = 0;
       let errText = '';
       child.stdout.on('data', (chunk: Buffer) => {
         outBytes += chunk.length;
+        if (timeoutMs === null) {
+          out.splice(0, out.length, Buffer.concat([...out, chunk]).subarray(-MAX_STDERR_BYTES));
+          return;
+        }
         if (outBytes > this.maxStdoutBytes) {
           killGroup(pid);
           settle(() =>
@@ -301,11 +366,13 @@ export class ProcessMasonCli implements MasonCli {
     if (res.code === 2 && cmd.cmd === 'explain' && /^no such ticket:/m.test(res.stderr)) {
       throw new NotFoundError('Ticket not found');
     }
-    if (res.code === 3) {
-      throw new MasonCliError('MASON_BUSY', 'flow-engine is busy, try again');
-    }
+    throw this.failure(res);
+  }
+
+  private failure(res: RunResult): MasonCliError {
+    if (res.code === 3) return new MasonCliError('MASON_BUSY', 'flow-engine is busy, try again');
     const tail = redactText(tildeHome(res.stderr), ERROR_TEXT_MAX);
-    throw new MasonCliError('MASON_CLI_ERROR', `flow-engine failed: ${tail}`, {
+    return new MasonCliError('MASON_CLI_ERROR', `flow-engine failed: ${tail}`, {
       exitCode: res.code ?? undefined,
       excerpt: tail,
     });

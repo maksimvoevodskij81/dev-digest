@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { EmptyState, Skeleton } from "@devdigest/ui";
+import { EmptyState, Skeleton, Toggle } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
+import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
-import { useMasonInbox } from "@/lib/hooks/mason";
+import { useMasonInbox, useMasonRuns, useMasonWritesSwitch } from "@/lib/hooks/mason";
 import { InboxItemCard } from "./_components/InboxItemCard";
 import { s } from "./styles";
 
@@ -13,6 +14,8 @@ export function MasonInboxView() {
   const t = useTranslations("masonInbox");
   const tc = useTranslations("masonCommon");
   const q = useMasonInbox();
+  const runs = useMasonRuns().data;
+  const setWrites = useMasonWritesSwitch();
   // The server already sorts newest first; the view keeps the order.
   const items = q.data?.items ?? [];
 
@@ -26,6 +29,14 @@ export function MasonInboxView() {
           </div>
           <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
         </div>
+
+        {runs && (
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <Toggle on={runs.writesEnabled} onChange={setWrites} />
+            {tc("writes.label")}
+          </label>
+        )}
+        <MasonRunPanel />
 
         {q.isError && <MasonErrorState error={q.error} onRetry={() => void q.refresh()} />}
         {q.isLoading && (

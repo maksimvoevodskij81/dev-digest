@@ -41,14 +41,16 @@ export class TtlCache<T = unknown> {
     const pending = this.inflight.get(key);
     if (pending) return pending;
 
-    const promise = loader().then(
+    const promise: Promise<T> = loader().then(
       (value) => {
+        // A load that `clear` dropped may hold data from before a write: do not store it.
+        if (this.inflight.get(key) !== promise) return value;
         this.entries.set(key, { value, at: this.now() });
         this.inflight.delete(key);
         return value;
       },
       (err: unknown) => {
-        this.inflight.delete(key);
+        if (this.inflight.get(key) === promise) this.inflight.delete(key);
         throw err;
       },
     );
@@ -56,14 +58,18 @@ export class TtlCache<T = unknown> {
     return promise;
   }
 
-  /** Drop all entries, or only those whose key starts with `prefix`. */
+  /** Drop all entries and running loads, or only those whose key starts with `prefix`. */
   clear(prefix?: string): void {
     if (prefix === undefined) {
       this.entries.clear();
+      this.inflight.clear();
       return;
     }
     for (const k of [...this.entries.keys()]) {
       if (k.startsWith(prefix)) this.entries.delete(k);
+    }
+    for (const k of [...this.inflight.keys()]) {
+      if (k.startsWith(prefix)) this.inflight.delete(k);
     }
   }
 }

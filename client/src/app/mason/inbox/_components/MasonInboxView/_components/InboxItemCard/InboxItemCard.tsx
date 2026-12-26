@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { MasonInboxItem } from "@devdigest/shared/contracts/mason";
+import { MasonDecisionBar } from "@/components/mason-decision";
 import { s } from "./styles";
 
 /** One open decision. Every Mason string is rendered as plain React text (AC-17). */
@@ -53,6 +54,7 @@ export function InboxItemCard({ item }: { item: MasonInboxItem }) {
           ))}
         </ul>
       )}
+      <MasonDecisionBar ticketKey={item.ticket} item={item} />
     </li>
   );
 }

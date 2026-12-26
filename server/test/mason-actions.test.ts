@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { MasonDecision } from '@devdigest/shared/contracts/mason.js';
+import { MockMasonCli } from '../src/adapters/mocks.js';
+import { MasonActions } from '../src/modules/mason/actions.js';
+import { MasonService } from '../src/modules/mason/service.js';
+import { MasonCliError } from '../src/platform/mason-errors.js';
+import type { AppError } from '../src/platform/errors.js';
+import type { Container } from '../src/platform/container.js';
+
+const closes = { code: 'RUN_CLOSES_TICKET', say: 'may close' };
+const item = { id: 'ABC-1-2', kind: 'ready_to_push', child: null, title: 'Push c1?', createdAt: '2026-12-26T10:00:00Z', files: [], choices: ['approve', 'reject'], depth: 'short' };
+const ticket = (over: object = {}) => ({
+  schema: 'explain.v1', key: 'ABC-1', kind: 'ticket', stage: 'gate', stages: ['gate'], park: null, children: [], open: [item],
+  decidedNotHandled: [], tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, traps: [], next: null, ...over,
+});
+const ok: MasonDecision = { itemId: 'ABC-1-2', reject: false, title: 'Push c1?', confirmClose: false };
+
+function setup(first: object = ticket(), enabled = true) {
+  const explain: Record<string, unknown> = { 'ABC-1': first };
+  const cli = new MockMasonCli({ explain });
+  let now = 1_000_000;
+  const container = { config: {}, masonCli: cli, db: {} } as unknown as Container;
+  const service = new MasonService(container, { now: () => now });
+  const actions = new MasonActions(container, service, { writesEnabled: async () => enabled }, () => now);
+  const log = { info: vi.fn(), warn: vi.fn() };
+  return {
+    cli, service, log, explain, actions,
+    decide: (d: Partial<MasonDecision> = {}) => actions.decide('ws', 'ABC-1', { ...ok, ...d }, log as never),
+    setEnabled: (v: boolean) => { enabled = v; },
+    advance: (ms: number) => { now += ms; },
+  };
+}
+const codeOf = (p: Promise<unknown>) => p.then(() => 'ok', (e: AppError) => e.code);
+
+describe('MasonActions', () => {
+  it('approves, then runs, and reports the end of the run', async () => {
+    const s = setup();
+    const res = await s.decide();
+    // the decision comes first, the run second, each once
+    expect(s.cli.writes).toEqual(['approve ABC-1-2', 'run ABC-1']);
+    expect(res.job).toMatchObject({ key: 'ABC-1', state: 'running' });
+    s.cli.finishRun({ exitCode: 0, tail: 'ABC-1: waiting' });
+    await new Promise((r) => setTimeout(r, 0));
+    // the page can read the result later, also after a reload
+    expect((await s.actions.runs('ws')).jobs).toMatchObject([{ state: 'finished', exitCode: 0, tail: 'ABC-1: waiting' }]);
+    // one log line per command, plus one for the end of the run
+    expect(s.log.info.mock.calls.map((c) => (c[0] as { action: string }).action)).toEqual(['approve', 'run', 'run']);
+    s.advance(60 * 60 * 1000 + 1);
+    expect((await s.actions.runs('ws')).jobs).toEqual([]);
+  });
+
+  it('does not run when the decision failed', async () => {
+    const s = setup();
+    s.cli.onWrite = () => { throw new MasonCliError('MASON_TIMEOUT', 'slow'); };
+    // the error reaches the page, no run was tried, and the failure is logged
+    expect(await codeOf(s.decide())).toBe('MASON_TIMEOUT');
+    expect(s.cli.writes).toEqual(['approve ABC-1-2']);
+    expect(s.log.warn).toHaveBeenCalledTimes(1);
+    s.cli.onWrite = () => {};
+    // the ticket is free again for a retry
+    expect(await codeOf(s.decide())).toBe('ok');
+  });
+
+  it('lets one of two parallel clicks through, and none while the ticket runs', async () => {
+    const s = setup();
+    const codes = await Promise.all([codeOf(s.decide()), codeOf(s.decide({ reject: true }))]);
+    expect(codes).toEqual(['ok', 'MASON_BUSY']);
+    // the run is still going: a third click is refused too
+    expect(await codeOf(s.decide())).toBe('MASON_BUSY');
+    expect(s.cli.writes).toEqual(['approve ABC-1-2', 'run ABC-1']);
+  });
+
+  it.each([
+    ['the switch is off', () => setup(ticket(), false), {}, 'MASON_WRITES_DISABLED'],
+    ['the item is closed', () => setup(ticket({ open: [] })), {}, 'MASON_ITEM_CLOSED'],
+    ['the item changed after the page was read', () => setup(), { title: 'Push c1? (old text)' }, 'MASON_ITEM_CLOSED'],
+    ['Mason does not offer reject', () => setup(ticket({ open: [{ ...item, choices: ['approve', 'reject-note'] }] })), { reject: true }, 'validation_error'],
+    ['Mason holds the ticket', () => setup(ticket({ traps: [{ code: 'LOCKED', say: 'x' }] })), {}, 'MASON_BUSY'],
+    ['the run may close the ticket and it was not confirmed', () => setup(ticket({ traps: [closes] })), {}, 'validation_error'],
+  ] as const)('writes nothing when %s', async (_name, make, d, code) => {
+    const s = make();
+    expect(await codeOf(s.decide(d))).toBe(code);
+    // no command reached Mason
+    expect(s.cli.writes).toEqual([]);
+  });
+
+  it('runs a ticket that may close only after the confirmation', async () => {
+    const s = setup(ticket({ traps: [closes] }));
+    await s.decide({ confirmClose: true });
+    expect(s.cli.writes).toEqual(['approve ABC-1-2', 'run ABC-1']);
+  });
+
+  it('stops before the run when the decision itself makes the ticket close, or its state is unreadable', async () => {
+    const s = setup();
+    s.cli.onWrite = () => { s.explain['ABC-1'] = ticket({ open: [], traps: [closes] }); };
+    // the decision is saved, the run waits for the owner
+    expect(await s.decide()).toEqual({ job: null, notStarted: 'closes_ticket' });
+    const u = setup();
+    u.cli.onWrite = () => { u.explain['ABC-1'] = new Error('gone'); };
+    expect(await u.decide()).toEqual({ job: null, notStarted: 'state_unknown' });
+    expect([...s.cli.writes, ...u.cli.writes]).toEqual(['approve ABC-1-2', 'approve ABC-1-2']);
+  });
+
+  it('says that the decision is saved when the run cannot start', async () => {
+    const s = setup();
+    s.cli.onWrite = (cmd) => { if (cmd.startsWith('run')) throw new MasonCliError('MASON_NOT_INSTALLED', 'x'); };
+    // not an error: the item is closed already, only the run is missing
+    expect(await s.decide()).toEqual({ job: null, notStarted: 'run_error' });
+    s.cli.onWrite = () => {};
+    // the ticket is not blocked by the failed start
+    expect(await codeOf(s.decide())).toBe('ok');
+  });
+
+  it('can stop a run after the switch was turned off', async () => {
+    const s = setup();
+    await s.decide();
+    s.setEnabled(false);
+    // Stop is the safety button, it never answers 403
+    expect((await s.actions.cancel('ws', 'ABC-1')).jobs[0]).toMatchObject({ state: 'cancelled' });
+  });
+
+  it('cancels a run and frees the ticket', async () => {
+    const s = setup();
+    await s.decide();
+    await s.actions.cancel('ws', 'ABC-1');
+    await new Promise((r) => setTimeout(r, 0));
+    // stopped by the owner is not the same as failed
+    expect((await s.actions.runs('ws')).jobs[0]).toMatchObject({ state: 'cancelled', exitCode: null });
+    expect(await codeOf(s.decide())).toBe('ok');
+  });
+
+  it('a read that started before the write is not kept', async () => {
+    const s = setup();
+    await s.decide();
+    s.explain['ABC-1'] = ticket({ open: [] });
+    // the page sees the new state at once, not the 10 s cache
+    expect((await s.service.getTicket('ABC-1')).open).toEqual([]);
+  });
+});

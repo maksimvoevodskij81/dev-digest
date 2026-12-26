@@ -1,16 +1,17 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { MasonInboxItem } from "@devdigest/shared/contracts/mason";
 import inbox from "../../../../../../messages/en/masonInbox.json";
 import common from "../../../../../../messages/en/masonCommon.json";
 
-const h = vi.hoisted(() => ({ q: {} as Record<string, unknown> }));
+const h = vi.hoisted(() => ({ q: {} as Record<string, unknown>, save: vi.fn() }));
 
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/lib/hooks/mason", () => ({ useMasonInbox: () => h.q }));
+vi.mock("@/lib/hooks/mason", () => ({ useMasonWritesSwitch: () => h.save, useMasonInbox: () => h.q, useMasonRuns: () => ({ data: { writesEnabled: false, jobs: [] } }) }));
+vi.mock("@/components/mason-decision", () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null }));
 
 import { MasonInboxView } from "./MasonInboxView";
 
@@ -57,9 +58,16 @@ describe("MasonInboxView", () => {
     expect(rows[0]).toHaveTextContent("Yes");
     expect(rows[0]).toHaveTextContent("Deep");
     expect(rows[0]).toHaveTextContent("2026-12-19T10:00:00Z");
-    // read only: only the refresh button exists
+    // the decision buttons live in MasonDecisionBar, with their own test
     const names = screen.getAllByRole("button").map((b) => b.textContent);
     expect(names).toEqual(["Refresh"]);
+  });
+
+  it("turns the buttons on with the switch", () => {
+    setup();
+    fireEvent.click(screen.getByRole("switch", { name: "Approve and Reject buttons" }));
+    // expected: the switch asks for "on"
+    expect(h.save).toHaveBeenCalledWith(true);
   });
 
   it("shows the empty state", () => {

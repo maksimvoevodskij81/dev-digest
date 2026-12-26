@@ -85,7 +85,7 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
   end
-  subgraph MasonCockpit["Mason cockpit (read only)"]
+  subgraph MasonCockpit["Mason cockpit"]
     mason["mason<br/>/mason/board · /mason/tickets/:key · /mason/inbox"]
   end
   subgraph Platform["Platform"]
@@ -117,10 +117,10 @@ Settings key `external_review_sources`: a list of `{ login, source }` (max 20; `
 It maps a GitHub author login to a source label. Default: `Copilot -> copilot`, `aikido-pr-checks[bot] -> aikido`.
 An invalid or missing value falls back to the default.
 
-### Mason cockpit (read only)
+### Mason cockpit
 
 Module: `modules/mason`. It runs the flow-engine CLI (`status --json`, `inbox --json`, `explain KEY --json`) and
-returns the parsed JSON. Read only; Mason is the single writer. No DB table, no setting, no write route in B1.
+returns the parsed JSON. Mason is the single writer of its own files. No DB table.
 Results are cached in memory for 10 s.
 
 | Route | Notes |
@@ -128,8 +128,18 @@ Results are cached in memory for 10 s.
 | `GET /mason/board` | `MasonBoard` from `status --json` |
 | `GET /mason/tickets/:key` | `MasonTicket` from `explain KEY --json`; `:key` must match `MASON_KEY_RE`; unknown ticket -> 404 |
 | `GET /mason/inbox` | `MasonInbox` from `inbox --json` plus one `explain` per ticket with open items |
+| `GET /mason/runs` | is the switch on, and the last run started here per ticket (kept in memory for 1 h) |
+| `POST /mason/tickets/:key/decide` | `approve <id>` or `approve <id> --reject`, then at once `run KEY`. The run can cost money, push code and write to Jira or GitHub |
+| `POST /mason/tickets/:key/cancel` | kills the run started here |
 
-All three are rate limited to 60 per minute.
+`decide` answers 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
+Mason inbox page, off by default), and always when the server was started with `FLOW_DRY_RUN=1`. `cancel` works with the switch off. Before a decision the server reads the ticket again and refuses an item that is
+closed, or whose title is not the one the owner saw. If the run may close the ticket (`RUN_CLOSES_TICKET`), it needs a
+second confirmation. One action per ticket at a time. `cancel` kills Mason's own process group; a check that Mason started in another group (for example `dotnet test`) can go on
+until its own timeout. Stopping the server kills a running `run`; start it again with
+the command under "Next step" on the ticket page.
+
+All routes are rate limited to 60 per minute.
 
 Errors (`MasonCliError`, `code` field of the error body):
 
@@ -137,7 +147,7 @@ Errors (`MasonCliError`, `code` field of the error body):
 |------|------|------|
 | `MASON_NOT_INSTALLED` | 503 | CLI file missing, not executable or could not start |
 | `MASON_HOME_MISSING` | 503 | Mason home folder does not exist |
-| `MASON_TIMEOUT` | 504 | no answer in 15 s |
+| `MASON_TIMEOUT` | 504 | no answer in 15 s (60 s for a decision; read the ticket before you try again) |
 | `MASON_BAD_OUTPUT` | 502 | not valid JSON, wrong shape, or stdout over 4 MiB |
 | `MASON_UNSUPPORTED_SCHEMA` | 502 | JSON schema version is not known |
 | `MASON_BUSY` | 409 | CLI exit code 3 |

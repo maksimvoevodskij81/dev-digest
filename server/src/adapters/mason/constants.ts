@@ -2,6 +2,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export const READ_TIMEOUT_MS = 15_000;
+export const DECIDE_TIMEOUT_MS = 60_000;
+/** End of a run's output kept for the page. */
+export const RUN_TAIL_MAX = 2_000;
 /** Longest a read may wait for a free CLI slot before it fails with MASON_BUSY. */
 export const QUEUE_WAIT_TIMEOUT_MS = 15_000;
 export const MAX_STDOUT_BYTES = 4 * 1024 * 1024;
@@ -29,7 +32,15 @@ export const ENV_ALLOWLIST_NAMES: readonly string[] = [
   'REPOS_ROOT',
 ];
 export const ENV_ALLOWLIST_PREFIXES: readonly string[] = ['LC_', 'FLOW_'];
-/** Never forwarded, even though it matches `FLOW_`: a dry run must not leak into a read. */
+/**
+ * Extra names for `run` only: git over SSH, proxies, package restore, checks in Docker. No secrets: Mason reads its
+ * Jira token from its own file, and a feed token named in the facts (`restoreEnvKeep`) needs a run in the terminal.
+ */
+export const RUN_ENV_NAMES: readonly string[] = [
+  'SSH_AUTH_SOCK', 'JIRA_BASE_URL', 'NUGET_PACKAGES', 'DOTNET_ROOT', 'DOCKER_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME',
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
+];
+/** Never forwarded, even though it matches `FLOW_`: a dry run must not leak into a read; writes are refused instead. */
 export const ENV_DENYLIST_NAMES: readonly string[] = ['FLOW_DRY_RUN'];
 
 export const STDOUT_HINT = 'update flow-engine (status --json / inbox --json need a newer version)';

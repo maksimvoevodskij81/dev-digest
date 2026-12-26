@@ -38,10 +38,11 @@ flowchart TD
   SETTINGS -->|"/settings · /providers"| API
   MASON -->|"GET /mason/board"| API
   MTICKET -->|"GET /mason/tickets/:key"| API
-  MINBOX -->|"GET /mason/inbox"| API
+  MINBOX -->|"GET /mason/inbox · /mason/runs<br/>POST /mason/tickets/:key/(decide|cancel)"| API
 ```
 
-Mason pages (`/mason`, `/mason/tickets/[key]`, `/mason/inbox`) are read only. They need the server to find a
+Mason pages (`/mason`, `/mason/tickets/[key]`, `/mason/inbox`) show Mason's state. Approve and Reject buttons appear
+after you turn them on with the switch on the inbox page; a click also runs the ticket. The pages need the server to find a
 flow-engine CLI with `status --json` / `inbox --json`; `FLOW_ENGINE` is read when the server starts (restart after
 a change). The CLI gets an allowlisted env only (no keys or tokens).
 

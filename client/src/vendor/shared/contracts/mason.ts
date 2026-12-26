@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Mason cockpit (read-only phase). Mirrors the flow-engine CLI JSON:
+ * Mason cockpit. Mirrors the flow-engine CLI JSON:
  * `status --json`, `inbox --json`, `explain <KEY> --json` (schema `explain.v1`).
  * Enums from Mason are plain strings and objects are NOT strict, so a new Mason value
  * or field does not break the page. Only the `schema` literal is pinned.
@@ -113,6 +113,40 @@ export type MasonInboxItem = z.infer<typeof MasonInboxItem>;
 export const MasonInbox = z.object({ items: z.array(MasonInboxItem) });
 export type MasonInbox = z.infer<typeof MasonInbox>;
 
+/** POST /mason/tickets/:key/decide: approve or reject one open item, then `run` the ticket. */
+export const MasonDecision = z.object({
+  itemId: z.string().regex(MASON_ITEM_ID_RE),
+  reject: z.boolean(),
+  /** The title the owner saw: a decision on a text that changed since is refused. */
+  title: z.string(),
+  /** The owner accepted the trap RUN_CLOSES_TICKET. */
+  confirmClose: z.boolean(),
+});
+export type MasonDecision = z.infer<typeof MasonDecision>;
+
+/** The last `run <KEY>` started here for a ticket. Kept in memory only. */
+export const MasonRunJob = z.object({
+  jobId: z.string(),
+  key: z.string(),
+  state: z.enum(['running', 'finished', 'failed', 'cancelled']),
+  exitCode: z.number().nullable(),
+  /** End of the output, redacted. */
+  tail: z.string(),
+  startedAt: z.string(),
+});
+export type MasonRunJob = z.infer<typeof MasonRunJob>;
+
+export const MasonDecisionResult = z.object({
+  /** Null when the decision is saved but no run was started, see `notStarted`. */
+  job: MasonRunJob.nullable(),
+  notStarted: z.enum(['closes_ticket', 'state_unknown', 'run_error']).nullable(),
+});
+export type MasonDecisionResult = z.infer<typeof MasonDecisionResult>;
+
+/** GET /mason/runs */
+export const MasonRuns = z.object({ writesEnabled: z.boolean(), jobs: z.array(MasonRunJob) });
+export type MasonRuns = z.infer<typeof MasonRuns>;
+
 export const MasonErrorCode = z.enum([
   'MASON_NOT_INSTALLED',
   'MASON_HOME_MISSING',
@@ -137,10 +171,21 @@ export type MasonErrorDetails = z.infer<typeof MasonErrorDetails>;
 
 export type MasonReadCommand = { cmd: 'status' } | { cmd: 'inbox' } | { cmd: 'explain'; key: string };
 
+/** A started `run <KEY>`. `done` never rejects. */
+export interface MasonRunHandle {
+  done: Promise<{ exitCode: number | null; tail: string }>;
+  /** Kills the process group. */
+  cancel(): void;
+}
+
 /**
- * Port: runs one read-only Mason CLI command and returns the parsed JSON (unvalidated).
- * The CLI path is held by the adapter (from config), never a call option.
+ * Port to the Mason CLI. The CLI path is held by the adapter (from config), never a call option.
  */
 export interface MasonCli {
+  /** One read-only command; returns the parsed JSON (unvalidated). */
   read(cmd: MasonReadCommand): Promise<unknown>;
+  /** `approve <id> [--reject]`. Resolves only when the CLI closed the item. */
+  decide(itemId: string, reject: boolean): Promise<void>;
+  /** `run <key>`. Can take long and cost money. */
+  startRun(key: string): Promise<MasonRunHandle>;
 }

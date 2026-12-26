@@ -292,6 +292,7 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       const cli = fake.script('fe', `echo run >> '${log}'\nsleep 0.6\necho '{}'`);
       const adapter = make(cli, { maxConcurrent: 1, queueTimeoutMs: 150 });
       const first = adapter.read({ cmd: 'status' });
+      for (let i = 0; i < 100 && lines(log).length === 0; i++) await new Promise((r) => setTimeout(r, 5)); // the first read holds the slot
       const second = thrown(() => adapter.read({ cmd: 'status' }));
       // The waiter gave up after 150 ms: busy error (409).
       expect((await second).code).toBe('MASON_BUSY');
@@ -301,6 +302,69 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect(lines(log)).toHaveLength(1);
       // The slot is free again for a later read.
       expect(await adapter.read({ cmd: 'status' })).toEqual({});
+    });
+  });
+
+  describe('writes', () => {
+    it('builds the exact argv for approve, reject and run', async () => {
+      const { cli, argsFile } = fake.logging('fe', 'ABC-1: waiting');
+      const adapter = make(cli);
+      await adapter.decide('ABC-1-2', false);
+      await adapter.decide('ABC-1-2', true);
+      const run = await adapter.startRun('ABC-1');
+      // The run ends by itself with its exit code and the end of its output.
+      expect(await run.done).toEqual({ exitCode: 0, tail: 'ABC-1: waiting' });
+      expect(lines(argsFile)).toEqual(['approve', 'ABC-1-2', 'approve', 'ABC-1-2', '--reject', 'run', 'ABC-1']);
+    });
+
+    it('writes nothing real when the server was started for a dry run', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      const adapter = make(cli, {}, { FLOW_DRY_RUN: '1' });
+      // Both writes are refused, the CLI is not started.
+      expect((await thrown(() => adapter.decide('ABC-1-2', false))).code).toBe('MASON_WRITES_DISABLED');
+      expect((await thrown(() => adapter.startRun('ABC-1'))).code).toBe('MASON_WRITES_DISABLED');
+      expect(lines(argsFile)).toEqual([]);
+    });
+
+    it('gives a run its git, proxy and Docker settings, but no key', async () => {
+      const cli = fake.script('fe', 'echo "$SSH_AUTH_SOCK|$HTTPS_PROXY|$ANTHROPIC_API_KEY|$GITHUB_TOKEN"');
+      const run = await make(cli, {}, { SSH_AUTH_SOCK: '/s', HTTPS_PROXY: 'p', ANTHROPIC_API_KEY: 'k', GITHUB_TOKEN: 'g' }).startRun('ABC-1');
+      // The two secrets stay empty.
+      expect((await run.done).tail).toBe('/s|p||');
+    });
+
+    it('refuses a flag or a bad key before spawning', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      // `--all-push` matches the id pattern but is a flag that approves everything.
+      expect(await thrown(() => make(cli).decide('--all-push', false))).toBeInstanceOf(ValidationError);
+      expect(await thrown(() => make(cli).startRun('--dry-run'))).toBeInstanceOf(ValidationError);
+      expect(lines(argsFile)).toEqual([]);
+    });
+
+    it.each([
+      ['a closed item', 'echo "unknown inbox id: ABC-1-2" >&2; exit 2', 'MASON_ITEM_CLOSED'],
+      ['a busy ticket', 'exit 3', 'MASON_BUSY'],
+      ['any other failure', 'exit 1', 'MASON_CLI_ERROR'],
+      ['a hanging command', 'sleep 30', 'MASON_TIMEOUT'],
+    ])('approve: %s', async (_name, body, code) => {
+      const err = await thrown(() => make(fake.script('fe', body), { decideTimeoutMs: 300 }).decide('ABC-1-2', false));
+      // Each failure has its own code, none is taken for success.
+      expect(err.code).toBe(code);
+    });
+
+    it('a run survives a lot of output, hides a token and can be cancelled', async () => {
+      const token = 'ghp_' + 'a'.repeat(30);
+      const big = await make(fake.script('fe', `head -c 5242880 /dev/zero | tr '\\0' 'a'\necho " end ${token}"\nexit 1`)).startRun('ABC-1');
+      const res = await big.done;
+      // 5 MiB do not kill the run; the page gets a short end without the token.
+      expect(res.exitCode).toBe(1);
+      expect(res.tail.length).toBeLessThanOrEqual(2000);
+      expect(res.tail).toContain('end');
+      expect(res.tail).not.toContain(token);
+      const slow = await make(fake.script('slow', 'sleep 30')).startRun('ABC-1');
+      slow.cancel();
+      // Cancel ends the process at once; the result has no exit code.
+      expect((await slow.done).exitCode).toBeNull();
     });
   });
 
