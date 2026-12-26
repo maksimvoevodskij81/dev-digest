@@ -51,6 +51,8 @@ export type DiscussionNote = z.infer<typeof DiscussionNote>;
 /** GET /pulls/:id/discussion */
 export const PrDiscussion = z.object({
   fetched_at: z.string(),
+  /** Changes with any new, edited or closed comment and with a new commit. */
+  fingerprint: z.string(),
   /** State on GitHub at the moment of the read. */
   pr_state: z.enum(['open', 'closed', 'merged']),
   /** False when GitHub reports more than was read, or something could not be placed. */
@@ -65,3 +67,54 @@ export const PrDiscussion = z.object({
   notes: z.array(DiscussionNote),
 });
 export type PrDiscussion = z.infer<typeof PrDiscussion>;
+
+// ---- Summary written by a model on top of the discussion ----
+
+/** One thread or note the summary points to. */
+export const SummaryRef = z.object({
+  /** Id of the thread or note in PrDiscussion. */
+  id: z.string(),
+  author: z.string(),
+  /** `file:line` for a thread, null for a note. */
+  place: z.string().nullable(),
+  html_url: z.string(),
+});
+export type SummaryRef = z.infer<typeof SummaryRef>;
+
+export const SummaryImportance = z.enum(['must', 'should', 'optional']);
+export type SummaryImportance = z.infer<typeof SummaryImportance>;
+
+export const SummaryCodeCheck = z.enum(['confirmed', 'not_confirmed', 'cannot_tell']);
+export type SummaryCodeCheck = z.infer<typeof SummaryCodeCheck>;
+
+export const SummaryItem = z.object({
+  title: z.string(),
+  detail: z.string(),
+  importance: SummaryImportance,
+  /** True when a fixed rule lifted the importance above the model's choice. */
+  raised_by_rule: z.boolean(),
+  /** The model's reading of the current code; `cannot_tell` whenever it saw no code. */
+  code_check: SummaryCodeCheck,
+  code_note: z.string(),
+  /** Checked by code: these words are in one of the refs. */
+  quote: z.string(),
+  refs: z.array(SummaryRef),
+});
+export type SummaryItem = z.infer<typeof SummaryItem>;
+
+/** GET/POST /pulls/:id/discussion/summary. Every thread and note is in at least one of the three lists. */
+export const DiscussionSummary = z.object({
+  generated_at: z.string(),
+  model: z.string(),
+  cost_usd: z.number().nullable(),
+  /** PrDiscussion.fingerprint it was written for; another value means it is out of date. */
+  fingerprint: z.string(),
+  items: z.array(SummaryItem),
+  no_action: z.array(z.object({ ref: SummaryRef, reason: z.string() })),
+  /** Texts the model skipped, or set aside against the rules: the reader must open them. */
+  unplaced: z.array(SummaryRef),
+});
+export type DiscussionSummary = z.infer<typeof DiscussionSummary>;
+
+export const DiscussionSummaryResponse = z.object({ summary: DiscussionSummary.nullable() });
+export type DiscussionSummaryResponse = z.infer<typeof DiscussionSummaryResponse>;

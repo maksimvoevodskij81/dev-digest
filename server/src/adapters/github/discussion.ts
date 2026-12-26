@@ -12,7 +12,7 @@ const QUERY = `query($owner: String!, $name: String!, $number: Int!,
   $threads: String, $reviews: String, $comments: String, $events: String,
   $withThreads: Boolean!, $withReviews: Boolean!, $withComments: Boolean!, $withEvents: Boolean!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    state ${AUTHOR}
+    state headRefOid ${AUTHOR}
     reviewThreads(first: 100, after: $threads) @include(if: $withThreads) { ${PAGE} nodes {
       id isResolved isOutdated path line originalLine resolvedBy { login }
       comments(first: 100) { totalCount nodes { id url body createdAt state ${AUTHOR} } } } }
@@ -51,6 +51,7 @@ type GqlEvent =
 interface Page<T> { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (T | null)[] }
 interface GqlPull {
   state: 'OPEN' | 'CLOSED' | 'MERGED';
+  headRefOid: string;
   author: GqlAuthor | null;
   reviewThreads?: Page<GqlThread>;
   reviews?: Page<GqlReview>;
@@ -93,6 +94,7 @@ export async function readDiscussion(
   const total = { threads: 0, reviews: 0, comments: 0, events: 0 };
   let missingReplies = 0;
   let author = '';
+  let headSha = '';
   let state: RawDiscussion['state'] = 'open';
   const cursor: Record<keyof typeof total, string | null> = { threads: null, reviews: null, comments: null, events: null };
   const more = { threads: true, reviews: true, comments: true, events: true };
@@ -105,6 +107,7 @@ export async function readDiscussion(
     const pr = data.repository?.pullRequest;
     if (!pr) throw new Error('GitHub returned no pull request');
     author = pr.author?.login ?? 'ghost';
+    headSha = pr.headRefOid;
     state = pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : 'open';
 
     for (const t of pr.reviewThreads?.nodes ?? []) {
@@ -150,6 +153,7 @@ export async function readDiscussion(
   const gap = (want: number, got: number) => Math.max(0, want - got);
   return {
     state,
+    head_sha: headSha,
     author,
     threads: [...threads.values()],
     reviews: [...reviews.values()],
@@ -158,4 +162,20 @@ export async function readDiscussion(
       gap(total.threads, threads.size) + gap(total.reviews, reviews.size) +
       gap(total.comments, seen.comments.size) + gap(total.events, seen.events.size) + missingReplies,
   };
+}
+
+const FILE_QUERY = `query($owner: String!, $name: String!, $expression: String!) {
+  repository(owner: $owner, name: $name) { object(expression: $expression) { ... on Blob { text isTruncated } } } }`;
+
+export async function readFileAt(
+  run: GraphqlRunner,
+  repo: { owner: string; name: string },
+  sha: string,
+  path: string,
+): Promise<string | null> {
+  const data = (await run(FILE_QUERY, { owner: repo.owner, name: repo.name, expression: `${sha}:${path}` })) as {
+    repository: { object: { text?: string | null; isTruncated?: boolean } | null } | null;
+  };
+  const blob = data.repository?.object;
+  return blob?.text != null && !blob.isTruncated ? blob.text : null;
 }

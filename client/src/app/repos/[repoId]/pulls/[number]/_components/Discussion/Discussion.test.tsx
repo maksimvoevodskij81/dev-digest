@@ -7,6 +7,8 @@ import messages from "../../../../../../../../messages/en/externalFindings.json"
 let query: Record<string, unknown>;
 vi.mock("@/lib/hooks/external-findings", () => ({ usePrDiscussion: () => query }));
 
+vi.mock("./_components/WhatMatters", () => ({ WhatMatters: () => null }));
+
 import { Discussion } from "./Discussion";
 
 afterEach(cleanup);
@@ -18,7 +20,7 @@ const thread = (id: string, status: DiscussionThread["status"]): DiscussionThrea
   id, status, path: "src/a.ts", line: 3, is_outdated: false, resolved_by: null, comments: [comment(id)],
 });
 const data = (over: Partial<PrDiscussion> = {}): PrDiscussion => ({
-  fetched_at: "2026-12-26T10:00:00Z", pr_state: "open", complete: true, loaded: 1, expected: 1,
+  fetched_at: "2026-12-26T10:00:00Z", fingerprint: "f1", pr_state: "open", complete: true, loaded: 1, expected: 1,
   changes_requested_by: [], approved_by: [], threads: [], notes: [], ...over,
 });
 function show(q: Record<string, unknown>) {

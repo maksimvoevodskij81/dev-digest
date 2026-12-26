@@ -1,0 +1,68 @@
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { DiscussionSummary, SummaryRef } from "@devdigest/shared/contracts/pr-discussion.js";
+import messages from "../../../../../../../../../../messages/en/externalFindings.json";
+
+let summary: DiscussionSummary | null;
+let mutation: Record<string, unknown>;
+vi.mock("@/lib/hooks/external-findings", () => ({
+  useDiscussionSummary: () => ({ data: { summary } }),
+  useGenerateDiscussionSummary: () => mutation,
+}));
+
+import { WhatMatters } from "./WhatMatters";
+
+afterEach(cleanup);
+
+const ref = (id: string, author = "rev"): SummaryRef => ({ id, author, place: "src/a.ts:3", html_url: "https://github.com/acme/r/pull/1#x" });
+const make = (over: Partial<DiscussionSummary> = {}): DiscussionSummary => ({
+  generated_at: "2026-12-26T10:00:00Z", model: "m", cost_usd: 0.02, fingerprint: "f1", items: [], no_action: [], unplaced: [], ...over,
+});
+function show(sum: DiscussionSummary | null, m: Record<string, unknown> = {}) {
+  summary = sum;
+  mutation = { mutate: vi.fn(), isPending: false, isError: false, error: null, ...m };
+  render(
+    <NextIntlClientProvider locale="en" messages={{ externalFindings: messages }}>
+      <WhatMatters prId="p1" fingerprint="f1" />
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("WhatMatters", () => {
+  it("calls the model only on a click", () => {
+    show(null);
+    // expected: opening the page costs nothing
+    expect(mutation.mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Summarize" }));
+    expect(mutation.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an item with its importance, quote and a link to the source", () => {
+    show(make({
+      items: [{ title: "Lost rows", detail: "d", importance: "must", raised_by_rule: true, code_check: "cannot_tell", code_note: "", quote: "rows are lost", refs: [ref("t1")] }],
+    }));
+    // expected: the reader can always open the original
+    expect(screen.getByRole("link", { name: "rev · a.ts:3" }).getAttribute("href")).toBe("https://github.com/acme/r/pull/1#x");
+    expect(screen.getByText("Must")).toBeTruthy();
+    expect(screen.getByText("rows are lost")).toBeTruthy();
+    expect(screen.getByText("Not checked against the code.")).toBeTruthy();
+    // expected: a fresh and full summary has no warnings
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("warns when the summary is out of date or does not cover a text", () => {
+    show(make({ fingerprint: "old", unplaced: [ref("n1", "colleague")] }));
+    const alerts = screen.getAllByRole("alert").map((a) => a.textContent);
+    // expected: two red lines, the second one names the skipped text
+    expect(alerts[0]).toContain("changed after this summary");
+    expect(alerts[1]).toContain("colleague");
+  });
+
+  it("a failed run says so and keeps the last summary", () => {
+    show(make(), { isError: true, error: new Error("no key") });
+    // expected: an error, not a silent old result
+    expect(screen.getByRole("alert").textContent).toContain("no key");
+    expect(screen.getByText(/found nothing/)).toBeTruthy();
+  });
+});

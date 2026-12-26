@@ -124,5 +124,30 @@
       "CHANGES_REQUESTED": "Changes requested",
       "DISMISSED": "Dismissed review"
     }
+  },
+  "summary": {
+    "title": "What matters",
+    "start": "Summarize",
+    "again": "Summarize again",
+    "running": "Reading...",
+    "intro": "A model can read all comments and put the important ones first. It costs a few cents.",
+    "failed": "No summary was made. {reason}",
+    "stale": "The comments or the code changed after this summary. Summarize again.",
+    "unplaced": "Read these yourself, the summary does not cover them ({count}):",
+    "nothing": "The model found nothing that still needs action.",
+    "noAction": "No action needed, with the reason",
+    "raised": "raised: a person's comment is still open",
+    "made": "Written by {model}, {time}",
+    "caution": "A model can be wrong or miss a detail: the full texts are below.",
+    "importance": {
+      "must": "Must",
+      "should": "Should",
+      "optional": "Optional"
+    },
+    "code": {
+      "confirmed": "Seen in the current code.",
+      "not_confirmed": "Not seen in the current code.",
+      "cannot_tell": "Not checked against the code."
+    }
   }
 }

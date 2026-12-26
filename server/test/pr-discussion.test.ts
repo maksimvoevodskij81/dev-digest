@@ -27,7 +27,7 @@ const thread = (authors: string[], over: Partial<RawThread> = {}): RawThread => 
   ...over,
 });
 const raw = (over: Partial<RawDiscussion> = {}): RawDiscussion => ({
-  state: 'open', author: AUTHOR, threads: [], reviews: [], notes: [], missing: 0, ...over,
+  state: 'open', head_sha: 'sha1', author: AUTHOR, threads: [], reviews: [], notes: [], missing: 0, ...over,
 });
 const build = (r: RawDiscussion) => buildDiscussion(r, '2026-12-26T00:00:00Z');
 
