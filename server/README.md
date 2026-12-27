@@ -119,7 +119,7 @@ An invalid or missing value falls back to the default.
 
 ### Mason cockpit
 
-Module: `modules/mason`. It runs the flow-engine CLI (`status --json`, `inbox --json`, `explain KEY --json`) and
+Module: `modules/mason`. It runs the flow-engine CLI (`status --json`, `inbox --json`, `explain KEY --json`, `board EPIC --json`) and
 returns the parsed JSON. Mason is the single writer of its own files. No DB table.
 Results are cached in memory for 10 s.
 
@@ -127,6 +127,7 @@ Results are cached in memory for 10 s.
 |-------|-------|
 | `GET /mason/board` | `MasonBoard` from `status --json` |
 | `GET /mason/tickets/:key` | `MasonTicket` from `explain KEY --json`; `:key` must match `MASON_KEY_RE`; unknown ticket -> 404 |
+| `GET /mason/epics/:key` | `MasonEpicBoard` from one `board KEY --json` call, read-only; unknown Epic or not an Epic -> 404; engine without `board` -> 502 `MASON_UNSUPPORTED_SCHEMA` |
 | `GET /mason/inbox` | `MasonInbox` from `inbox --json` plus one `explain` per ticket with open items |
 | `GET /mason/runs` | is the switch on, and the last run started here per ticket (kept in memory for 1 h) |
 | `POST /mason/tickets/:key/decide` | `approve <id>` or `approve <id> --reject`, then at once `run KEY`. The run can cost money, push code and write to Jira or GitHub |

@@ -204,6 +204,43 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect(err.message).not.toContain(homedir());
     });
 
+    describe('board', () => {
+      const board = { cmd: 'board', key: 'ABC-100' } as const;
+
+      it('builds the exact argv and refuses a bad key before spawning', async () => {
+        const { cli, argsFile } = fake.logging('fe');
+        await make(cli).read(board);
+        expect(lines(argsFile)).toEqual(['board', 'ABC-100', '--json']);
+        const err = await thrown(() => make(cli).read({ cmd: 'board', key: '--all' }));
+        expect(err).toBeInstanceOf(ValidationError);
+        expect(lines(argsFile)).toHaveLength(3);
+      });
+
+      it('exit 2 "no such Epic:" -> 404', async () => {
+        const cli = fake.script('fe', 'echo "no such Epic: ABC-9" >&2\nexit 2');
+        expect(await thrown(() => make(cli).read(board))).toBeInstanceOf(NotFoundError);
+      });
+
+      it('an old engine (general usage line) -> MASON_UNSUPPORTED_SCHEMA', async () => {
+        const cli = fake.script('fe', 'echo "usage: flow-engine [--dry-run] status | inbox" >&2\nexit 2');
+        expect((await thrown(() => make(cli).read(board))).code).toBe('MASON_UNSUPPORTED_SCHEMA');
+      });
+
+      it('exit 3, bad JSON and other exit 2 keep their own errors', async () => {
+        const busy = fake.script('busy', 'exit 3');
+        expect((await thrown(() => make(busy).read(board))).code).toBe('MASON_BUSY');
+        const junk = fake.script('junk', 'echo nope');
+        expect((await thrown(() => make(junk).read(board))).code).toBe('MASON_BAD_OUTPUT');
+        const other = fake.script('other', 'echo "bad state" >&2\nexit 2');
+        expect((await thrown(() => make(other).read(board))).code).toBe('MASON_CLI_ERROR');
+      });
+
+      it('a timeout gives MASON_TIMEOUT', async () => {
+        const slow = fake.script('slow', 'sleep 5');
+        expect((await thrown(() => make(slow, { timeoutMs: 100 }).read(board))).code).toBe('MASON_TIMEOUT');
+      });
+    });
+
     it('exit 3 -> MASON_BUSY (409)', async () => {
       const cli = fake.script('fe', 'exit 3');
       const err = await thrown(() => make(cli).read({ cmd: 'status' }));

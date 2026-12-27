@@ -491,6 +491,8 @@ export class MockGitHubActionsClient implements GitHubActionsClient {
 export interface MockMasonCliOptions {
   status?: unknown;
   inbox?: unknown;
+  /** Keyed by Epic key. A value that is an `Error` is thrown. */
+  board?: Record<string, unknown>;
   /** Keyed by ticket key. A value that is an `Error` is thrown. */
   explain?: Record<string, unknown>;
 }
@@ -524,6 +526,7 @@ export class MockMasonCli implements MasonCli {
     let value: unknown;
     if (cmd.cmd === 'status') value = this.opts.status;
     else if (cmd.cmd === 'inbox') value = this.opts.inbox;
+    else if (cmd.cmd === 'board') value = this.opts.board?.[cmd.key];
     else value = this.opts.explain?.[cmd.key];
     if (value === undefined) throw new Error(`MockMasonCli: no canned value for ${cmd.cmd}`);
     if (value instanceof Error) throw value;

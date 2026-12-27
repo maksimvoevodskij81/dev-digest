@@ -1,5 +1,6 @@
 import {
   MasonBoard,
+  MasonEpicBoard,
   MasonInbox,
   MasonInboxList,
   MasonTicket,
@@ -61,6 +62,26 @@ export class MasonService {
     const parsed = MasonBoard.safeParse(raw);
     if (!parsed.success) {
       throw new MasonCliError('MASON_BAD_OUTPUT', 'Mason status output has an unexpected shape', {
+        excerpt: redactText(zodIssueExcerpt(parsed.error), 300),
+      });
+    }
+    return redactDto(parsed.data);
+  }
+
+  /** One CLI call for the whole Epic: the cards are never explained one by one. */
+  async getEpicBoard(key: string): Promise<MasonEpicBoard> {
+    if (!isValidKey(key)) throw new ValidationError('Invalid Epic key');
+    const raw = await this.read(`epic:${key}`, { cmd: 'board', key });
+    const schema = (raw as { schema?: unknown } | null)?.schema;
+    if (schema !== undefined && schema !== 'epic-board.v1') {
+      throw new MasonCliError(
+        'MASON_UNSUPPORTED_SCHEMA',
+        `Unsupported board schema: ${redactText(String(schema), 100)}`,
+      );
+    }
+    const parsed = MasonEpicBoard.safeParse(raw);
+    if (!parsed.success) {
+      throw new MasonCliError('MASON_BAD_OUTPUT', 'Mason board output has an unexpected shape', {
         excerpt: redactText(zodIssueExcerpt(parsed.error), 300),
       });
     }

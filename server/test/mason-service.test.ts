@@ -6,6 +6,7 @@ import { MockMasonCli } from '../src/adapters/mocks.js';
 import { MasonService } from '../src/modules/mason/service.js';
 import { MasonCliError } from '../src/platform/mason-errors.js';
 import { AppError, NotFoundError } from '../src/platform/errors.js';
+import { epicBoard } from './helpers/epic-board.js';
 import type { Container } from '../src/platform/container.js';
 
 const FAKE_TOKEN = `ghp_${'a'.repeat(30)}`;
@@ -320,5 +321,48 @@ describe('mason module static checks', () => {
     // the port's write calls live in one file, behind the setting and the per-ticket guard
     expect(files.filter((f) => /masonCli\.(decide|startRun)\(/.test(src(f)))).toEqual(['actions.ts']);
     expect(src('routes.ts')).not.toContain('masonCli');
+  });
+});
+
+describe('MasonService epic board', () => {
+  const raw = () => JSON.parse(JSON.stringify(epicBoard));
+
+  it('makes one board call in 10 s and no explain call', async () => {
+    const cli = new MockMasonCli({ board: { 'ABC-100': raw() } });
+    const { service, advance } = setup(cli);
+    const a = await service.getEpicBoard('ABC-100');
+    advance(5_000);
+    await service.getEpicBoard('ABC-100');
+    // six cards, one CLI call, and it is `board`
+    expect(a.cards).toHaveLength(6);
+    expect(cli.calls).toEqual([{ cmd: 'board', key: 'ABC-100' }]);
+    advance(6_000);
+    await service.getEpicBoard('ABC-100');
+    expect(cli.calls).toHaveLength(2);
+  });
+
+  it('redacts secrets and e-mails in titles and comments, keeps keys', async () => {
+    const dirty = raw();
+    dirty.cards[0].title = `x ${FAKE_TOKEN}`;
+    dirty.cards[3].comments.latest[0].text = 'mail a@b.example';
+    const { service } = setup(new MockMasonCli({ board: { 'ABC-100': dirty } }));
+    const out = JSON.stringify(await service.getEpicBoard('ABC-100'));
+    expect(out).not.toContain(FAKE_TOKEN);
+    expect(out).not.toContain('a@b.example');
+    expect(out).toContain('"key":"ABC-101"');
+  });
+
+  it('rejects epic-board.v2, a broken object and a bad key', async () => {
+    const cli = new MockMasonCli({ board: { 'ABC-1': { ...raw(), schema: 'epic-board.v2' }, 'ABC-2': { schema: 'epic-board.v1' } } });
+    const { service } = setup(cli);
+    expect(await codeOf(service.getEpicBoard('ABC-1'))).toBe('MASON_UNSUPPORTED_SCHEMA');
+    expect(await codeOf(service.getEpicBoard('ABC-2'))).toBe('MASON_BAD_OUTPUT');
+    expect(await codeOf(service.getEpicBoard('abc; rm'))).toBe('validation_error');
+    expect(cli.calls).toHaveLength(2);
+  });
+
+  it('passes a 404 through', async () => {
+    const { service } = setup(new MockMasonCli({ board: { 'ABC-9': new NotFoundError('Epic not found') } }));
+    expect(await codeOf(service.getEpicBoard('ABC-9'))).toBe('not_found');
   });
 });
