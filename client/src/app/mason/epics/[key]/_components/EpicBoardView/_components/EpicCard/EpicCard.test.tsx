@@ -26,17 +26,26 @@ describe("EpicCard", () => {
     setup(card("ABC-102"));
     expect(screen.getByRole("link", { name: "PR #41 in acme-api" })).toHaveAttribute("href", "https://github.com/acme/acme-api/pull/41");
     expect(screen.getByText(/open, read .*; CI passed, read /)).toBeInTheDocument();
+    expect(screen.getByText("Depends on")).toBeInTheDocument();
     expect(screen.getByText("ABC-101 (package): merged, publish not confirmed")).toBeInTheDocument();
-    expect(screen.getByText("Cost: $6.20")).toBeInTheDocument();
+    expect(screen.getByText(/cost \$6\.20/)).toBeInTheDocument();
+    for (const a of screen.getAllByRole("link").filter((l) => l.getAttribute("href")!.startsWith("https://"))) {
+      expect(a).toHaveAttribute("rel", "noopener noreferrer");
+    }
     expect(screen.getByText(/Jira status: In Progress, read /)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open ABC-102 in Jira" })).toHaveAttribute("href", "https://acme.example.net/browse/ABC-102");
     expect(screen.getByRole("link", { name: "Open ABC-102 on the Mason page" })).toHaveAttribute("href", "/mason/tickets/ABC-102");
   });
 
   it("says merge after KEY for a contract, split needed, and unknown cost never as 0", () => {
-    setup(card("ABC-103", { costUsd: null }));
+    setup(card("ABC-102", { costUsd: null }));
+    expect(screen.getByText(/cost unknown/)).toBeInTheDocument();
+    expect(screen.queryByText(/cost \$0/)).toBeNull();
+    cleanup();
+    setup(card("ABC-103"));
     expect(screen.getByText("Merge after ABC-102: contract ready")).toBeInTheDocument();
-    expect(screen.getByText("Cost: unknown")).toBeInTheDocument();
+    // not started and cost 0: no cost, no Mason page link
+    expect(screen.queryByText(/cost/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Mason page/ })).toBeNull();
     cleanup();
     setup(card("ABC-109"));
@@ -50,9 +59,31 @@ describe("EpicCard", () => {
     expect(screen.getByText("Jira status: unknown")).toBeInTheDocument();
   });
 
-  it("shows a reason code it does not know, as text", () => {
-    setup(card("ABC-103", { why: "brand_new" }));
-    expect(screen.getByText(/does not know: brand_new/)).toBeInTheDocument();
+  it.each(["brand_new", "constructor", "__proto__"])("shows the reason code %s as text, no raw key", (why) => {
+    setup(card("ABC-103", { why }));
+    expect(screen.getByText(`Reason not known to this page: ${why}`)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/masonEpic\./);
+  });
+
+  it("counts the parts without the abandoned ones", () => {
+    const c = card("ABC-102");
+    c.children = [
+      { ...c.children[0]!, id: "c1", status: "done" },
+      { ...c.children[0]!, id: "c2", status: "building", pr: null },
+      { ...c.children[0]!, id: "c3", status: "abandoned", pr: null },
+    ];
+    setup(c);
+    expect(screen.getByText(/1 of 2 parts done/)).toBeInTheDocument();
+  });
+
+  it("says how many comments are shown when there are more", () => {
+    setup(card("ABC-105"));
+    expect(screen.getByText("Latest 1 shown.")).toBeInTheDocument();
+    cleanup();
+    const c = card("ABC-105");
+    c.comments!.total = 1;
+    setup(c);
+    expect(screen.queryByText(/Latest 1 shown/)).toBeNull();
   });
 
   it("keeps comments and other Jira text as plain text", () => {
@@ -69,9 +100,9 @@ describe("EpicCard", () => {
     expect(screen.getAllByText(evil).at(-1)).toHaveStyle({ whiteSpace: "pre-wrap" });
   });
 
-  it("says Mason has not read comments yet when there are none stored", () => {
+  it("shows nothing about comments when none are stored", () => {
     setup(card("ABC-103"));
-    expect(screen.getByText(/Mason has not read comments yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/comment/i)).toBeNull();
   });
 
   it("renders no link for a bad PR url or a bad or missing Jira base", () => {
@@ -80,6 +111,11 @@ describe("EpicCard", () => {
     setup(c, "http://acme.example.net");
     expect(screen.getByText(/PR #41 in acme-api \(no safe link\)/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Jira|PR #41/ })).toBeNull();
+    cleanup();
+    const noUrl = card("ABC-102");
+    noUrl.children[0]!.pr!.url = null;
+    setup(noUrl);
+    expect(screen.getByText(/PR #41 in acme-api \(no safe link\)/)).toBeInTheDocument();
     cleanup();
     setup(card("ABC-102"), null);
     expect(screen.queryByRole("link", { name: /in Jira/ })).toBeNull();

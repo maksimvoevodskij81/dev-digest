@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button, EmptyState, Skeleton } from "@devdigest/ui";
+import { EmptyState, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
@@ -32,7 +32,7 @@ export function EpicBoardView({ epicKey }: { epicKey: string }) {
   return (
     <AppShell crumb={[{ label: t("crumb") }, { label: epicKey }]}>
       <div style={s.page}>
-        <Link href="/mason">{common("backToBoard")}</Link>
+        <Link href="/mason" style={s.link}>{common("backToBoard")}</Link>
 
         {notFound && (
           <div role="alert">
@@ -48,53 +48,57 @@ export function EpicBoardView({ epicKey }: { epicKey: string }) {
           </div>
         )}
 
-        {board && (
+        {board && !notFound && (
           <>
             <header style={s.header}>
+              <div style={s.headerMain}>
               <h1 style={s.title}>{t("title", { key: board.epic.key, title: board.epic.title })}</h1>
-              <p style={s.line}>{t("readOnly")}</p>
               <p style={s.strong}>{planText}</p>
               {board.plan.error && <p style={s.line}>{t("plan.error", { error: board.plan.error })}</p>}
               <p style={s.line}>
-                {t("header.merged", { merged: board.totals.merged, total: board.totals.tickets })}
-                {" · "}
-                {board.totals.costUnknown.length > 0
-                  ? t("header.costUnknownFor", { cost: formatUsd(board.totals.costUsd), keys: board.totals.costUnknown.join(", ") })
-                  : t("header.cost", { cost: formatUsd(board.totals.costUsd) })}
-              </p>
-              <p style={s.line}>
                 {[
+                  t("header.merged", { merged: board.totals.merged, total: board.totals.tickets }),
+                  board.totals.costUnknown.length > 0
+                    ? t("header.costUnknownFor", { cost: formatUsd(board.totals.costUsd), keys: board.totals.costUnknown.join(", ") })
+                    : t("header.cost", { cost: formatUsd(board.totals.costUsd) }),
                   board.epic.stage && t("header.stage", { stage: board.epic.stage }),
                   board.epic.running && t("header.running"),
-                  board.epic.parked ? t("header.parked") : null,
-                  board.epic.closed ? t("header.closed") : null,
                   board.childrenAsOf && t("header.ticketsRead", { time: formatWhen(board.childrenAsOf) }),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {board.epic.parked && (
+                <p style={s.line}>{t("header.parked", { time: formatWhen(board.epic.parked.at), text: board.epic.parked.text })}</p>
+              )}
+              {board.epic.closed && (
+                <p style={s.line}>{t("header.closed", { time: formatWhen(board.epic.closed.at), text: board.epic.closed.text })}</p>
+              )}
               {board.problems.length > 0 && <p style={s.line}>{t("header.problems", { list: board.problems.join(", ") })}</p>}
               {board.epic.items.length > 0 && (
                 <p style={s.line}>
                   {t("header.items", { count: board.epic.items.length })}{" "}
-                  <Link href={`/mason/tickets/${encodeURIComponent(board.epic.key)}`}>{t("header.itemsLink")}</Link>
+                  <Link href={`/mason/tickets/${encodeURIComponent(board.epic.key)}`} style={s.link}>{t("header.itemsLink")}</Link>
                 </p>
               )}
-              {jira && (
-                <a href={jira} target="_blank" rel="noopener noreferrer" aria-label={t("jira", { key: board.epic.key })}>
-                  {t("card.jira")}
-                </a>
-              )}
-              <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
+              </div>
+              <div style={s.headerSide}>
+                <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
+                {jira && (
+                  <a href={jira} target="_blank" rel="noopener noreferrer" aria-label={t("jira", { key: board.epic.key })} style={s.link}>
+                    {t("card.jira")}
+                  </a>
+                )}
+              </div>
             </header>
 
             {q.isError && (
-              <div role="alert" style={s.alert}>
-                <span>{t("notUpdatedSince", { time: q.dataUpdatedAt ? new Date(q.dataUpdatedAt).toLocaleTimeString() : "?" })}</span>
-                <Button kind="secondary" size="sm" icon="RefreshCw" onClick={() => void q.refresh()}>
-                  {common("retry")}
-                </Button>
-              </div>
+              <>
+                <p role="alert" style={s.stale}>
+                  {t("notUpdatedSince", { time: q.dataUpdatedAt ? new Date(q.dataUpdatedAt).toLocaleString() : "?" })}
+                </p>
+                <MasonErrorState error={q.error} onRetry={() => void q.refresh()} />
+              </>
             )}
 
             {board.cards.length === 0 ? (
@@ -107,13 +111,11 @@ export function EpicBoardView({ epicKey }: { epicKey: string }) {
                     // A known empty column stays with "0"; an unknown name only appears with its cards.
                     if (cards.length === 0 && !COLUMNS.includes(name)) return null;
                     return (
-                      <section key={name} aria-labelledby={`epic-col-${name}`} style={s.column}>
+                      <section key={name} aria-labelledby={`epic-col-${name}`} style={s.column(cards.length === 0)}>
                         <h2 id={`epic-col-${name}`} style={s.columnTitle}>
-                          {t.has(`column.${name}`) ? t(`column.${name}`) : name} ({cards.length})
+                          {COLUMNS.includes(name) ? t(`column.${name}`) : name} ({cards.length})
                         </h2>
-                        {cards.length === 0 ? (
-                          <p style={s.line}>{t("board.emptyColumn")}</p>
-                        ) : (
+                        {cards.length > 0 && (
                           <ul style={s.cards}>
                             {cards.map((c) => (
                               <li key={c.key}>

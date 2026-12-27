@@ -46,7 +46,11 @@ describe("EpicBoardView", () => {
     const region = screen.getByRole("region", { name: /Epic columns/ });
     expect(region).toHaveAttribute("tabindex", "0");
     // an empty known column says so
-    expect(within(screen.getByRole("heading", { level: 2, name: "Questions (0)" }).closest("section")!).getByText("No tickets")).toBeInTheDocument();
+    // an empty column is narrow, a column with cards grows
+    const narrow = screen.getByRole("heading", { level: 2, name: "Questions (0)" }).closest("section")!;
+    const wide = screen.getByRole("heading", { level: 2, name: "Needs you (3)" }).closest("section")!;
+    expect(narrow).toHaveStyle({ flex: "0 0 110px" });
+    expect(wide).toHaveStyle({ flex: "1 1 240px" });
   });
 
   it("keeps a card whose column the page does not know", () => {
@@ -113,18 +117,55 @@ describe("EpicBoardView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/Epic not found/);
   });
 
-  it("keeps the old cards and shows Not updated since with Retry when a refresh fails", () => {
+  it("keeps the old cards, shows the reason and Not updated since with date and time, one Retry", () => {
     withData(clone(), { isError: true, error: new ApiError("x", 504, "MASON_TIMEOUT") });
     setup();
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
-    expect(screen.getByRole("alert")).toHaveTextContent(/Not updated since/);
-    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts[0]).toHaveTextContent(/Not updated since \d.*\d/);
+    expect(alerts[1]).toHaveTextContent("Mason took too long");
+    const retry = screen.getAllByRole("button", { name: "Retry" });
+    expect(retry).toHaveLength(1);
+    fireEvent.click(retry[0]!);
     expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows only 'Epic not found' when a refresh answers 404 after a good load", () => {
+    withData(clone(), { isError: true, error: new ApiError("x", 404, "not_found") });
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Epic not found/);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+  });
+
+  it("shows the note of a parked or closed Epic", () => {
+    const b = clone();
+    b.epic.parked = { at: "2026-12-27T08:00:00.000Z", text: "waiting for legal" };
+    b.epic.closed = { at: "2026-12-27T09:00:00.000Z", text: "done by hand" };
+    withData(b);
+    setup();
+    expect(screen.getByText(/The Epic is parked since .*: waiting for legal/)).toBeInTheDocument();
+    expect(screen.getByText(/closed by hand .*: done by hand/)).toBeInTheDocument();
+  });
+
+  it.each(["unknown", "constructor", "__proto__"])("shows a card in a column named %s, no crash, no raw key", (name) => {
+    const b = clone();
+    b.cards[0]!.column = name;
+    withData(b);
+    setup();
+    expect(screen.getByRole("heading", { level: 2, name: `${name} (1)` })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/masonEpic\./);
   });
 
   it("has no write control: the only buttons are Refresh (and Retry)", () => {
     setup();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Refresh"]);
+  });
+
+  it("opens every external link with noopener noreferrer", () => {
+    setup();
+    const external = screen.getAllByRole("link").filter((a) => a.getAttribute("href")!.startsWith("https://"));
+    expect(external.length).toBeGreaterThan(5);
+    for (const a of external) expect(a).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("makes links and the comments toggle focusable", () => {

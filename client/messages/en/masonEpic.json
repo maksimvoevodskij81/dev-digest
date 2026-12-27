@@ -1,7 +1,6 @@
 {
   "crumb": "Epic board",
   "title": "Epic {key}: {title}",
-  "readOnly": "Read only. Nothing is written from this page.",
   "jira": "Open {key} in Jira",
   "notFound": {
     "title": "Epic not found",
@@ -14,8 +13,8 @@
   },
   "header": {
     "stage": "Epic stage: {stage}",
-    "parked": "The Epic is parked.",
-    "closed": "The Epic is closed.",
+    "parked": "The Epic is parked since {time}: {text}",
+    "closed": "The Epic was closed by hand {time}: {text}",
     "running": "Mason is running this Epic now.",
     "merged": "{merged} of {total} merged",
     "cost": "Cost: {cost}",
@@ -36,9 +35,7 @@
     "error": "Reason: {error}"
   },
   "board": {
-    "label": "Epic columns, scroll sideways",
-    "count": "{count}",
-    "emptyColumn": "No tickets"
+    "label": "Epic columns, scroll sideways"
   },
   "column": {
     "needs_you": "Needs you",
@@ -50,22 +47,18 @@
     "done": "Done"
   },
   "card": {
-    "type": "Type: {type}",
-    "repos": "Repos: {repos}",
-    "noRepos": "Repos: not known",
+    "noRepos": "repos not known",
     "notInPlan": "Not in the plan",
     "running": "Running now",
-    "state": "State: {text}",
     "reason": "Note: {text}",
-    "stage": "Stage: {stage}",
-    "childrenDone": "{done} of {all} repos done",
+    "childrenDone": "{done} of {all} parts done",
     "mason": "Mason page",
     "jiraStatus": "Jira status: {value}, read {time}",
     "jiraStatusNoTime": "Jira status: {value}, read time unknown",
     "jiraStatusUnknown": "Jira status: unknown",
-    "cost": "Cost: {cost}",
+    "cost": "cost {cost}",
     "costUnknown": "unknown",
-    "waits": "Waits for",
+    "waits": "Depends on",
     "waitTicket": "{key} ({type}): {state}",
     "waitQuestion": "Answer to: {text}",
     "split": "Split needed: the ticket touches more than one repo.",
@@ -93,7 +86,8 @@
     "readNoTime": "read time unknown",
     "masonLabel": "Open {key} on the Mason page",
     "jira": "Jira",
-    "waitContract": "Merge after {key}: {state}"
+    "waitContract": "Merge after {key}: {state}",
+    "stage": "stage {stage}"
   },
   "waitState": {
     "open": "not merged yet",
@@ -124,16 +118,14 @@
     "pr": "The pull request is open.",
     "not_running": "Not running now. The next run goes on.",
     "ready": "Ready to start.",
-    "unknown": "Mason gave a reason this page does not know: {why}"
+    "unknown": "Reason not known to this page: {why}"
   },
   "comments": {
     "summary": "{count, plural, one {# comment} other {# comments}}, read {time}",
-    "none": "Mason has not read comments yet. Open the ticket in Jira.",
     "empty": "No comments.",
     "latest": "Latest {count} shown.",
     "automatic": "automatic",
     "cut": "(cut)",
-    "author": "{author}",
     "noAuthor": "unknown author",
     "timeUnknown": "time unknown"
   },
