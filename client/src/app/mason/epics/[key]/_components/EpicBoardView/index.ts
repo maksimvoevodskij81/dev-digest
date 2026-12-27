@@ -1,0 +1,1 @@
+export { EpicBoardView } from "./EpicBoardView";

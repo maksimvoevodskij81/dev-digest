@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
-import { filterBoard, formatUsd, masonErrorKind, needsOwner, sortBoard, splitBoard, totalTokens } from "./mason";
+import { filterBoard, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, sortBoard, splitBoard, totalTokens } from "./mason";
 
 const tok = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 function item(key: string, openItems = 0, park: string | null = null): MasonBoardItem {
@@ -75,5 +75,22 @@ describe("mason helpers", () => {
     expect(out.oldFlow.map((k) => k.key)).toEqual(["OLD-1"]);
     expect(out.skipped.map((k) => k.key)).toEqual(["BAD-1"]);
     expect(splitBoard({ tickets: [], skipped: [] })).toEqual({ active: [], archive: [], skipped: [], oldFlow: [] });
+  });
+});
+
+describe("jiraIssueUrl and formatWhen", () => {
+  it("builds a browse link only for an https base and a valid key", () => {
+    expect(jiraIssueUrl("https://acme.example.net", "ABC-1")).toBe("https://acme.example.net/browse/ABC-1");
+    expect(jiraIssueUrl("https://acme.example.net/jira/", "ABC-1")).toBe("https://acme.example.net/jira/browse/ABC-1");
+    expect(jiraIssueUrl("http://acme.example.net", "ABC-1")).toBeNull();
+    expect(jiraIssueUrl("javascript:alert(1)", "ABC-1")).toBeNull();
+    expect(jiraIssueUrl("https://user:pw@acme.example.net", "ABC-1")).toBeNull();
+    expect(jiraIssueUrl(null, "ABC-1")).toBeNull();
+    expect(jiraIssueUrl("https://acme.example.net", "abc/../1")).toBeNull();
+  });
+
+  it("formats a date and leaves other text as it is", () => {
+    expect(formatWhen("2026-12-26T09:55:00.000Z")).not.toContain("T09");
+    expect(formatWhen("yesterday")).toBe("yesterday");
   });
 });

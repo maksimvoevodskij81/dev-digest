@@ -105,6 +105,19 @@ describe("MasonBoardView", () => {
     expect(screen.queryByText("No active tickets")).toBeNull();
   });
 
+  it("links to the Epic board, also while the Epic is done and in Archive", () => {
+    h.board = { ...base, data: { tickets: [item({ key: "ABC-100", kind: "epic", stage: "done" }), item({ key: "IDLE-1" })], skipped: [] }, refresh: h.refresh };
+    setup();
+    // the Epic is in Archive, but its link is above the tabs
+    expect(screen.queryByRole("link", { name: "ABC-100" })).toHaveAttribute("href", "/mason/epics/ABC-100");
+    expect(screen.getByRole("navigation", { name: "Epic boards" })).toBeInTheDocument();
+    cleanup();
+    h.board = { ...base, data: { tickets: [item({ key: "IDLE-1" })], skipped: [] }, refresh: h.refresh };
+    setup();
+    // no Epic, no link line
+    expect(screen.queryByRole("navigation", { name: "Epic boards" })).toBeNull();
+  });
+
   it("refresh button calls the hook refresh once", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));

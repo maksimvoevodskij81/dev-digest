@@ -1,4 +1,4 @@
-/* hooks/mason.ts — Mason cockpit queries (board, ticket, inbox, runs) and the decide / cancel actions.
+/* hooks/mason.ts — Mason cockpit queries (board, ticket, epic board, inbox, runs) and the decide / cancel actions.
    Each read polls every 30 s, stops polling in the error state, keeps one request in flight
    and never toasts (the page shows MasonErrorState instead). */
 "use client";
@@ -12,6 +12,7 @@ import {
   type MasonBoard,
   type MasonDecision,
   type MasonDecisionResult,
+  type MasonEpicBoard,
   type MasonInbox,
   type MasonRuns,
   type MasonTicket,
@@ -24,6 +25,7 @@ const RUN_POLL_MS = 2_000;
 export const masonKeys = {
   board: ["mason", "board"] as const,
   ticket: (key: string) => ["mason", "ticket", key] as const,
+  epic: (key: string) => ["mason", "epic", key] as const,
   inbox: ["mason", "inbox"] as const,
   runs: ["mason-runs"] as const,
 };
@@ -55,6 +57,16 @@ export function useMasonTicket(key: string) {
   const q = useQuery({
     queryKey: masonKeys.ticket(key),
     queryFn: () => api.get<MasonTicket>(`/mason/tickets/${key}`),
+    enabled: MASON_KEY_RE.test(key),
+    ...POLL_OPTIONS,
+  });
+  return { ...q, refresh: () => q.refetch({ cancelRefetch: false }) };
+}
+
+export function useMasonEpicBoard(key: string) {
+  const q = useQuery({
+    queryKey: masonKeys.epic(key),
+    queryFn: () => api.get<MasonEpicBoard>(`/mason/epics/${key}`),
     enabled: MASON_KEY_RE.test(key),
     ...POLL_OPTIONS,
   });
