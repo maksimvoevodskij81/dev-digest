@@ -166,6 +166,16 @@ describe('MasonEpicBoard', () => {
     expect(MasonEpicBoard.parse(raw).cards[0]?.costUsd).toBeNull();
   });
 
+  it('accepts a PR without a url and a parked or closed Epic with its note', () => {
+    const raw = board();
+    raw.cards[1].children[0].pr.url = null;
+    raw.epic.parked = { at: '2026-12-27T08:00:00.000Z', text: 'waiting for legal' };
+    raw.epic.closed = { at: '2026-12-27T09:00:00.000Z', text: 'done by hand' };
+    const r = MasonEpicBoard.parse(raw);
+    expect(r.cards[1]?.children[0]?.pr?.url).toBeNull();
+    expect(r.epic.parked?.text).toBe('waiting for legal');
+  });
+
   it('rejects epic-board.v2', () => {
     expect(MasonEpicBoard.safeParse({ ...board(), schema: 'epic-board.v2' }).success).toBe(false);
   });

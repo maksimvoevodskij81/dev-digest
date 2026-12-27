@@ -97,9 +97,13 @@ const MasonEpicItem = z.object({
   createdAt: z.string(),
 });
 
+/** The Epic was parked or closed by hand: when, and the note. */
+const MasonEpicMark = z.object({ at: z.string(), text: z.string() }).nullable();
+
 const MasonEpicPr = z.object({
   number: z.number(),
-  url: z.string(),
+  /** Null when the files hold no link. */
+  url: z.string().nullable(),
   /** open | merged | closed, or null when the files do not say. */
   state: z.string().nullable(),
   asOf: z.string().nullable(),
@@ -166,8 +170,8 @@ export const MasonEpicBoard = z.object({
     title: z.string(),
     stage: z.string().nullable(),
     running: z.boolean(),
-    parked: z.unknown(),
-    closed: z.unknown(),
+    parked: MasonEpicMark,
+    closed: MasonEpicMark,
     items: z.array(MasonEpicItem),
     costUsd: z.number().nullable(),
   }),
