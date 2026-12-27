@@ -195,6 +195,7 @@ Existing building blocks (checked 2026-12-20): accept/dismiss routes (AC-31); ev
 | Ticket detail | Mason CLI `explain <KEY> --json` (`explain.v1`) | unknown key -> AC-15; bad JSON -> AC-14 |
 | Open items of all tickets | Mason CLI `inbox --json` (new, additive, AC-43), plus `explain` per ticket for files and choices | as above |
 | Cost USD per ticket | `status --json` `costUsd` (the "at API prices" figure, notional on a subscription); `explain.tokens` has tokens only | AC-42 |
+| Epic board (cards, columns, PR and CI, cost, stored Jira comments with the time they were read) | Mason CLI `board <EPIC> --json` (`epic-board.v1`), read from Mason files only, one call per Epic | old CLI -> `MASON_UNSUPPORTED_SCHEMA`; unknown Epic or not an Epic -> 404 (AC-79) |
 | Approve / reject / run result | Mason CLI exit code and output | AC-15, AC-27 |
 | CLI path | env `FLOW_ENGINE` only (AC-9), default `$HOME/flow-engine/bin/flow-engine` | AC-11 |
 | `FLOW_HOME` | env `FLOW_HOME`, default `~/flow` (same rule as Mason) | AC-12 |
@@ -216,8 +217,8 @@ sequenceDiagram
   participant Mason as Mason (gate stage)
   participant DD as DevDigest API (repos, pulls, findings)
   participant GH as GitHub (read only)
-  UI->>API: GET board / ticket / inbox
-  API->>CLI: status | inbox | explain KEY --json
+  UI->>API: GET board / ticket / inbox / epics
+  API->>CLI: status | inbox | explain KEY | board EPIC --json
   CLI->>Home: read (no lock, no model, no network)
   CLI-->>API: output
   API-->>UI: validated DTO or error code
