@@ -49,8 +49,8 @@ describe("EpicBoardView", () => {
     // an empty column is narrow, a column with cards grows
     const narrow = screen.getByRole("heading", { level: 2, name: "Questions (0)" }).closest("section")!;
     const wide = screen.getByRole("heading", { level: 2, name: "Needs you (3)" }).closest("section")!;
-    expect(narrow).toHaveStyle({ flex: "0 0 110px" });
-    expect(wide).toHaveStyle({ flex: "1 1 240px" });
+    expect(narrow).toHaveStyle({ flex: "0 0 100px" });
+    expect(wide).toHaveStyle({ flex: "1 1 220px" });
   });
 
   it("keeps a card whose column the page does not know", () => {

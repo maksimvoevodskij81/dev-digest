@@ -20,7 +20,7 @@ export const s = {
   badge: { whiteSpace: "normal", alignSelf: "flex-start" } as CSSProperties,
   line: { margin: 0, color: "var(--text-secondary)" } as CSSProperties,
   small: { margin: 0, color: "var(--text-secondary)", fontSize: 12 } as CSSProperties,
-  list: { margin: 0, paddingLeft: 18, color: "var(--text-secondary)" } as CSSProperties,
+  list: { margin: 0, paddingLeft: 18, listStyle: "disc", color: "var(--text-secondary)" } as CSSProperties,
   label: { margin: 0, fontWeight: 600, color: "var(--text-primary)" } as CSSProperties,
   summary: { cursor: "pointer", color: "var(--text-primary)" } as CSSProperties,
   comment: { margin: "6px 0 0", paddingLeft: 8, borderLeft: "2px solid var(--border)" } as CSSProperties,

@@ -14,10 +14,10 @@ export const s = {
   // Seven columns can be wider than a small screen: the region scrolls sideways and can be focused.
   scroll: { overflowX: "auto", paddingBottom: 8 } as CSSProperties,
   columns: { display: "flex", gap: 12, alignItems: "flex-start", minWidth: "min-content" } as CSSProperties,
-  // A column with cards grows from 240px; an empty one is only its header and count.
+  // A column with cards grows from 220px; an empty one is only its header and count.
   column: (empty: boolean): CSSProperties => ({
-    flex: empty ? "0 0 110px" : "1 1 240px",
-    minWidth: empty ? 110 : 240,
+    flex: empty ? "0 0 100px" : "1 1 220px",
+    minWidth: empty ? 100 : 220,
     display: "flex",
     flexDirection: "column",
     gap: 8,
