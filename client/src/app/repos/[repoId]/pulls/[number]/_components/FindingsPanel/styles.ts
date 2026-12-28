@@ -41,4 +41,5 @@ export const s = {
     color: "var(--text-secondary)",
   } satisfies CSSProperties,
   list: { display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
+  allDecided: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
 } as const;

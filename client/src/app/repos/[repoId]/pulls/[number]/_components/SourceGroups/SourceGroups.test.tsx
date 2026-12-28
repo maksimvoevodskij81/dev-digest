@@ -13,6 +13,8 @@ vi.mock("../ReviewRunAccordion", () => ({
 // The network boundary of the groups block: the hook that reads the groups.
 const groupsQuery = vi.hoisted(() => ({ value: { data: { groups: [] } } as { data?: unknown; isError?: boolean } }));
 vi.mock("@/lib/hooks/multi-agent", () => ({ usePullFindingGroups: () => groupsQuery.value }));
+const importStatus = vi.hoisted(() => ({ value: undefined as unknown }));
+vi.mock("@/lib/hooks/external-findings", () => ({ useImportStatus: () => ({ data: importStatus.value }) }));
 vi.mock("./_components/SourceGroup", () => ({
   SourceGroup: (p: { source: string; reviews: ReviewRecord[]; onRetryImport?: () => void }) => (
     <section data-testid={`group-${p.source}`}>
@@ -27,6 +29,8 @@ import { SourceGroups } from "./SourceGroups";
 afterEach(() => {
   cleanup();
   groupsQuery.value = { data: { groups: [] } };
+  importStatus.value = undefined;
+  localStorage.clear();
 });
 
 const f = (id: string, over: Record<string, unknown> = {}) => ({ id, accepted_at: null, dismissed_at: null, ...over });
@@ -59,9 +63,32 @@ describe("SourceGroups", () => {
     expect(screen.getByText("human:1")).toBeInTheDocument();
   });
 
-  it("always renders copilot, aikido and human, even with no comments", () => {
+  it("names copilot, aikido and human in ONE line when they have no comments", () => {
+    importStatus.value = { last_attempt_at: null, last_success_at: "2026-12-20T10:00:00Z", last_error: null, last_result: null };
     render(ui({ reviews: [rev("agent1", null, [f("a1")])] }));
+    // expected: no block per empty source, one line with the names and the last import time
+    expect(screen.queryByTestId("group-copilot")).toBeNull();
+    expect(screen.getByText(/^No comments from Copilot, Aikido, People\. Imported /)).toBeInTheDocument();
+  });
+
+  it("keeps a block for a source with comments, and a block for every source after a failed import", () => {
+    render(ui({ reviews: [rev("cop1", "copilot", [f("c1")])] }));
+    // expected: copilot has its block, the two empty sources share the line
+    expect(screen.getByTestId("group-copilot")).toBeInTheDocument();
+    expect(screen.getByText("No comments from Aikido, People.")).toBeInTheDocument();
+    cleanup();
+    importStatus.value = { last_attempt_at: "2026-12-20T10:00:00Z", last_success_at: null, last_error: "boom", last_result: null };
+    render(ui({ reviews: [rev("cop1", "copilot", [f("c1")])] }));
+    // expected: a failed import keeps every source in its own block, so Retry stays reachable
     for (const src of ["copilot", "aikido", "human"]) expect(screen.getByTestId(`group-${src}`)).toBeInTheDocument();
+    expect(screen.queryByText(/^No comments from/)).toBeNull();
+  });
+
+  it("does not name a source hidden by the source filter", () => {
+    render(ui({ reviews: [rev("cop1", "copilot", [f("c1")])] }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Filter findings" })).getByRole("button", { name: "Aikido" }));
+    // expected: only Aikido is visible, so the line names only Aikido
+    expect(screen.getByText("No comments from Aikido.")).toBeInTheDocument();
   });
 
   it("source filter copilot hides agent runs and other groups", () => {

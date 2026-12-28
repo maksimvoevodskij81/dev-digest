@@ -33,6 +33,7 @@ export function ReviewRunAccordion({
   headSha,
   targetRunId = null,
   targetNonce = 0,
+  foldDecided = true,
 }: {
   review: ReviewRecord;
   prId: string;
@@ -43,6 +44,8 @@ export function ReviewRunAccordion({
    *  (driven from the Timeline: clicking an agent name navigates here). */
   targetRunId?: string | null;
   targetNonce?: number;
+  /** Passed to FindingsPanel: fold decided findings (off while a decision filter is active). */
+  foldDecided?: boolean;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
   // Cost lives on the run row, not the review: find this review's run in the
@@ -168,6 +171,7 @@ export function ReviewRunAccordion({
             prId={prId}
             repoFullName={repoFullName}
             headSha={headSha}
+            foldDecided={foldDecided}
           />
         </div>
       )}

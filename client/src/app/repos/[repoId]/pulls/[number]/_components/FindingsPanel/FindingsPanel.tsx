@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Toggle, EmptyState, SeverityBadge, SEV } from "@devdigest/ui";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard";
+import { Fold, useFoldedIds } from "../Fold";
 import { useFindingAction } from "../../../../../../../lib/hooks/reviews";
 import { KEY_TO_ACTION, SEVERITY_LEVELS } from "./constants";
 import { confidentFindings, countBySeverity, visibleFindings } from "./helpers";
@@ -17,11 +18,14 @@ export function FindingsPanel({
   prId,
   repoFullName,
   headSha,
+  foldDecided = true,
 }: {
   findings: FindingRecord[];
   prId: string;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** Fold findings that already had a decision; off while a decision filter is active. */
+  foldDecided?: boolean;
 }) {
   const t = useTranslations("prReview");
   const action = useFindingAction();
@@ -34,10 +38,14 @@ export function FindingsPanel({
     () => countBySeverity(confidentFindings(findings, hideLow)),
     [findings, hideLow],
   );
-  const shown = React.useMemo(
-    () => visibleFindings(findings, hideLow, severity),
-    [findings, hideLow, severity],
+  const folded = useFoldedIds(findings);
+  const sorted = React.useMemo(
+    () => visibleFindings(findings, hideLow, severity, folded),
+    [findings, hideLow, severity, folded],
   );
+  // Shortcuts and focus only ever see `shown`, so a folded finding cannot be decided by a key.
+  const shown = React.useMemo(() => (foldDecided ? sorted.filter((f) => !folded.has(f.id)) : sorted), [sorted, folded, foldDecided]);
+  const decided = React.useMemo(() => (foldDecided ? sorted.filter((f) => folded.has(f.id)) : []), [sorted, folded, foldDecided]);
 
   const pickSeverity = (level: Severity | null) => {
     setSeverity((cur) => (cur === level ? null : level));
@@ -97,7 +105,9 @@ export function FindingsPanel({
       </div>
 
       <div style={s.list}>
-        {shown.length === 0 ? (
+        {shown.length === 0 && decided.length > 0 ? (
+          <div style={s.allDecided}>{t("panel.allDecided")}</div>
+        ) : shown.length === 0 ? (
           <EmptyState icon="Filter" title={t("panel.noMatchTitle")} body={t("panel.noMatchBody")} />
         ) : (
           shown.map((f, i) => (
@@ -112,6 +122,22 @@ export function FindingsPanel({
               onAction={(act) => action.mutate({ findingId: f.id, action: act, prId })}
             />
           ))
+        )}
+        {decided.length > 0 && (
+          <Fold id="decided" summary={t("panel.decided", { count: decided.length })}>
+            <div style={s.list}>
+              {decided.map((f) => (
+                <FindingCard
+                  key={f.id}
+                  f={f}
+                  pending={action.isPending}
+                  repoFullName={repoFullName}
+                  headSha={headSha}
+                  onAction={(act) => action.mutate({ findingId: f.id, action: act, prId })}
+                />
+              ))}
+            </div>
+          </Fold>
         )}
       </div>
     </div>

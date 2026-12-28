@@ -8,6 +8,8 @@ import { RunStatus } from "../RunStatus";
 import { RunHistory } from "../RunHistory/RunHistory";
 import { SourceGroups } from "../SourceGroups";
 import { Discussion } from "../Discussion";
+import { Fold } from "../Fold";
+import { failedLatestRuns } from "./helpers";
 import { s } from "./styles";
 import type { FindingRecord, ReviewRecord, RunSummary, PrCommit } from "@devdigest/shared";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -45,6 +47,7 @@ export function FindingsTab({
   onRunDone,
 }: FindingsTabProps) {
   const te = useTranslations("externalFindings.tab");
+  const tp = useTranslations("prReview");
   const importComments = useImportComments(prId);
   const { mutate: runImport } = importComments;
   const handleImport = useCallback(() => runImport(), [runImport]);
@@ -77,6 +80,18 @@ export function FindingsTab({
   const handleGoToReview = useCallback((runId: string) => {
     setTarget((p) => ({ runId, n: (p?.n ?? 0) + 1 }));
   }, []);
+
+  const failedRuns = failedLatestRuns(prRuns);
+  const failedCount = prRuns?.filter((r) => r.status === "failed").length ?? 0;
+  const timelineSummary = tp("timeline.summary", {
+    parts: [
+      prRuns?.length ? tp("timeline.runs", { count: prRuns.length }) : null,
+      failedCount ? tp("timeline.failed", { count: failedCount }) : null,
+      prCommits.length ? tp("timeline.commits", { count: prCommits.length }) : null,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  });
 
   return (
     <section>
@@ -127,25 +142,20 @@ export function FindingsTab({
         </div>
       )}
 
-      {prId && <Discussion prId={prId} />}
-
-      {((prRuns && prRuns.length > 0) || prCommits.length > 0) && (
-        <div style={s.timelineSection}>
-          <SectionLabel
-            icon="Activity"
-            right={<span style={{ fontSize: 12, color: "var(--text-muted)" }}>runs &amp; commits · newest first</span>}
-          >
-            Timeline
-          </SectionLabel>
-          <RunHistory
-            runs={prRuns ?? []}
-            commits={prCommits}
-            onOpenTrace={handleOpenTrace}
-            onGoToReview={handleGoToReview}
-            onDelete={handleDelete}
-          />
+      {failedRuns.map((r) => (
+        <div key={r.run_id} role="alert" style={s.failedRun}>
+          <Icon.XCircle size={16} style={{ color: "var(--crit)", flexShrink: 0 }} />
+          <span style={s.failedRunTitle}>{tp("failedRun.title", { agent: r.agent_name ?? "Agent" })}</span>
+          <span style={s.failedRunError} title={r.error ?? undefined}>
+            {r.error}
+          </span>
+          <Button kind="ghost" size="sm" icon="FileText" onClick={() => handleOpenTrace(r.run_id)}>
+            {tp("failedRun.openTrace")}
+          </Button>
         </div>
-      )}
+      ))}
+
+      {prId && <Discussion prId={prId} />}
 
       <SectionLabel
         icon="AlertOctagon"
@@ -166,6 +176,20 @@ export function FindingsTab({
           importError={importComments.isError ? importComments.error.message : null}
           onImport={handleImport}
         />
+      )}
+
+      {((prRuns && prRuns.length > 0) || prCommits.length > 0) && (
+        <div style={s.timelineSection}>
+          <Fold id="timeline" summary={timelineSummary}>
+            <RunHistory
+              runs={prRuns ?? []}
+              commits={prCommits}
+              onOpenTrace={handleOpenTrace}
+              onGoToReview={handleGoToReview}
+              onDelete={handleDelete}
+            />
+          </Fold>
+        </div>
       )}
     </section>
   );

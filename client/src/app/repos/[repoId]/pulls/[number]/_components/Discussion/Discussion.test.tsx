@@ -122,4 +122,43 @@ describe("Discussion", () => {
     // expected: no HTML or markdown is rendered
     expect(screen.getByText("<img src=x> **bold**")).toBeTruthy();
   });
+
+  describe("short form", () => {
+    const empty = { loaded: 0, expected: 0 };
+    const isShort = () => screen.queryByText(/^0 comments, read at /) !== null;
+
+    it("is one row with the title, the read time and Refresh for a clean, empty, open PR", () => {
+      show({ data: data(empty) });
+      // expected: the short text and the refresh button, no section headings
+      expect(isShort()).toBe(true);
+      expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
+      expect(screen.queryByText(/Needs a look/)).toBeNull();
+    });
+
+    it("keeps the full form for a failed read, an incomplete read and requested changes", () => {
+      show({ data: data(empty), isError: true, error: new Error("GitHub down") });
+      // expected: a failed read is never short
+      expect(isShort()).toBe(false);
+      expect(screen.getByRole("alert").textContent).toContain("GitHub down");
+      cleanup();
+      show({ data: data({ ...empty, complete: false, expected: 2 }) });
+      // expected: an incomplete read is never short
+      expect(isShort()).toBe(false);
+      cleanup();
+      show({ data: data({ ...empty, changes_requested_by: ["rev"] }) });
+      // expected: a blocking decision is never short
+      expect(isShort()).toBe(false);
+      expect(screen.getByRole("alert").textContent).toBe("Changes requested by rev");
+    });
+
+    it("keeps the full form for a merged PR and when there is a comment", () => {
+      show({ data: data({ ...empty, pr_state: "merged" }) });
+      // expected: ended PRs keep their text
+      expect(isShort()).toBe(false);
+      cleanup();
+      show({ data: data({ threads: [thread("t", "open_unanswered")] }) });
+      // expected: a comment means the full list
+      expect(isShort()).toBe(false);
+    });
+  });
 });

@@ -5,11 +5,12 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
-import type { ReviewRecord } from "@devdigest/shared";
+import type { FindingRecord, ReviewRecord } from "@devdigest/shared";
 import { isHiddenDeleted } from "@/lib/external-findings";
 import { useFindingAction } from "@/lib/hooks/reviews";
 import { useFindingLinks, useImportStatus } from "@/lib/hooks/external-findings";
 import { FindingCard } from "../../../FindingCard";
+import { Fold, sortFindings, useFoldedIds } from "../../../Fold";
 import { countDecisions, emptyReason } from "../../helpers";
 import { s } from "./styles";
 
@@ -23,6 +24,7 @@ export function SourceGroup({
   importPending,
   importError,
   onRetryImport,
+  foldDecided = true,
 }: {
   /** Source label, e.g. "copilot". */
   source: string;
@@ -39,6 +41,8 @@ export function SourceGroup({
   importError?: string | null;
   /** Starts a new import; shown as a retry button when the import failed. */
   onRetryImport?: () => void;
+  /** Fold findings that already had a decision; off while a decision filter is active. */
+  foldDecided?: boolean;
 }) {
   const te = useTranslations("externalFindings");
   const action = useFindingAction();
@@ -49,6 +53,21 @@ export function SourceGroup({
   // Stored findings stay visible; a deleted-on-GitHub comment nobody decided on is hidden.
   const findings = reviews.flatMap((r) => r.findings).filter((f) => !isHiddenDeleted(f));
   const counts = countDecisions(findings);
+  const folded = useFoldedIds(findings);
+  const ordered = sortFindings(findings, folded);
+  const open = foldDecided ? ordered.filter((f) => !folded.has(f.id)) : ordered;
+  const decided = foldDecided ? ordered.filter((f) => folded.has(f.id)) : [];
+  const card = (f: FindingRecord) => (
+    <FindingCard
+      key={f.id}
+      f={f}
+      pending={action.isPending}
+      repoFullName={repoFullName}
+      headSha={headSha}
+      links={links.data?.[f.id]}
+      onAction={(act, reply) => action.mutate({ findingId: f.id, action: act, reply, prId })}
+    />
+  );
   const filterHidesAll =
     !!unfilteredReviews &&
     unfilteredReviews.flatMap((r) => r.findings).some((f) => !isHiddenDeleted(f));
@@ -92,17 +111,13 @@ export function SourceGroup({
         )
       ) : (
         <div style={s.list}>
-          {findings.map((f) => (
-            <FindingCard
-              key={f.id}
-              f={f}
-              pending={action.isPending}
-              repoFullName={repoFullName}
-              headSha={headSha}
-              links={links.data?.[f.id]}
-              onAction={(act, reply) => action.mutate({ findingId: f.id, action: act, reply, prId })}
-            />
-          ))}
+          {open.length === 0 && <div style={s.note}>{te("fold.allDecided")}</div>}
+          {open.map(card)}
+          {decided.length > 0 && (
+            <Fold id="decided" summary={te("fold.decided", { count: decided.length })}>
+              <div style={s.list}>{decided.map(card)}</div>
+            </Fold>
+          )}
         </div>
       )}
     </section>

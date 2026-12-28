@@ -13,6 +13,7 @@ export const s = {
     fontSize: 12,
     color: "var(--text-muted)",
   } satisfies CSSProperties,
+  note: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
   list: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
   empty: {
     padding: "12px 14px",

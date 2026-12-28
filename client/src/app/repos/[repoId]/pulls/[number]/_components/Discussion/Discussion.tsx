@@ -83,15 +83,41 @@ export function Discussion({ prId }: { prId: string }) {
     </article>
   ));
 
+  // Short form only for a clean, empty read; a failed or incomplete read always gets the full form.
+  const quiet =
+    !!data && !isError && data.complete && !ended && blocked.length === 0 && data.loaded === 0 && data.threads.length === 0 && data.notes.length === 0;
+  const refresh = (
+    <Button size="sm" icon="RefreshCw" loading={isFetching} disabled={isFetching} onClick={() => refetch()}>
+      {t("discussion.refresh")}
+    </Button>
+  );
+
+  if (quiet) {
+    return (
+      <section style={s.root} aria-label={t("discussion.title")}>
+        <SectionLabel
+          icon="AlertOctagon"
+          right={
+            <div style={s.quietRight}>
+              <span style={s.status}>
+                {t("discussion.quiet", { time: new Date(data.fetched_at).toLocaleString() })}
+                {data.approved_by.length > 0 && ` · ${t("discussion.approvedBy", { authors: data.approved_by.join(", ") })}`}
+              </span>
+              {refresh}
+            </div>
+          }
+        >
+          {t("discussion.title")}
+        </SectionLabel>
+      </section>
+    );
+  }
+
   return (
     <section style={s.root} aria-label={t("discussion.title")}>
       <SectionLabel
         icon="AlertOctagon"
-        right={
-          <Button size="sm" icon="RefreshCw" loading={isFetching} disabled={isFetching} onClick={() => refetch()}>
-            {t("discussion.refresh")}
-          </Button>
-        }
+        right={refresh}
       >
         {t("discussion.title")}
       </SectionLabel>
