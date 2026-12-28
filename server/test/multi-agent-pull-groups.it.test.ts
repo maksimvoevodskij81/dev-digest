@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
@@ -19,6 +20,7 @@ d('GET /pulls/:id/finding-groups (Postgres)', () => {
   let app: App;
   let prId: string;
   let aloneId: string;
+  let deletedId: string;
   let ws: string;
   let agent: string;
 
@@ -35,6 +37,7 @@ d('GET /pulls/:id/finding-groups (Postgres)', () => {
       }).returning())[0]!.id;
     prId = await mkPr(1);
     aloneId = await mkPr(2);
+    deletedId = await mkPr(3);
     const mkAgent = async (name: string) =>
       (await db.insert(t.agents).values({ workspaceId: ws, name, provider: 'openai', model: 'm', systemPrompt: 'p' }).returning())[0]!.id;
     agent = await mkAgent('Sec');
@@ -55,6 +58,11 @@ d('GET /pulls/:id/finding-groups (Postgres)', () => {
     });
     // two findings of ONE agent on the same problem: not a group
     await mkReview(aloneId, { agentId: agent, createdAt: at(0) }, [TITLE, TITLE]);
+    // an agent and a Copilot comment on the same problem, but the comment was deleted on GitHub
+    await mkReview(deletedId, { agentId: agent, createdAt: at(0) }, [TITLE]);
+    await mkReview(deletedId, { source: 'copilot', createdAt: at(1) }, ['Check this'], {
+      category: 'external', source: 'copilot', author: 'bot', rationale: 'The token is logged in plain text here.', deletedOnGithub: true,
+    });
   });
   afterAll(async () => {
     await app?.close();
@@ -63,12 +71,15 @@ d('GET /pulls/:id/finding-groups (Postgres)', () => {
 
   it('newest review per agent only: an older agreeing review gives no group', async () => {
     const res = await app.inject({ method: 'GET', url: `/pulls/${prId}/finding-groups` });
+    // the route answers
     expect(res.statusCode).toBe(200);
+    // no group
     expect((res.json() as PullFindingGroups).groups).toEqual([]);
   });
 
   it('one reporter alone gives no group', async () => {
     const res = await app.inject({ method: 'GET', url: `/pulls/${aloneId}/finding-groups` });
+    // no group
     expect((res.json() as PullFindingGroups).groups).toEqual([]);
   });
 
@@ -80,12 +91,25 @@ d('GET /pulls/:id/finding-groups (Postgres)', () => {
       title: TITLE, rationale: 'Secrets leak into logs.', confidence: 0.9,
     });
     const { groups } = (await app.inject({ method: 'GET', url: `/pulls/${prId}/finding-groups` })).json() as PullFindingGroups;
+    // one group
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.reporters).toEqual([{ source: 'copilot', name: 'bot' }, { source: 'devdigest', name: 'Sec' }]) // order of the findings: lines, then id;
+    // reporters in the order of the findings: lines, then id
+    expect(groups[0]!.reporters).toEqual([{ source: 'copilot', name: 'bot' }, { source: 'devdigest', name: 'Sec' }]);
+    // both findings are members
     expect(groups[0]!.finding_ids).toHaveLength(2);
   });
 
+  it('a comment deleted on GitHub that nobody decided on gives no group; accepted, it does', async () => {
+    const url = `/pulls/${deletedId}/finding-groups`;
+    // hidden on the page, so it joins no group
+    expect(((await app.inject({ method: 'GET', url })).json() as PullFindingGroups).groups).toEqual([]);
+    await pg.handle.db.update(t.findings).set({ acceptedAt: at(5) }).where(eq(t.findings.deletedOnGithub, true));
+    // a decision brings it back
+    expect(((await app.inject({ method: 'GET', url })).json() as PullFindingGroups).groups).toHaveLength(1);
+  });
+
   it('unknown pull and other workspace -> 404', async () => {
+    // unknown pull
     expect((await app.inject({ method: 'GET', url: '/pulls/00000000-0000-0000-0000-000000000000/finding-groups' })).statusCode).toBe(404);
     const [other] = await pg.handle.db.insert(t.workspaces).values({ name: 'other-ws' }).returning();
     const otherApp = await buildApp({
@@ -94,6 +118,7 @@ d('GET /pulls/:id/finding-groups (Postgres)', () => {
       overrides: { auth: { currentUser: async () => ({ id: 'u2' }), currentWorkspace: async () => ({ id: other!.id }) } as never },
     });
     try {
+      // the pull exists, but not in this workspace
       expect((await otherApp.inject({ method: 'GET', url: `/pulls/${prId}/finding-groups` })).statusCode).toBe(404);
     } finally {
       await otherApp.close();

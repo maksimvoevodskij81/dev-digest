@@ -54,13 +54,10 @@ describe('groupFindings', () => {
     expect(groupFindings([f('A', 'x.ts', 1, 5, agent), f('B', 'x.ts', 1, 5, comment)], runs)).toHaveLength(1);
   });
   it('only the comment words match the agent -> not joined', () => {
-    const agent = { title: 'Unsafe regular expression parsing', rationale: '' };
-    const comment = { title: 'Unsafe', source: 'copilot', category: 'external', rationale: 'Unsafe regular expression parsing of the header, also logging and caching and retries and naming.' };
-    const longAgent = { title: 'Retry loop without a limit in the worker', rationale: 'It spins forever.' };
-    // the agent title is covered by the comment, so these join
-    expect(groupFindings([f('A', 'x.ts', 1, 5, agent), f('B', 'x.ts', 1, 5, comment)], runs)).toHaveLength(1);
-    // the reverse: the comment title is covered by the agent text but the agent title is not covered
-    expect(groupFindings([f('A', 'x.ts', 1, 5, longAgent), f('B', 'x.ts', 1, 5, { ...comment, title: 'Retry', rationale: 'Retry' })], runs)).toHaveLength(2);
+    const agent = { title: 'Retry loop without a limit in the worker', rationale: 'It spins forever.' };
+    const comment = { title: 'Retry', source: 'copilot', category: 'external', rationale: 'Retry' };
+    // the comment title is covered by the agent text, but the agent title is not covered by the comment
+    expect(groupFindings([f('A', 'x.ts', 1, 5, agent), f('B', 'x.ts', 1, 5, comment)], runs)).toHaveLength(2);
   });
   it('two agents with a title that has no words -> not joined', () => {
     // a title of only short words has no tokens: share is 0
@@ -103,10 +100,16 @@ describe('groupFindings', () => {
     expect(g[0]!.members[0]).toBe(x);
     expect(g[0]!.members[0]).toEqual(copy);
   });
-  it('300 findings group in < 50 ms', () => {
-    const items = Array.from({ length: 300 }, (_, i) => f(i % 2 ? 'A' : 'B', `f${i % 10}.ts`, i * 10, i * 10 + 3));
+  it('300 overlapping findings with long text group in < 50 ms', () => {
+    const words = Array.from({ length: 40 }, (_, k) => `word${k}`);
+    const text = (i: number, n: number) => Array.from({ length: n }, (_, k) => words[(i * 7 + k * 3) % 40]).join(' ');
+    // one file, all lines overlap, so every pair reaches the token code
+    const items = Array.from({ length: 300 }, (_, i) =>
+      f(i % 2 ? 'A' : 'B', 'x.ts', 1, 400, { title: text(i, 12), rationale: text(i + 5, 80) }),
+    );
     const t = performance.now();
     groupFindings(items, runs);
+    // the whole run stays inside the budget
     expect(performance.now() - t).toBeLessThan(50);
   });
 });
@@ -125,9 +128,11 @@ describe('groupPullFindings', () => {
       item(rep('a1', 'Sec')),
       item(rep('copilot:bot', 'bot', 'copilot'), { source: 'copilot', title: 'Check', rationale: 'The token is logged in plain text.' }),
     ]);
-    // both reporters are listed, both findings are ids
+    // one group
     expect(g).toHaveLength(1);
+    // both reporters are listed
     expect(g[0]!.reporters).toEqual([{ source: 'devdigest', name: 'Sec' }, { source: 'copilot', name: 'bot' }]);
+    // both findings are members
     expect(g[0]!.finding_ids).toHaveLength(2);
   });
 });

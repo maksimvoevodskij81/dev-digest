@@ -21,6 +21,8 @@ export function titleTokens(s: string): Set<string> {
   );
 }
 
+const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
+
 type Tokens = { title: Set<string>; body: Set<string> };
 // Token sets are computed once per finding, not per pair.
 const tokenCache = new WeakMap<object, Tokens>();
@@ -55,8 +57,24 @@ export function isSimilar(a: { finding: FindingRecord }, b: { finding: FindingRe
   return Math.min(share(fa, fb), share(fb, fa)) >= TITLE_SHARE_MIN;
 }
 
-/** Single-link clusters of items already sorted by file; the order of items and clusters is kept. */
-export function clusterSimilar<T extends { finding: FindingRecord }>(sorted: T[]): T[][] {
+/**
+ * Keeps groupable kinds, sorts (file, lines, optional `tieBreak`, id) and returns single-link clusters.
+ * Input order does not matter, so the result is deterministic.
+ */
+export function clusterSimilar<T extends { finding: FindingRecord }>(
+  items: T[],
+  tieBreak: (a: T, b: T) => number = () => 0,
+): T[][] {
+  const sorted = items
+    .filter((x) => GROUPABLE_KINDS.includes(x.finding.kind ?? 'finding'))
+    .sort(
+      (a, b) =>
+        cmp(normalizePath(a.finding.file), normalizePath(b.finding.file)) ||
+        cmp(a.finding.start_line, b.finding.start_line) ||
+        cmp(a.finding.end_line, b.finding.end_line) ||
+        tieBreak(a, b) ||
+        cmp(a.finding.id, b.finding.id),
+    );
   const parent = sorted.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
   for (let i = 0; i < sorted.length; i++) {
@@ -73,25 +91,12 @@ export function clusterSimilar<T extends { finding: FindingRecord }>(sorted: T[]
   return [...buckets.values()];
 }
 
-const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
-
 export function groupFindings(items: AttributedFinding[], runs: MultiRunRun[]): FindingGroup[] {
   const agentOrder = new Map<string, number>();
   runs.forEach((r, i) => r.run_id && agentOrder.set(r.run_id, i));
   const order = (x: AttributedFinding) => agentOrder.get(x.attribution.run_id) ?? runs.length;
 
-  const sorted = items
-    .filter((x) => GROUPABLE_KINDS.includes(x.finding.kind ?? 'finding'))
-    .sort(
-      (a, b) =>
-        cmp(normalizePath(a.finding.file), normalizePath(b.finding.file)) ||
-        cmp(a.finding.start_line, b.finding.start_line) ||
-        cmp(a.finding.end_line, b.finding.end_line) ||
-        cmp(order(a), order(b)) ||
-        cmp(a.finding.id, b.finding.id),
-    );
-
-  const groups = clusterSimilar(sorted).map((members): FindingGroup => {
+  const groups = clusterSimilar(items, (a, b) => cmp(order(a), order(b))).map((members): FindingGroup => {
     const file = normalizePath(members[0]!.finding.file);
     const start = Math.min(...members.map((m) => m.finding.start_line));
     const end = Math.max(...members.map((m) => m.finding.end_line));
@@ -140,16 +145,7 @@ export interface Reported {
 
 /** Groups of one pull request: findings of 2+ different reporters on the same problem (agents and external). */
 export function groupPullFindings(items: Reported[]): PullFindingGroup[] {
-  const sorted = items
-    .filter((x) => GROUPABLE_KINDS.includes(x.finding.kind ?? 'finding'))
-    .sort(
-      (a, b) =>
-        cmp(normalizePath(a.finding.file), normalizePath(b.finding.file)) ||
-        cmp(a.finding.start_line, b.finding.start_line) ||
-        cmp(a.finding.end_line, b.finding.end_line) ||
-        cmp(a.finding.id, b.finding.id),
-    );
-  return clusterSimilar(sorted)
+  return clusterSimilar(items)
     .filter((members) => new Set(members.map((m) => m.reporter.key)).size >= 2)
     .map((members) => {
       const file = normalizePath(members[0]!.finding.file);

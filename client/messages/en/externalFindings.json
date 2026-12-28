@@ -161,8 +161,6 @@
     "lines": "lines {start}-{end}",
     "reporters": "Found by {names}",
     "agent": "agent",
-    "expand": "Show findings of this group",
-    "collapse": "Hide findings of this group",
     "hint": "Matching is a guess by file, lines and words. Nothing is hidden or merged below."
   }
 }

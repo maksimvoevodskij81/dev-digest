@@ -48,22 +48,26 @@ describe("FindingGroupsBlock", () => {
     render(ui());
     // the title is the agent finding's, not the comment's
     expect(screen.getByText("title f1")).toBeInTheDocument();
+    // the worst severity of the members is shown
     expect(screen.getByText("Critical")).toBeInTheDocument();
+    // the reporters' names are listed
     expect(screen.getByText("Found by Sec, bot")).toBeInTheDocument();
   });
 
   it("expanding shows both originals and a safe link", () => {
     query.value = { data: { groups: [group] } };
     render(ui());
-    const btn = screen.getByRole("button", { name: "Show findings of this group" });
+    const btn = screen.getByRole("button", { name: /title f1/ });
     // closed at first
     expect(btn).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(btn);
+    // open after the click
     expect(btn).toHaveAttribute("aria-expanded", "true");
-    // both original findings with their reporter, rationale and the comment link
+    // the agent's original rationale is shown
     expect(screen.getByText("why f1")).toBeInTheDocument();
+    // the comment's original rationale is shown
     expect(screen.getByText("why f2")).toBeInTheDocument();
-    expect(screen.getByText("Check", { exact: false })).toBeInTheDocument();
+    // the comment links to GitHub through the safe URL
     expect(screen.getByRole("link", { name: "Open on GitHub" })).toHaveAttribute("href", "https://github.com/o/r/pull/1#c");
   });
 

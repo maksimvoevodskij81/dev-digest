@@ -21,22 +21,14 @@ function Row({ row }: { row: GroupRow }) {
   });
   return (
     <li style={s.row}>
-      <div style={s.head}>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-label={te(open ? "foundByMany.collapse" : "foundByMany.expand")}
-          style={s.toggle}
-        >
-          {open ? <Icon.ChevronDown size={12} /> : <Icon.ChevronRight size={12} />}
-        </button>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} style={s.toggle}>
+        {open ? <Icon.ChevronDown size={12} /> : <Icon.ChevronRight size={12} />}
         <SeverityBadge severity={row.severity} />
         <strong>{row.title.finding.title}</strong>
         <span className="mono" style={s.where}>
           {group.file} ({lines})
         </span>
-      </div>
+      </button>
       <div style={s.names}>{te("foundByMany.reporters", { names: row.reporters.join(", ") })}</div>
       {open &&
         row.members.map(({ finding: f, reporter }) => {
