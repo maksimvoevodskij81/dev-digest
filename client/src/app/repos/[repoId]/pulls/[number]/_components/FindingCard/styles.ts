@@ -4,13 +4,11 @@ import type { CSSProperties } from "react";
 export const s = {
   card: (focused: boolean, sevColor: string, muted: boolean): CSSProperties => ({
     borderRadius: 8,
-    // All-longhand (never mix `border` shorthand with `borderLeft` — React warns
-    // about updating shorthand + non-shorthand on the same rerender).
+    // One borderColor for all sides (top right bottom left). A separate borderLeftColor conflicts
+    // with it: React warns, and the left stripe loses its colour when `focused` changes.
     borderStyle: "solid",
-    borderColor: focused ? sevColor : "var(--border)",
-    borderWidth: 1,
-    borderLeftWidth: 3,
-    borderLeftColor: sevColor,
+    borderColor: focused ? sevColor : `var(--border) var(--border) var(--border) ${sevColor}`,
+    borderWidth: "1px 1px 1px 3px",
     background: "var(--bg-elevated)",
     overflow: "hidden",
     opacity: muted ? 0.6 : 1,
