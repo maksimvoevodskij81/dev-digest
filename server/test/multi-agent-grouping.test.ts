@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { AttributedFinding, MultiRunRun } from '@devdigest/shared/contracts/multi-agent.js';
-import { groupFindings } from '../src/modules/multi-agent/grouping.js';
+import { groupFindings, groupPullFindings } from '../src/modules/multi-agent/grouping.js';
 
 const run = (id: string, status: MultiRunRun['status'] = 'done', deleted = false): MultiRunRun => ({
   run_id: deleted ? null : id, run_deleted: deleted, agent_id: `ag-${id}`, agent_name: id, status,
@@ -32,12 +32,36 @@ describe('groupFindings', () => {
   it('does not group different files or disjoint lines', () => {
     expect(groupFindings([f('A', 'x.ts', 1, 5), f('B', 'y.ts', 1, 5), f('B', 'x.ts', 6, 9)], runs)).toHaveLength(3);
   });
-  it('same category OR title jaccard >= 0.3', () => {
-    expect(groupFindings([f('A', 'x.ts', 1, 5), f('B', 'x.ts', 1, 5, { category: 'style', title: 'nothing shared' })], runs)).toHaveLength(2);
-    const t = { title: 'SQL injection in query', category: 'security' };
-    expect(
-      groupFindings([f('A', 'x.ts', 1, 5, t), f('B', 'x.ts', 1, 5, { title: 'query injection risk', category: 'style' })], runs),
-    ).toHaveLength(1);
+  it('same category and lines but a different problem -> two groups', () => {
+    const auth = { title: 'Missing authorization check on the export route', rationale: 'Anyone can call the export route.' };
+    const ssrf = { title: 'Server side request forgery in the webhook fetch', rationale: 'The url comes from the user.' };
+    // category is no longer enough: the problems differ
+    expect(groupFindings([f('A', 'x.ts', 1, 5, auth), f('B', 'x.ts', 1, 5, ssrf)], runs)).toHaveLength(2);
+  });
+  it('same problem in other words -> one group', () => {
+    const a = { title: 'SQL injection in user query', category: 'security' };
+    const b = { title: 'User query is open to injection', rationale: 'SQL text is built from user input', category: 'style' };
+    // the words of both titles are found in the other finding
+    expect(groupFindings([f('A', 'x.ts', 1, 5, a), f('B', 'x.ts', 1, 5, b)], runs)).toHaveLength(1);
+  });
+  it('agent title inside a long comment -> one group', () => {
+    const agent = { title: 'Token logged in plain text' };
+    const comment = {
+      title: 'Please check this', source: 'copilot', category: 'external',
+      rationale: 'Please check this. The token is logged in plain text here and anyone with log access can read it.',
+    };
+    // the agent title words all occur in the comment body
+    expect(groupFindings([f('A', 'x.ts', 1, 5, agent), f('B', 'x.ts', 1, 5, comment)], runs)).toHaveLength(1);
+  });
+  it('only the comment words match the agent -> not joined', () => {
+    const agent = { title: 'Retry loop without a limit in the worker', rationale: 'It spins forever.' };
+    const comment = { title: 'Retry', source: 'copilot', category: 'external', rationale: 'Retry' };
+    // the comment title is covered by the agent text, but the agent title is not covered by the comment
+    expect(groupFindings([f('A', 'x.ts', 1, 5, agent), f('B', 'x.ts', 1, 5, comment)], runs)).toHaveLength(2);
+  });
+  it('two agents with a title that has no words -> not joined', () => {
+    // a title of only short words has no tokens: share is 0
+    expect(groupFindings([f('A', 'x.ts', 1, 5, { title: 'a b' }), f('B', 'x.ts', 1, 5, { title: 'a b' })], runs)).toHaveLength(2);
   });
   it('same agent duplicates -> count 2', () => {
     const g = groupFindings([f('A', 'x.ts', 1, 5), f('A', 'x.ts', 2, 3)], runs);
@@ -76,10 +100,39 @@ describe('groupFindings', () => {
     expect(g[0]!.members[0]).toBe(x);
     expect(g[0]!.members[0]).toEqual(copy);
   });
-  it('300 findings group in < 50 ms', () => {
-    const items = Array.from({ length: 300 }, (_, i) => f(i % 2 ? 'A' : 'B', `f${i % 10}.ts`, i * 10, i * 10 + 3));
+  it('300 overlapping findings with long text group in < 50 ms', () => {
+    const words = Array.from({ length: 40 }, (_, k) => `word${k}`);
+    const text = (i: number, n: number) => Array.from({ length: n }, (_, k) => words[(i * 7 + k * 3) % 40]).join(' ');
+    // one file, all lines overlap, so every pair reaches the token code
+    const items = Array.from({ length: 300 }, (_, i) =>
+      f(i % 2 ? 'A' : 'B', 'x.ts', 1, 400, { title: text(i, 12), rationale: text(i + 5, 80) }),
+    );
     const t = performance.now();
     groupFindings(items, runs);
+    // the whole run stays inside the budget
     expect(performance.now() - t).toBeLessThan(50);
+  });
+});
+
+describe('groupPullFindings', () => {
+  const rep = (key: string, name: string, source = 'devdigest') => ({ key, source, name });
+  const item = (r: ReturnType<typeof rep>, o: Record<string, unknown> = {}) => ({
+    reporter: r, finding: f('A', 'x.ts', 1, 5, { title: 'Token logged in plain text', ...o }).finding,
+  });
+  it('two findings of one agent are not a group', () => {
+    // one reporter alone gives no group
+    expect(groupPullFindings([item(rep('a1', 'Sec')), item(rep('a1', 'Sec'))])).toEqual([]);
+  });
+  it('an agent and a Copilot comment on the same problem -> one group with both reporters', () => {
+    const g = groupPullFindings([
+      item(rep('a1', 'Sec')),
+      item(rep('copilot:bot', 'bot', 'copilot'), { source: 'copilot', title: 'Check', rationale: 'The token is logged in plain text.' }),
+    ]);
+    // one group
+    expect(g).toHaveLength(1);
+    // both reporters are listed
+    expect(g[0]!.reporters).toEqual([{ source: 'devdigest', name: 'Sec' }, { source: 'copilot', name: 'bot' }]);
+    // both findings are members
+    expect(g[0]!.finding_ids).toHaveLength(2);
   });
 });

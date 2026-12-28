@@ -83,6 +83,20 @@ export const FindingGroup = z.object({
 });
 export type FindingGroup = z.infer<typeof FindingGroup>;
 
+/** Same problem seen by 2+ reporters (agents, Copilot, people) in one pull request. The client holds the findings. */
+export const PullFindingGroup = z.object({
+  key: z.string(),
+  file: z.string(),
+  start_line: z.number(),
+  end_line: z.number(),
+  finding_ids: z.array(z.string()),
+  reporters: z.array(z.object({ source: z.string(), name: z.string() })),
+});
+export type PullFindingGroup = z.infer<typeof PullFindingGroup>;
+
+export const PullFindingGroups = z.object({ groups: z.array(PullFindingGroup) });
+export type PullFindingGroups = z.infer<typeof PullFindingGroups>;
+
 export const MultiRunFindings = z.object({
   findings: z.array(AttributedFinding),
   groups: z.array(FindingGroup),

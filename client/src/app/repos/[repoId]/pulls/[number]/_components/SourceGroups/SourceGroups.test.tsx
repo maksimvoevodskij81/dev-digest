@@ -10,6 +10,9 @@ vi.mock("../ReviewRunAccordion", () => ({
     <div data-testid="run">{`run ${p.review.id} findings ${p.review.findings.length}`}</div>
   ),
 }));
+// The network boundary of the groups block: the hook that reads the groups.
+const groupsQuery = vi.hoisted(() => ({ value: { data: { groups: [] } } as { data?: unknown; isError?: boolean } }));
+vi.mock("@/lib/hooks/multi-agent", () => ({ usePullFindingGroups: () => groupsQuery.value }));
 vi.mock("./_components/SourceGroup", () => ({
   SourceGroup: (p: { source: string; reviews: ReviewRecord[]; onRetryImport?: () => void }) => (
     <section data-testid={`group-${p.source}`}>
@@ -21,7 +24,10 @@ vi.mock("./_components/SourceGroup", () => ({
 
 import { SourceGroups } from "./SourceGroups";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  groupsQuery.value = { data: { groups: [] } };
+});
 
 const f = (id: string, over: Record<string, unknown> = {}) => ({ id, accepted_at: null, dismissed_at: null, ...over });
 const rev = (id: string, source: string | null, findings: unknown[]) =>
@@ -90,5 +96,36 @@ describe("SourceGroups", () => {
     for (const b of screen.getAllByRole("button", { name: /^(All|Open|Accepted|Dismissed|Copilot)$/ })) {
       expect(b.tabIndex).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  describe("found by more than one reviewer", () => {
+    const grouped = [
+      { ...rev("agent1", null, [f("g1", { title: "Token logged", rationale: "r1", severity: "WARNING", file: "a.ts", start_line: 1, end_line: 2 })]), kind: "review" } as ReviewRecord,
+      rev("cop1", "copilot", [
+        f("g2", { title: "Check", rationale: "r2", severity: "WARNING", file: "a.ts", start_line: 1, end_line: 2, source: "copilot", author: "bot" }),
+      ]),
+    ];
+    const group = { key: "k", file: "a.ts", start_line: 1, end_line: 2, finding_ids: ["g1", "g2"], reporters: [] };
+
+    it("the Copilot source filter removes the block", () => {
+      groupsQuery.value = { data: { groups: [group] } };
+      render(ui({ reviews: grouped }));
+      // the block is shown while both reporters are on the page
+      expect(screen.getByRole("region", { name: "Found by more than one reviewer" })).toBeInTheDocument();
+      const bar = screen.getByRole("group", { name: "Filter findings" });
+      fireEvent.click(within(bar).getByRole("button", { name: "Copilot" }));
+      // only one reporter is left, so the group goes
+      expect(screen.queryByRole("region", { name: "Found by more than one reviewer" })).toBeNull();
+    });
+
+    it("a failed request shows one alert and keeps the cards", () => {
+      groupsQuery.value = { isError: true };
+      render(ui({ reviews: grouped }));
+      // the small error line of the block
+      expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
+      // the agent run and the source group are still there
+      expect(screen.getAllByTestId("run")).toHaveLength(1);
+      expect(screen.getByTestId("group-copilot")).toBeInTheDocument();
+    });
   });
 });

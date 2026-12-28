@@ -22,7 +22,7 @@ Fixed defaults (from the spec's NC defaults; the planner fixes the numbers):
 | NC | Value used by this plan |
 |---|---|
 | NC-1 | `MULTI_AGENT_CONCURRENCY = 3` (DECIDED) |
-| NC-2 | similar = same normalized file AND overlapping inclusive lines AND (same `category` OR Jaccard of title tokens >= `TITLE_JACCARD_MIN = 0.3`); tokens = lowercase, split on non-alphanumerics, drop tokens shorter than 3 chars |
+| NC-2 | similar = same normalized file AND overlapping inclusive lines AND (same `category` OR Jaccard of title tokens >= `TITLE_JACCARD_MIN = 0.3`); tokens = lowercase, split on non-alphanumerics, drop tokens shorter than 3 chars. Superseded 2026-12-28, see NC-2 in spec.md |
 | NC-3 | `ESTIMATE_SAMPLE = 10` last `done` local runs per agent |
 | NC-4 | `MULTI_AGENT_MAX_AGENTS = 5` |
 | NC-5 | Learn button disabled, hint "Available with Memory", no request |

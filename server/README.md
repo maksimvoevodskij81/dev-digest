@@ -109,6 +109,7 @@ as findings. Module: `modules/external-findings`. Nothing is ever written back t
 | `POST /pulls/:id/discussion/summary` | reads the discussion again and makes one model call (Risk Brief model, `review` tier); texts the model skips come back in `unplaced`; rate limited to 10 per minute |
 | `POST /repos/:id/poll` | also starts the comment import in the background (max 50 PRs, 500 comments per PR, no retry on 429, stops at the first GitHub rate limit) and returns at once with `comments_import_queued: true`; `comments_imported` and `comments_failed` stay 0, the result is in `GET /pulls/:id/comments/import-status` |
 | `GET /pulls/:id/finding-links` | map `finding id -> { eval_case, skill_note }` (each `null` when nothing was made from that finding) |
+| `GET /pulls/:id/finding-groups` | `{ groups: [{ key, file, start_line, end_line, finding_ids, reporters: [{ source, name }] }] }`: the same problem seen by 2+ reporters (agents, Copilot, people); newest review per agent plus external reviews; no model call, 404 for an unknown pull |
 | `GET /findings/:id/skill-draft` | `{ finding_id, source, text, change_note }`; a draft only, nothing is saved |
 | `GET /findings/:id/eval-draft` | optional query `owner_kind` (`agent` or `skill`) and `owner_id` (uuid); used for external findings, agent findings ignore it |
 | `PUT /skills/:id` | body accepts `from_finding: { finding_id }`; stored in the change note of the new version when `body` changes |

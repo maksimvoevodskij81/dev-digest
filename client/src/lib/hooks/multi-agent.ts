@@ -8,6 +8,7 @@ import type {
   MultiRunFindings,
   MultiRunLatest,
   MultiRunStartResponse,
+  PullFindingGroups,
   RunEstimate,
 } from "@devdigest/shared/contracts/multi-agent";
 
@@ -57,5 +58,14 @@ export function useRunEstimate(agentIds: string[]) {
     queryKey: ["multi-run-estimate", agentIds],
     queryFn: () => api.get<RunEstimate>(`/multi-runs/estimate?agent_ids=${agentIds.join(",")}`),
     enabled: agentIds.length > 0,
+  });
+}
+
+/** Same problem seen by 2+ reviewers of a pull request. Key starts with ["reviews", prId] so finding actions and imports refresh it. */
+export function usePullFindingGroups(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["reviews", prId, "finding-groups"],
+    queryFn: () => api.get<PullFindingGroups>(`/pulls/${prId}/finding-groups`),
+    enabled: !!prId,
   });
 }
