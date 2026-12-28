@@ -27,6 +27,8 @@ export const externalKeys = {
 export function useImportComments(prId: string | null | undefined) {
   const qc = useQueryClient();
   return useMutation({
+    // One key per PR, so any component can see an import started elsewhere (useIsMutating).
+    mutationKey: ["import-comments", prId],
     mutationFn: () => api.post<ExternalImportResult>(`/pulls/${prId}/comments/import`),
     // A failed import leaves the cached reviews as they are (errors stay in the mutation state).
     onSuccess: () => {

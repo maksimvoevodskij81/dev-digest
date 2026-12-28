@@ -42,12 +42,17 @@
     "truncated": "Only the first comments were imported (limit reached).",
     "skippedByAuthor": "Skipped {count} comments by {author}"
   },
+  "fold": {
+    "decided": "Decided ({count})",
+    "allDecided": "Every finding here has a decision"
+  },
   "empty": {
     "noRun": "No agent has reviewed this pull request yet.",
     "noFindings": "The agents found no problems.",
     "nothingImported": "No comments were imported from {source}.",
     "importFailed": "Import from {source} failed.",
-    "noMatch": "No findings match the filter"
+    "noMatch": "No findings match the filter",
+    "quiet": "No comments from {sources}."
   },
   "addToSkill": {
     "button": "Add to skill",
@@ -87,6 +92,7 @@
     "failed": "Comments could not be read from GitHub, so this list may miss something. {reason}",
     "incomplete": "Only {loaded} of at least {expected} comments were loaded. Check the pull request on GitHub before you decide.",
     "changesRequested": "Changes requested by {authors}",
+    "quiet": "0 comments, read at {time}",
     "allLoaded": "All comments on GitHub loaded: {count}.",
     "readAt": "Read {time}",
     "approvedBy": "Approved by {authors}",

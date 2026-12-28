@@ -4,13 +4,18 @@ import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
 
+const mutate = vi.hoisted(() => vi.fn());
 vi.mock("../../../../../../../lib/hooks/reviews", () => ({
-  useFindingAction: () => ({ mutate: vi.fn(), isPending: false }),
+  useFindingAction: () => ({ mutate, isPending: false }),
 }));
 
 import { FindingsPanel } from "./FindingsPanel";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mutate.mockReset();
+  localStorage.clear();
+});
 
 const FINDINGS: FindingRecord[] = [
   {
@@ -89,5 +94,106 @@ describe("FindingsPanel severity counters", () => {
     expect(screen.queryByText("N+1 query")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
     expect(screen.getByText("N+1 query")).toBeInTheDocument();
+  });
+});
+
+describe("FindingsPanel decided findings", () => {
+  const f = (id: string, over: Partial<FindingRecord> = {}): FindingRecord => ({ ...FINDINGS[0]!, id, title: `T ${id}`, ...over });
+  const decided = f("d1", { severity: "CRITICAL", accepted_at: "t" });
+  const warn = f("o1", { severity: "WARNING" });
+  const sugg = f("o2", { severity: "SUGGESTION" });
+  const crit = f("o3", { severity: "CRITICAL" });
+
+  it("lists open findings first by severity and folds the ones already decided", () => {
+    renderWithIntl(<FindingsPanel findings={[decided, sugg, warn, crit]} prId="pr1" />);
+    // expected: critical, warning, suggestion; the decided critical is not in the list
+    const titles = screen.getAllByText(/^T o\d$/).map((e) => e.textContent);
+    // expected: open findings by severity
+    expect(titles).toEqual(["T o3", "T o1", "T o2"]);
+    // expected: the decided finding is not in the list
+    expect(screen.queryByText("T d1")).toBeNull();
+    // expected: the fold shows the count; the severity counters still count the folded finding
+    expect(screen.getByRole("button", { name: /Decided \(1\)/ })).toBeInTheDocument();
+    // expected: the critical counter still counts the folded finding
+    expect(counter(/critical/i)).toHaveTextContent("2");
+  });
+
+  it("keeps a finding decided during the visit where it is", () => {
+    const { rerender } = renderWithIntl(<FindingsPanel findings={[warn, sugg]} prId="pr1" />);
+    const ui = (list: FindingRecord[]) => (
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <FindingsPanel findings={list} prId="pr1" />
+      </NextIntlClientProvider>
+    );
+    rerender(ui([{ ...warn, accepted_at: "t" }, sugg]));
+    // expected: the accepted card is still in the list, nothing moved into a fold
+    expect(screen.getByText("T o1")).toBeInTheDocument();
+    // expected: no fold appears
+    expect(screen.queryByRole("button", { name: /Decided/ })).toBeNull();
+  });
+
+  it("shows no fold while a decision filter is active (foldDecided off)", () => {
+    renderWithIntl(<FindingsPanel findings={[decided]} prId="pr1" foldDecided={false} />);
+    // expected: the decided finding is a normal card
+    expect(screen.getByText("T d1")).toBeInTheDocument();
+    // expected: no fold appears
+    expect(screen.queryByRole("button", { name: /Decided/ })).toBeNull();
+  });
+
+  it("says every finding has a decision, not the no-match box, when all are folded", () => {
+    renderWithIntl(<FindingsPanel findings={[decided]} prId="pr1" />);
+    // expected: the one-line note above the fold
+    expect(screen.getByText("Every finding here has a decision")).toBeInTheDocument();
+    // expected: not the no-match box
+    expect(screen.queryByText("No findings match")).toBeNull();
+  });
+
+  it("a and d never reach a folded finding", () => {
+    renderWithIntl(<FindingsPanel findings={[decided, warn]} prId="pr1" />);
+    fireEvent.keyDown(window, { key: "a" });
+    // expected: the shortcut decides the visible open finding, not the folded critical one
+    expect(mutate).toHaveBeenCalledTimes(1);
+    // expected: the open finding is the one accepted
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ findingId: "o1", action: "accept" }));
+    cleanup();
+    mutate.mockReset();
+    renderWithIntl(<FindingsPanel findings={[decided]} prId="pr1" />);
+    fireEvent.keyDown(window, { key: "d" });
+    // expected: with everything folded no shortcut decides anything
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("does not claim every finding is decided when open findings are only hidden by a severity counter", () => {
+    renderWithIntl(<FindingsPanel findings={[decided, warn]} prId="pr1" />);
+    fireEvent.click(counter(/critical/i));
+    // expected: the critical counter shows only the folded finding, so the no-match box shows, not the decision line
+    expect(screen.queryByText("Every finding here has a decision")).toBeNull();
+    // expected: the no-match box shows
+    expect(screen.getByText("No findings match")).toBeInTheDocument();
+    // expected: the fold is still below it
+    expect(screen.getByRole("button", { name: /Decided \(1\)/ })).toBeInTheDocument();
+  });
+
+  it("does not claim every finding is decided when an open finding is only hidden by low confidence", () => {
+    renderWithIntl(<FindingsPanel findings={[decided, f("lo", { confidence: 0.1 })]} prId="pr1" />);
+    fireEvent.click(screen.getByRole("switch"));
+    // expected: the open low-confidence finding is hidden by the toggle, so the no-match box shows
+    expect(screen.queryByText("Every finding here has a decision")).toBeNull();
+    // expected: the no-match box shows
+    expect(screen.getByText("No findings match")).toBeInTheDocument();
+  });
+
+  it("j on an empty visible list keeps focus at 0, so a finding that arrives later can be decided", () => {
+    const view = (list: FindingRecord[]) => (
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <FindingsPanel findings={list} prId="pr1" />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(view([decided]));
+    fireEvent.keyDown(window, { key: "j" });
+    rerender(view([decided, warn]));
+    fireEvent.keyDown(window, { key: "a" });
+    // expected: focus stayed at 0 (not -1), so the new open finding is the one accepted
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ findingId: "o1", action: "accept" }));
   });
 });

@@ -31,7 +31,9 @@
     "severityFilter": "Filter findings by severity",
     "clearFilter": "Clear filter",
     "noMatchTitle": "No findings match",
-    "noMatchBody": "Adjust the filters above, or run a review to generate findings."
+    "noMatchBody": "Adjust the filters above, or run a review to generate findings.",
+    "decided": "Decided ({count})",
+    "allDecided": "Every finding here has a decision"
   },
   "picker": {
     "trigger": "Run Review",
@@ -126,10 +128,18 @@
     "emptyStatusBody": "No PRs with status “{status}”."
   },
   "timeline": {
-    "goToReview": "Jump to this run’s findings below",
+    "goToReview": "Jump to this run’s findings above",
     "openTrace": "Open run trace & logs",
     "deleteRun": "Delete run",
-    "runCost": "{tokens} tok · {cost}"
+    "runCost": "{tokens} tok · {cost}",
+    "summary": "Timeline: {parts}",
+    "runs": "{count, plural, one {# run} other {# runs}}",
+    "failed": "{count} failed",
+    "commits": "{count, plural, one {# commit} other {# commits}}"
+  },
+  "failedRun": {
+    "title": "{agent} failed",
+    "openTrace": "Open run trace"
   },
   "cost": {
     "tooltip": "Run cost {cost} · {tokensIn} input → {tokensOut} output tokens",

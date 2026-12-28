@@ -27,6 +27,7 @@ import { SourceGroup } from "./SourceGroup";
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   mutate.mockReset();
   statusData = undefined;
   linksData = undefined;
@@ -55,7 +56,9 @@ describe("SourceGroup", () => {
     render(ui({ reviews: rs }));
     expect(screen.getByRole("heading", { name: /Copilot/ })).toBeInTheDocument();
     expect(screen.getByText(/1 open, 1 accepted, 1 dismissed/)).toBeInTheDocument();
-    expect(screen.getAllByTestId("card")).toHaveLength(3);
+    // expected: the two decided findings are folded, so only the open one is a card
+    expect(screen.getAllByTestId("card")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Decided \(2\)/ })).toBeInTheDocument();
   });
 
   it("failed import: failed text, retry button and stored cards still shown", () => {
@@ -89,6 +92,8 @@ describe("SourceGroup", () => {
     const rs = [review([finding("a", { flags }), finding("b", { flags, accepted_at: "t" })])];
     render(ui({ reviews: rs }));
     expect(screen.queryByText("title a")).toBeNull();
+    // expected: the decided one is folded; opening the fold lists it
+    fireEvent.click(screen.getByRole("button", { name: /Decided \(1\)/ }));
     expect(screen.getByText("title b")).toBeInTheDocument();
   });
 
@@ -102,6 +107,31 @@ describe("SourceGroup", () => {
     // After the cache refresh the finding arrives accepted.
     rerender(ui({ reviews: [review([finding("a", { accepted_at: "t" })])] }));
     expect(screen.getByText(/0 open, 1 accepted/)).toBeInTheDocument();
+  });
+
+  it("folds decided findings, keeps one decided during the visit in place, and unfolds with a decision filter", () => {
+    const { rerender } = render(ui({ reviews: [review([finding("a", { severity: "WARNING" }), finding("b", { severity: "CRITICAL" }), finding("c", { accepted_at: "t" })])] }));
+    // expected: open first, by severity (critical before warning); the decided c is folded
+    expect(screen.getAllByTestId("card").map((e) => e.textContent?.slice(0, 7))).toEqual(["title b", "title a"]);
+    expect(screen.queryByText("title c")).toBeNull();
+    // expected: a finding decided during the visit stays visible and does not move into the fold
+    rerender(ui({ reviews: [review([finding("a", { severity: "WARNING", accepted_at: "t" }), finding("b", { severity: "CRITICAL" }), finding("c", { accepted_at: "t" })])] }));
+    expect(screen.getByText("title a")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Decided \(1\)/ })).toBeInTheDocument();
+    // expected: a finding that arrives later already decided goes to the fold
+    rerender(ui({ reviews: [review([finding("a", { accepted_at: "t" }), finding("b"), finding("c", { accepted_at: "t" }), finding("d", { dismissed_at: "t" })])] }));
+    expect(screen.getByRole("button", { name: /Decided \(2\)/ })).toBeInTheDocument();
+    // expected: with a decision filter nothing is folded
+    rerender(ui({ reviews: [review([finding("c", { accepted_at: "t" })])], foldDecided: false }));
+    expect(screen.getByText("title c")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Decided/ })).toBeNull();
+  });
+
+  it("says so in one line when every finding is folded", () => {
+    render(ui({ reviews: [review([finding("a", { accepted_at: "t" })])] }));
+    // expected: the line is shown, the fold stays closed
+    expect(screen.getByText("Every finding here has a decision")).toBeInTheDocument();
+    expect(screen.queryByTestId("card")).toBeNull();
   });
 
   it("says no findings match the filter when the filter removed all findings of the group", () => {

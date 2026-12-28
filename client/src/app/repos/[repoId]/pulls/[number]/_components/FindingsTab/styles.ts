@@ -35,10 +35,36 @@ export const s = {
     fontWeight: 700,
     color: "var(--crit)",
   } satisfies CSSProperties,
+  failedRun: {
+    marginBottom: 18,
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    padding: "12px 16px",
+    borderRadius: 8,
+    border: "1px solid var(--crit)",
+    background: "var(--crit-bg)",
+  } satisfies CSSProperties,
+  failedRunTitle: {
+    fontSize: 14,
+    fontWeight: 700,
+    color: "var(--crit)",
+    flexShrink: 0,
+  } satisfies CSSProperties,
+  failedRunError: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    color: "var(--text-secondary)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
   liveRunSection: {
     marginBottom: 18,
   } satisfies CSSProperties,
   timelineSection: {
+    marginTop: 18,
     marginBottom: 18,
   } satisfies CSSProperties,
   cancelActions: {

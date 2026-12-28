@@ -49,6 +49,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-09 · `ProjectContextView.test.tsx` fails ~1 in 3 FULL `pnpm test` runs (7 tests at once, ~46 ms) but passes 6/6 alone - a load/order flake, not a code bug; re-run before treating it as a regression · evidence: client/src/app/repos/[repoId]/project-context/_components/ProjectContextView/ProjectContextView.test.tsx:1
 - 2026-12-10 · CORRECTION of the 2026-12-09 ProjectContextView entry: it was a real test bug, not a flake. The test mocks `lib/repo-context` under two specifiers (`@/lib/repo-context` and a relative path); vitest uses whichever resolves first, and the relative mock lacked `useRepoNotFound` -> "No useRepoNotFound export is defined on the mock". When one module is mocked under two paths, give both mocks the same exports. Read the first error line in CI before calling a test flaky · evidence: client/src/app/repos/[repoId]/project-context/_components/ProjectContextView/ProjectContextView.test.tsx:20
 - 2026-12-28 · `borderColor` is a shorthand too: next to `borderLeftColor` React warns on rerender, and the left stripe of a finding card lost its severity colour once the focus moved away. Put the four colours in one `borderColor` · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts
+- 2026-12-28 · The "Decided (N)" fold must keep a finding decided DURING the visit in place (eval case, undo and Add to skill are used right after the click). So the folded set is taken the first time a list sees each id (a ref filled in render), never from the current `accepted_at`; the sort uses the same set, and j/k/a/d only see the cards that are not folded · evidence: client/src/app/repos/[repoId]/pulls/[number]/_components/Fold/helpers.ts (foldedIdsOf)
 
 ## Session Notes
 - 2026-12-08 · L05 Project Context UI (page, picker, Context tabs, trace) + PR Brief card and Files changed deep link · appended 1 entry (vitest path filter); client 328/328
@@ -67,5 +68,6 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-20 · Mason cockpit Part A (source groups, Add to skill, owner picker, keyboard finding card): appended 1 entry (always-mounted header for open-time effects).
 - 2026-12-20 · Mason cockpit B1 (board, ticket, inbox pages): appended 1 entry (refetch cancel + silent polled errors).
 - 2026-12-21 · Mason ticket page current-stage highlight (PR #31, 3 review rounds) · appended 1 entry (kit colour pairs and contrast); client 689/689
+- 2026-12-28 · Reviews tab order by "what must I do now" (failed-run alert, short Discussion row, Decided fold, one line for empty sources, folded Timeline) · appended 1 entry (Decided fold keeps a finding decided during the visit)
 
 ## Open Questions

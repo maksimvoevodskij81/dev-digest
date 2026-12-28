@@ -15,6 +15,7 @@ export const s = {
     fontSize: 13,
     fontWeight: 600,
   } satisfies CSSProperties,
+  quietRight: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
   status: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
   heading: { margin: 0, fontSize: 14, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
   hint: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
