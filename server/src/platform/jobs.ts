@@ -96,6 +96,8 @@ export class JobRunner {
         throw err;
       }
     }) as Promise<void>;
+    // Callers may drop `done`; without a handler one failed job would stop the process.
+    done.catch(() => {});
 
     return { id: jobId, done };
   }

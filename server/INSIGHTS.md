@@ -74,6 +74,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-20 · `pnpm dev` (tsx watch) restarts on every server file edit, so a review started while subagents edit files fails with "Interrupted by a server restart" (and the MCP call reports the API unreachable). Run live DevDigest reviews only when no agent is editing server/ · evidence: server/package.json (dev script)
 - 2026-12-20 · `project-context-service.test.ts` "500 files in under 2 s" fails when several agents run test suites at once; it passes alone - rerun it alone before treating it as a regression · evidence: server/test/project-context-service.test.ts
 - 2026-12-26 · Flaky "a queued read that waits too long fails with MASON_BUSY": two reads raced for the one slot; the test now waits until the first CLI has started · evidence: server/test/mason-cli-adapter.test.ts
+- 2026-12-28 · A failed background job (for example a clone without GitHub access) stopped the whole API: the callers drop `done` from `JobRunner.enqueue`, so its rejection was unhandled. `enqueue` now handles it; awaiting `done` still throws, and the error is in the `jobs` row · evidence: server/src/platform/jobs.ts (enqueue), server/test/jobs.test.ts
 
 ## Session Notes
 - 2026-12-08 · L05 Project Context + PR Brief via SDD (spec-creator -> implementation-planner -> /run-plan -> reviewers) · appended 4 entries (reasoning model vs output cap, 422, flaky reviews IT, Anthropic repair turn); unit 615/615, integration 76/76
@@ -96,6 +97,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-26 · Full PR discussion with completeness check (`GET /pulls/:id/discussion`): appended 2 entries.
 - 2026-12-26 · Discussion summary (own module, because `external-findings` is guarded as model-free by a test): appended 2 entries.
 - 2026-12-26 · Mason approve, reject and run buttons: appended 2 entries.
+- 2026-12-28 · Failed background job no longer stops the API: appended 1 entry.
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)
