@@ -99,7 +99,7 @@ export function Discussion({ prId }: { prId: string }) {
           icon="AlertOctagon"
           right={
             <div style={s.quietRight}>
-              <span style={s.status}>
+              <span style={s.status} role="status">
                 {t("discussion.quiet", { time: new Date(data.fetched_at).toLocaleString() })}
                 {data.approved_by.length > 0 && ` · ${t("discussion.approvedBy", { authors: data.approved_by.join(", ") })}`}
               </span>

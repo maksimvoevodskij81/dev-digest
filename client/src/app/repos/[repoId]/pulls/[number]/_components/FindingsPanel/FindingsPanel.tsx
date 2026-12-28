@@ -45,6 +45,8 @@ export function FindingsPanel({
   );
   // Shortcuts and focus only ever see `shown`, so a folded finding cannot be decided by a key.
   const shown = React.useMemo(() => (foldDecided ? sorted.filter((f) => !folded.has(f.id)) : sorted), [sorted, folded, foldDecided]);
+  // The "every finding has a decision" line is true only for the whole list, not for a filtered view.
+  const allFolded = foldDecided && findings.length > 0 && findings.every((f) => folded.has(f.id));
   const decided = React.useMemo(() => (foldDecided ? sorted.filter((f) => folded.has(f.id)) : []), [sorted, folded, foldDecided]);
 
   const pickSeverity = (level: Severity | null) => {
@@ -57,7 +59,7 @@ export function FindingsPanel({
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.key === "j") setFocusIdx((i) => Math.min(i + 1, shown.length - 1));
+      if (e.key === "j") setFocusIdx((i) => Math.max(0, Math.min(i + 1, shown.length - 1)));
       else if (e.key === "k") setFocusIdx((i) => Math.max(i - 1, 0));
       else if (KEY_TO_ACTION[e.key] && shown[focusIdx]) {
         action.mutate({ findingId: shown[focusIdx]!.id, action: KEY_TO_ACTION[e.key]!, prId });
@@ -105,7 +107,7 @@ export function FindingsPanel({
       </div>
 
       <div style={s.list}>
-        {shown.length === 0 && decided.length > 0 ? (
+        {shown.length === 0 && decided.length > 0 && allFolded ? (
           <div style={s.allDecided}>{t("panel.allDecided")}</div>
         ) : shown.length === 0 ? (
           <EmptyState icon="Filter" title={t("panel.noMatchTitle")} body={t("panel.noMatchBody")} />

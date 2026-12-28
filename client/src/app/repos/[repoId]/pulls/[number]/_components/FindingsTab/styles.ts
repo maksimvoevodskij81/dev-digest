@@ -64,6 +64,7 @@ export const s = {
     marginBottom: 18,
   } satisfies CSSProperties,
   timelineSection: {
+    marginTop: 18,
     marginBottom: 18,
   } satisfies CSSProperties,
   cancelActions: {

@@ -128,7 +128,7 @@
     "emptyStatusBody": "No PRs with status “{status}”."
   },
   "timeline": {
-    "goToReview": "Jump to this run’s findings below",
+    "goToReview": "Jump to this run’s findings above",
     "openTrace": "Open run trace & logs",
     "deleteRun": "Delete run",
     "runCost": "{tokens} tok · {cost}",

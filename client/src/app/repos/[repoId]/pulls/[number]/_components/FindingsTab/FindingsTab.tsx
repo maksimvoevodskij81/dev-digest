@@ -12,7 +12,7 @@ import { Fold } from "../Fold";
 import { failedLatestRuns } from "./helpers";
 import { s } from "./styles";
 import type { FindingRecord, ReviewRecord, RunSummary, PrCommit } from "@devdigest/shared";
-import type { UseMutationResult } from "@tanstack/react-query";
+import { useIsMutating, type UseMutationResult } from "@tanstack/react-query";
 
 interface FindingsTabProps {
   prId: string | null;
@@ -50,6 +50,8 @@ export function FindingsTab({
   const tp = useTranslations("prReview");
   const importComments = useImportComments(prId);
   const { mutate: runImport } = importComments;
+  // Also true for the import that starts when the page opens (PrDetailHeader runs its own mutation).
+  const importRunning = useIsMutating({ mutationKey: ["import-comments", prId] }) > 0;
   const handleImport = useCallback(() => runImport(), [runImport]);
   const handleCancelAll = useCallback(() => {
     liveRunIds.forEach((id) => cancelMutation.mutate(id));
@@ -74,7 +76,7 @@ export function FindingsTab({
   );
 
   // Timeline → Review-runs navigation: clicking an agent name in the timeline
-  // opens + scrolls to that run's accordion below. The nonce re-triggers the
+  // opens + scrolls to that run's accordion above. The nonce re-triggers the
   // scroll even when the same run is clicked twice.
   const [target, setTarget] = React.useState<{ runId: string; n: number } | null>(null);
   const handleGoToReview = useCallback((runId: string) => {
@@ -172,7 +174,7 @@ export function FindingsTab({
           agentRunning={reviewRunning || liveRunIds.length > 0}
           targetRunId={target?.runId ?? null}
           targetNonce={target?.n ?? 0}
-          importPending={importComments.isPending}
+          importPending={importRunning}
           importError={importComments.isError ? importComments.error.message : null}
           onImport={handleImport}
         />

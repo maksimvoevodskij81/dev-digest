@@ -1,6 +1,6 @@
 /* SourceGroups — the Findings tab list by source: DevDigest agent runs (accordions, as before)
-   plus one group per external source (Copilot, Aikido, people). Always shows copilot, aikido and
-   human so an empty source explains itself. Filters (source, decision) change cards and counts. */
+   plus one group per external source (Copilot, Aikido, people). Copilot, aikido and human are always
+   listed; those with nothing to show share one line, a failed import keeps its own block. Filters (source, decision) change cards and counts. */
 "use client";
 
 import React from "react";
@@ -16,7 +16,7 @@ import { FindingGroupsBlock } from "./_components/FindingGroupsBlock";
 import { applyFilter, countDecisions, emptyReason, groupExternalBySource, splitReviews } from "./helpers";
 import { s } from "./styles";
 
-/** Shown even with no comments, so an empty source says why. */
+/** Always listed; an empty one is named in the shared quiet line (or keeps a block if its import failed). */
 const ALWAYS_SOURCES = ["copilot", "aikido", "human"];
 
 export function SourceGroups({
@@ -66,6 +66,9 @@ export function SourceGroups({
   // Sources with nothing to show (before the filter), no import running and no failed import share one line.
   const isQuiet = (src: string) =>
     !importPending &&
+    // Unknown status (first load, or the request failed) must not claim "No comments".
+    !importStatus.isPending &&
+    !importStatus.isError &&
     !reviews.filter((r) => sourceOf(r) === src).flatMap((r) => r.findings).some((f) => !isHiddenDeleted(f)) &&
     emptyReason(src, { hasRun: true, importStatus: importStatus.data, importError: importError ?? null }) !== "import_failed";
   const quietSources = visibleExternal.filter(isQuiet);
