@@ -43,5 +43,8 @@
   "oldFlow": {
     "summary": "{count} old-flow folders",
     "item": "{key}"
+  },
+  "epics": {
+    "label": "Epic boards"
   }
 }

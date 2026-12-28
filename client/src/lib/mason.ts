@@ -1,4 +1,4 @@
-import type { MasonBoard, MasonBoardItem, MasonSkipped, MasonTokens } from "@devdigest/shared/contracts/mason";
+import { MASON_KEY_RE, type MasonBoard, type MasonBoardItem, type MasonSkipped, type MasonTokens } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
 
 export type MasonFilter = "all" | "needs";
@@ -91,4 +91,22 @@ export function masonErrorKind(error: unknown): MasonErrorKind {
     if (hit) return hit;
   }
   return "unknown";
+}
+
+/** `<base>/browse/<KEY>` for an https Jira base and a valid key; null otherwise (no Jira link then). */
+export function jiraIssueUrl(base: string | null | undefined, key: string): string | null {
+  if (!base || !MASON_KEY_RE.test(key)) return null;
+  try {
+    const u = new URL(base);
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    return `${u.origin}${u.pathname.replace(/\/+$/, "")}/browse/${key}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Local date and time of an ISO string from Mason; the raw text when it is not a date. */
+export function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }

@@ -4,6 +4,8 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import { MockMasonCli, MockSecretsProvider } from '../src/adapters/mocks.js';
+import { NotFoundError } from '../src/platform/errors.js';
+import { epicBoard } from './helpers/epic-board.js';
 import { MasonCliError } from '../src/platform/mason-errors.js';
 
 const hasDocker = await dockerAvailable();
@@ -52,6 +54,20 @@ d('mason routes (Testcontainers pg)', () => {
       // inbox item merged with explain data
       expect(i.statusCode).toBe(200);
       expect(i.json().items[0]).toMatchObject({ id: 'ABC-1-1', files: ['a.ts'], depth: 'deep' });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('GET /mason/epics/:key -> 200 with the board, 404 for an unknown Epic', async () => {
+    const cli = new MockMasonCli({ board: { 'ABC-100': epicBoard, 'ABC-9': new NotFoundError('Epic not found') } });
+    const app = await appWith(cli);
+    try {
+      const ok = await app.inject({ method: 'GET', url: '/mason/epics/ABC-100' });
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().cards).toHaveLength(6);
+      const missing = await app.inject({ method: 'GET', url: '/mason/epics/ABC-9' });
+      expect(missing.statusCode).toBe(404);
     } finally {
       await app.close();
     }

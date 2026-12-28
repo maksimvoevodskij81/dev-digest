@@ -51,6 +51,16 @@ export function MasonBoardView() {
           )}
         </div>
 
+        {/* Epics stay here after they are done and moved to Archive. */}
+        {loaded && board.data.tickets.some((x) => x.kind === "epic") && (
+          <nav aria-label={t("epics.label")} style={s.epics}>
+            <span>{t("epics.label")}:</span>
+            {board.data.tickets.filter((x) => x.kind === "epic").map((x) => (
+              <Link key={x.key} href={`/mason/epics/${encodeURIComponent(x.key)}`}>{x.key}</Link>
+            ))}
+          </nav>
+        )}
+
         {loaded && split && (
           <div role="tablist" aria-label={t("tabs.label")} style={s.tabs}>
             {(["active", "archive"] as const).map((k) => (

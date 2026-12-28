@@ -1,0 +1,133 @@
+{
+  "crumb": "Epic board",
+  "title": "Epic {key}: {title}",
+  "jira": "Open {key} in Jira",
+  "notFound": {
+    "title": "Epic not found",
+    "body": "Mason has no Epic with this key, or the key is not an Epic."
+  },
+  "notUpdatedSince": "Not updated since {time}. The cards below are old.",
+  "empty": {
+    "title": "No tickets in this Epic",
+    "body": "Mason found no ticket for this Epic."
+  },
+  "header": {
+    "stage": "Epic stage: {stage}",
+    "parked": "The Epic is parked since {time}: {text}",
+    "closed": "The Epic was closed by hand {time}: {text}",
+    "running": "Mason is running this Epic now.",
+    "merged": "{merged} of {total} merged",
+    "cost": "Cost: {cost}",
+    "costUnknownFor": "Cost: {cost}, not counting {keys} (unknown)",
+    "ticketsRead": "Jira tickets read {time}",
+    "items": "{count, plural, one {# open item for the Epic} other {# open items for the Epic}}",
+    "itemsLink": "Open the Epic ticket page",
+    "problems": "Problems reading the Epic: {list}"
+  },
+  "plan": {
+    "none": "No plan file yet. The order of the tickets is not known.",
+    "waiting": "The plan waits for approval.",
+    "approved": "Plan approved, version {version}, {time}.",
+    "approvedNoVersion": "Plan approved.",
+    "edited": "The plan was edited and is not approved again.",
+    "unreadable": "The plan file cannot be read.",
+    "other": "Plan state: {status}",
+    "error": "Reason: {error}"
+  },
+  "board": {
+    "label": "Epic columns, scroll sideways"
+  },
+  "column": {
+    "needs_you": "Needs you",
+    "questions": "Questions",
+    "waiting": "Waiting",
+    "ready": "Ready",
+    "working": "Working",
+    "pr_open": "PR and CI",
+    "done": "Done"
+  },
+  "card": {
+    "noRepos": "repos not known",
+    "notInPlan": "Not in the plan",
+    "running": "Running now",
+    "reason": "Note: {text}",
+    "childrenDone": "{done} of {all} parts done",
+    "mason": "Mason page",
+    "jiraStatus": "Jira status: {value}, read {time}",
+    "jiraStatusNoTime": "Jira status: {value}, read time unknown",
+    "jiraStatusUnknown": "Jira status: unknown",
+    "cost": "cost {cost}",
+    "costUnknown": "unknown",
+    "waits": "Depends on",
+    "waitTicket": "{key} ({type}): {state}",
+    "waitQuestion": "Answer to: {text}",
+    "split": "Split needed: the ticket touches more than one repo.",
+    "flag": "Flag: {flag}",
+    "items": "Open items",
+    "itemKind": "{kind}: {title}",
+    "problems": "Could not read: {list}",
+    "prs": "Pull requests",
+    "pr": "PR #{number} in {repo}",
+    "prNoLink": "PR #{number} in {repo} (no safe link)",
+    "prState": {
+      "open": "open",
+      "merged": "merged",
+      "closed": "closed without merge",
+      "unknown": "state unknown"
+    },
+    "ci": {
+      "green": "CI passed",
+      "red": "CI failed",
+      "pending": "CI running",
+      "no_ci": "no CI",
+      "unknown": "CI unknown"
+    },
+    "read": "read {time}",
+    "readNoTime": "read time unknown",
+    "masonLabel": "Open {key} on the Mason page",
+    "jira": "Jira",
+    "waitContract": "Merge after {key}: {state}",
+    "stage": "stage {stage}"
+  },
+  "waitState": {
+    "open": "not merged yet",
+    "contract_ready": "contract ready",
+    "merged": "merged",
+    "done_in_jira": "done in Jira",
+    "publish_unknown": "merged, publish not confirmed"
+  },
+  "why": {
+    "error": "The ticket state cannot be read.",
+    "closed": "Closed by hand.",
+    "done": "Done.",
+    "done_in_jira": "Done in Jira. Mason did not run it.",
+    "running": "Mason is running it now.",
+    "parked": "Parked. It needs you.",
+    "item": "Open item for you.",
+    "answers": "Questions are in Jira. Waiting for the answers.",
+    "person": "A later question waits for a person.",
+    "epic": "Waits for the Epic.",
+    "epic_plan": "The Epic plan is not approved.",
+    "not_in_plan": "Not in the approved plan. It is new since the plan.",
+    "left_out": "Left out: old flow, bad key or made by the engine.",
+    "split": "Split needed before Mason can start.",
+    "no_repo": "No repo is known for this ticket.",
+    "question": "A question must be answered first.",
+    "dependency": "Waits for another ticket.",
+    "children": "Waits for another repo of the same ticket.",
+    "pr": "The pull request is open.",
+    "not_running": "Not running now. The next run goes on.",
+    "ready": "Ready to start.",
+    "unknown": "Reason not known to this page: {why}"
+  },
+  "comments": {
+    "summary": "{count, plural, one {# comment} other {# comments}}, read {time}",
+    "empty": "No comments.",
+    "latest": "Latest {count} shown.",
+    "automatic": "automatic",
+    "cut": "(cut)",
+    "noAuthor": "unknown author",
+    "timeUnknown": "time unknown"
+  },
+  "loading": "Loading the Epic board"
+}

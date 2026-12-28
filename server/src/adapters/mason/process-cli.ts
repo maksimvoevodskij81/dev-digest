@@ -50,11 +50,12 @@ function buildArgs(cmd: MasonReadCommand): string[] {
       return ['status', '--json'];
     case 'inbox':
       return ['inbox', '--json'];
-    case 'explain': {
+    case 'explain':
+    case 'board': {
       if (typeof cmd.key !== 'string' || !MASON_KEY_RE.test(cmd.key)) {
         throw new ValidationError('Invalid ticket key');
       }
-      return ['explain', cmd.key, '--json'];
+      return [cmd.cmd, cmd.key, '--json'];
     }
     default:
       throw new ValidationError('Unsupported Mason command');
@@ -365,6 +366,13 @@ export class ProcessMasonCli implements MasonCli {
     // Per line: a warning line may come before the message.
     if (res.code === 2 && cmd.cmd === 'explain' && /^no such ticket:/m.test(res.stderr)) {
       throw new NotFoundError('Ticket not found');
+    }
+    if (res.code === 2 && cmd.cmd === 'board') {
+      if (/^no such Epic:/m.test(res.stderr)) throw new NotFoundError('Epic not found');
+      // An engine without `board` prints its general usage line.
+      if (/^usage: flow-engine \[--dry-run\] status/m.test(res.stderr)) {
+        throw new MasonCliError('MASON_UNSUPPORTED_SCHEMA', 'flow-engine has no board command');
+      }
     }
     throw this.failure(res);
   }

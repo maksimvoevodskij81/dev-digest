@@ -4,10 +4,12 @@ import {
   MasonTicket,
   MasonInbox,
   MasonInboxList,
+  MasonEpicBoard,
   MasonErrorCode,
   MASON_KEY_RE,
   MASON_ITEM_ID_RE,
 } from '../src/vendor/shared/contracts/mason.js';
+import { epicBoard } from './helpers/epic-board.js';
 
 const tokens = { input: 10, output: 2, cacheRead: 50, cacheWrite: 8 };
 
@@ -139,5 +141,42 @@ describe('mason contract', () => {
     expect(MASON_ITEM_ID_RE.test('a'.repeat(40))).toBe(true);
     expect(MASON_ITEM_ID_RE.test('a'.repeat(41))).toBe(false);
     expect(MASON_ITEM_ID_RE.test('a b')).toBe(false);
+  });
+});
+
+describe('MasonEpicBoard', () => {
+  const board = () => JSON.parse(JSON.stringify(epicBoard));
+
+  it('parses the ABC-100 example', () => {
+    expect(MasonEpicBoard.parse(board()).cards).toHaveLength(6);
+  });
+
+  it('accepts an unknown field and a new column value', () => {
+    const raw = board();
+    raw.extra = 1;
+    raw.cards[0].column = 'future_column';
+    const r = MasonEpicBoard.parse(raw);
+    expect(r.cards[0]?.column).toBe('future_column');
+    expect((r as Record<string, unknown>).extra).toBeUndefined();
+  });
+
+  it('keeps an unknown cost as null, not 0', () => {
+    const raw = board();
+    raw.cards[0].costUsd = null;
+    expect(MasonEpicBoard.parse(raw).cards[0]?.costUsd).toBeNull();
+  });
+
+  it('accepts a PR without a url and a parked or closed Epic with its note', () => {
+    const raw = board();
+    raw.cards[1].children[0].pr.url = null;
+    raw.epic.parked = { at: '2026-12-27T08:00:00.000Z', text: 'waiting for legal' };
+    raw.epic.closed = { at: '2026-12-27T09:00:00.000Z', text: 'done by hand' };
+    const r = MasonEpicBoard.parse(raw);
+    expect(r.cards[1]?.children[0]?.pr?.url).toBeNull();
+    expect(r.epic.parked?.text).toBe('waiting for legal');
+  });
+
+  it('rejects epic-board.v2', () => {
+    expect(MasonEpicBoard.safeParse({ ...board(), schema: 'epic-board.v2' }).success).toBe(false);
   });
 });

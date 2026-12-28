@@ -6,6 +6,7 @@ import {
   MasonBoard,
   MasonDecision,
   MasonDecisionResult,
+  MasonEpicBoard,
   MasonInbox,
   MasonRuns,
   MasonTicket,
@@ -21,6 +22,7 @@ const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
  * Mason cockpit. Thin delivery layer. `decide` needs the setting `mason_writes_enabled`.
  *   GET /mason/board        -> MasonBoard
  *   GET /mason/tickets/:key -> MasonTicket
+ *   GET /mason/epics/:key   -> MasonEpicBoard (one `board` call, read-only)
  *   GET /mason/inbox        -> MasonInbox
  *   GET /mason/runs         -> MasonRuns
  *   POST /mason/tickets/:key/decide -> approve or reject one item, then start `run` (paid)
@@ -43,6 +45,15 @@ export default async function masonRoutes(appBase: FastifyInstance) {
     async (req) => {
       await getContext(app.container, req);
       return service.getTicket(req.params.key);
+    },
+  );
+
+  app.get(
+    '/mason/epics/:key',
+    { schema: { params: KeyParams, response: { 200: MasonEpicBoard } }, config: RATE_LIMIT },
+    async (req) => {
+      await getContext(app.container, req);
+      return service.getEpicBoard(req.params.key);
     },
   );
 

@@ -19,7 +19,7 @@ vi.mock("../repo-context", () => ({
 
 import { ApiError } from "../api";
 import { Providers } from "../providers";
-import { masonKeys, useMasonBoard, useMasonTicket } from "./mason";
+import { masonKeys, useMasonBoard, useMasonEpicBoard, useMasonTicket } from "./mason";
 
 const board = { tickets: [], skipped: [] };
 
@@ -100,6 +100,20 @@ describe("useMasonTicket", () => {
     // expected: one request to the ticket route; data sits under ["mason","ticket",key]
     expect(get).toHaveBeenCalledWith("/mason/tickets/ABC-1");
     expect(qc.getQueryData(masonKeys.ticket("ABC-1"))).toEqual({});
+  });
+});
+
+describe("useMasonEpicBoard", () => {
+  it("makes no request for a bad key, one request for a good key under ['mason','epic',key]", async () => {
+    get.mockResolvedValue({});
+    const { wrapper, qc } = setup();
+    renderHook(() => useMasonEpicBoard("abc"), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(get).not.toHaveBeenCalled();
+    renderHook(() => useMasonEpicBoard("ABC-100"), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(get).toHaveBeenCalledWith("/mason/epics/ABC-100");
+    expect(qc.getQueryData(masonKeys.epic("ABC-100"))).toEqual({});
   });
 });
 

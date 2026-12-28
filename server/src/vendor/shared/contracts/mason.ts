@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Mason cockpit. Mirrors the flow-engine CLI JSON:
- * `status --json`, `inbox --json`, `explain <KEY> --json` (schema `explain.v1`).
+ * `status --json`, `inbox --json`, `explain <KEY> --json` (schema `explain.v1`), `board <EPIC> --json` (schema `epic-board.v1`).
  * Enums from Mason are plain strings and objects are NOT strict, so a new Mason value
  * or field does not break the page. Only the `schema` literal is pinned.
  */
@@ -89,6 +89,112 @@ export const MasonTicket = z.object({
 });
 export type MasonTicket = z.infer<typeof MasonTicket>;
 
+const MasonEpicItem = z.object({
+  id: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  child: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+/** The Epic was parked or closed by hand: when, and the note. */
+const MasonEpicMark = z.object({ at: z.string(), text: z.string() }).nullable();
+
+const MasonEpicPr = z.object({
+  number: z.number(),
+  /** Null when the files hold no link. */
+  url: z.string().nullable(),
+  /** open | merged | closed, or null when the files do not say. */
+  state: z.string().nullable(),
+  asOf: z.string().nullable(),
+  /** green | red | pending | no_ci, or null. */
+  ci: z.string().nullable(),
+  ciAsOf: z.string().nullable(),
+});
+
+const MasonEpicWait = z.object({
+  kind: z.string(),
+  key: z.string().optional(),
+  type: z.string().optional(),
+  state: z.string().optional(),
+  id: z.string().optional(),
+  text: z.string().optional(),
+  via: z.string().optional(),
+});
+
+const MasonEpicComment = z.object({
+  author: z.string().nullable(),
+  automatic: z.boolean(),
+  at: z.string().nullable(),
+  text: z.string(),
+  cut: z.boolean(),
+});
+
+const MasonEpicCard = z.object({
+  key: z.string(),
+  title: z.string(),
+  type: z.string().nullable(),
+  inPlan: z.boolean(),
+  repos: z.array(z.string()),
+  jiraStatus: z.object({ value: z.string(), asOf: z.string().nullable() }).nullable(),
+  /** questions | waiting | ready | working | needs_you | pr_open | done today; a new value must not break the page. */
+  column: z.string(),
+  why: z.string(),
+  text: z.string().nullable(),
+  stage: z.string().nullable(),
+  running: z.boolean(),
+  merged: z.boolean(),
+  flags: z.array(z.string()),
+  waitsFor: z.array(MasonEpicWait),
+  items: z.array(MasonEpicItem),
+  quietItems: z.number(),
+  children: z.array(
+    z.object({ id: z.string(), repo: z.string(), status: z.string(), pr: MasonEpicPr.nullable() }),
+  ),
+  /** Null when the trace cannot be read: unknown, never 0. */
+  costUsd: z.number().nullable(),
+  comments: z
+    .object({ asOf: z.string().nullable(), total: z.number(), latest: z.array(MasonEpicComment) })
+    .nullable(),
+  problems: z.array(z.string()),
+});
+
+/** `board <EPIC> --json` (epic-board.v1) / GET /mason/epics/:key. */
+export const MasonEpicBoard = z.object({
+  schema: z.literal('epic-board.v1'),
+  at: z.string(),
+  /** Base of the Jira links; null when Mason has none. */
+  jiraBase: z.string().nullable(),
+  epic: z.object({
+    key: z.string(),
+    title: z.string(),
+    stage: z.string().nullable(),
+    running: z.boolean(),
+    parked: MasonEpicMark,
+    closed: MasonEpicMark,
+    items: z.array(MasonEpicItem),
+    costUsd: z.number().nullable(),
+  }),
+  /** status: none | waiting | approved | edited | unreadable. */
+  plan: z.object({
+    status: z.string(),
+    version: z.number().nullable(),
+    createdAt: z.string().nullable(),
+    approvedAt: z.string().nullable(),
+    error: z.string().nullable(),
+  }),
+  childrenAsOf: z.string().nullable(),
+  totals: z.object({
+    tickets: z.number(),
+    merged: z.number(),
+    costUsd: z.number(),
+    costUnknown: z.array(z.string()),
+  }),
+  problems: z.array(z.string()),
+  cards: z.array(MasonEpicCard),
+});
+export type MasonEpicBoard = z.infer<typeof MasonEpicBoard>;
+
 /** `inbox --json` item (CLI shape, AC-43). */
 export const MasonInboxListItem = z.object({
   id: z.string(),
@@ -169,7 +275,11 @@ export const MasonErrorDetails = z.object({
 });
 export type MasonErrorDetails = z.infer<typeof MasonErrorDetails>;
 
-export type MasonReadCommand = { cmd: 'status' } | { cmd: 'inbox' } | { cmd: 'explain'; key: string };
+export type MasonReadCommand =
+  | { cmd: 'status' }
+  | { cmd: 'inbox' }
+  | { cmd: 'explain'; key: string }
+  | { cmd: 'board'; key: string };
 
 /** A started `run <KEY>`. `done` never rejects. */
 export interface MasonRunHandle {

@@ -6,6 +6,7 @@ export const s = {
   title: { margin: 0, fontSize: 20 } as CSSProperties,
   subtitle: { margin: 0, color: "var(--text-secondary)" } as CSSProperties,
   toolbar: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" } as CSSProperties,
+  epics: { display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13.5, color: "var(--text-secondary)" } as CSSProperties,
   tabs: { display: "flex", gap: 2, borderBottom: "1px solid var(--border)" } as CSSProperties,
   tab: (on: boolean): CSSProperties => ({
     padding: "8px 14px",
