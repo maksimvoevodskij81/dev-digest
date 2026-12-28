@@ -15,6 +15,7 @@ describe('multi-agent routes (no DB)', () => {
     '/multi-runs/not-a-uuid',
     '/multi-runs/not-a-uuid/findings',
     '/pulls/not-a-uuid/multi-runs/latest',
+    '/pulls/not-a-uuid/finding-groups',
     '/multi-runs/estimate',
     '/multi-runs/estimate?agent_ids=nope',
   ])('GET %s -> 422 validation_error (route exists, input checked first)', async (url) => {

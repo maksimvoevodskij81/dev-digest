@@ -10,7 +10,7 @@ import { MultiAgentService } from './service.js';
 /**
  * Multi-agent review reads (thin delivery layer).
  *   GET /multi-runs/estimate?agent_ids=a,b · /multi-runs/:id · /multi-runs/:id/findings
- *   GET /pulls/:id/multi-runs/latest
+ *   GET /pulls/:id/multi-runs/latest · /pulls/:id/finding-groups
  */
 export default async function multiAgentRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
@@ -33,5 +33,9 @@ export default async function multiAgentRoutes(appBase: FastifyInstance) {
   app.get('/pulls/:id/multi-runs/latest', { schema: { params: IdParams } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     return service.latest(workspaceId, req.params.id);
+  });
+  app.get('/pulls/:id/finding-groups', { schema: { params: IdParams } }, async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    return service.pullGroups(workspaceId, req.params.id);
   });
 }

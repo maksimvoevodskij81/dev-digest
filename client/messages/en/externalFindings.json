@@ -153,5 +153,16 @@
       "not_confirmed": "Not seen in the code around the comment.",
       "cannot_tell": "Could not be checked against the code."
     }
+  },
+  "foundByMany": {
+    "title": "Found by more than one reviewer",
+    "error": "Groups of the same problem could not be loaded. The findings below are not affected.",
+    "line": "line {start}",
+    "lines": "lines {start}-{end}",
+    "reporters": "Found by {names}",
+    "agent": "agent",
+    "expand": "Show findings of this group",
+    "collapse": "Hide findings of this group",
+    "hint": "Matching is a guess by file, lines and words. Nothing is hidden or merged below."
   }
 }

@@ -10,6 +10,7 @@ vi.mock("../ReviewRunAccordion", () => ({
     <div data-testid="run">{`run ${p.review.id} findings ${p.review.findings.length}`}</div>
   ),
 }));
+vi.mock("./_components/FindingGroupsBlock", () => ({ FindingGroupsBlock: () => null }));
 vi.mock("./_components/SourceGroup", () => ({
   SourceGroup: (p: { source: string; reviews: ReviewRecord[]; onRetryImport?: () => void }) => (
     <section data-testid={`group-${p.source}`}>

@@ -3,6 +3,7 @@ import type {
   MultiRun,
   MultiRunFindings,
   MultiRunLatest,
+  PullFindingGroups,
   RunEstimate,
 } from '@devdigest/shared/contracts/multi-agent.js';
 import { MULTI_AGENT_CONCURRENCY, MULTI_AGENT_MAX_AGENTS } from '@devdigest/shared/contracts/multi-agent.js';
@@ -10,7 +11,8 @@ import type { Container } from '../../platform/container.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { findingRowToDto } from '../reviews/helpers.js';
 import { ESTIMATE_SAMPLE } from './constants.js';
-import { groupFindings } from './grouping.js';
+import { groupFindings, groupPullFindings, type Reported } from './grouping.js';
+import { selectLatestReviews } from '../smart-diff/helpers.js';
 import {
   deriveMultiRunStatus,
   estimateRun,
@@ -22,7 +24,7 @@ import { MultiAgentRepository, type MultiRunRow } from './repository.js';
 export class MultiAgentService {
   private repo: MultiAgentRepository;
 
-  constructor(container: Container) {
+  constructor(private container: Container) {
     this.repo = new MultiAgentRepository(container.db);
   }
 
@@ -62,6 +64,43 @@ export class MultiAgentService {
       finding: findingRowToDto(finding),
     }));
     return { findings, groups: groupFindings(findings, multi.runs) };
+  }
+
+  /** Findings of one pull request seen by 2+ reporters. DB only, no model call. */
+  async pullGroups(workspaceId: string, prId: string): Promise<PullFindingGroups> {
+    const reviewRepo = this.container.reviewRepo;
+    if (!(await reviewRepo.getPull(workspaceId, prId))) throw new NotFoundError('Pull request not found');
+    const rows = await reviewRepo.reviewsForPull(prId);
+    // Same selection as the page: newest review per agent plus every external review.
+    const agentRows = selectLatestReviews(rows);
+    const names = await this.repo.agentNames(
+      workspaceId,
+      agentRows.flatMap((r) => (r.review.agentId ? [r.review.agentId] : [])),
+    );
+    const items: Reported[] = [
+      ...agentRows.flatMap(({ review, findings }) =>
+        findings.map((f) => ({
+          finding: findingRowToDto(f),
+          reporter: {
+            key: `devdigest:${review.agentId ?? review.id}`,
+            source: 'devdigest',
+            name: (review.agentId && names[review.agentId]) || 'Deleted agent',
+          },
+        })),
+      ),
+      ...rows
+        .filter((r) => (r.review.source ?? 'devdigest') !== 'devdigest')
+        .flatMap(({ review, findings }) =>
+          findings
+            // a comment deleted on GitHub that nobody decided on is hidden on the page
+            .filter((f) => !(f.deletedOnGithub && !f.acceptedAt && !f.dismissedAt))
+            .map((f) => {
+              const name = f.author ?? review.source;
+              return { finding: findingRowToDto(f), reporter: { key: `${review.source}:${name}`, source: review.source, name } };
+            }),
+        ),
+    ];
+    return { groups: groupPullFindings(items) };
   }
 
   async estimate(workspaceId: string, agentIds: string[]): Promise<RunEstimate> {

@@ -11,6 +11,7 @@ import { DEVDIGEST_SOURCE, countedFindings, sourceOf, type Decision } from "@/li
 import { ReviewRunAccordion } from "../ReviewRunAccordion";
 import { SourceGroup } from "./_components/SourceGroup";
 import { SourceFilterBar } from "./_components/SourceFilterBar";
+import { FindingGroupsBlock } from "./_components/FindingGroupsBlock";
 import { applyFilter, countDecisions, groupExternalBySource, splitReviews } from "./helpers";
 import { s } from "./styles";
 
@@ -78,6 +79,8 @@ export function SourceGroups({
           </Button>
         )}
       </div>
+
+      <FindingGroupsBlock prId={prId} reviews={filtered} />
 
       {showAgents && (
         <section aria-label={te("groups.agents")}>
