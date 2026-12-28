@@ -110,6 +110,22 @@ describe("FindingCard (smoke, both themes)", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("moving the focus changes the border without a React style conflict", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const card = (focused: boolean) => (
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages, eval: evalMessages, externalFindings: extMessages }}>
+        <FindingCard f={FINDING} focused={focused} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(card(false));
+    rerender(card(true));
+    rerender(card(false));
+    const calls = [...error.mock.calls];
+    error.mockRestore();
+    // React logs nothing: a conflict would also drop the severity colour of the left stripe
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("FindingCard - Turn into eval case", () => {
