@@ -60,6 +60,22 @@ const MasonChild = z.object({
   dependsOn: z.array(z.string()),
 });
 
+/** `explain` of a green PR (`pr_decision` item), new engines only. `recommend` is a plain string: a new value must not break the page. */
+export const MasonPrDecision = z.object({
+  child: z.string(),
+  sha: z.string(),
+  number: z.number(),
+  url: z.string(),
+  recommend: z.string(),
+  why: z.string(),
+  /** A ready question or phrase for the text field. */
+  ask: z.string(),
+  open: z.array(z.string()),
+  fixed: z.array(z.string()),
+  recheck: z.array(z.object({ question: z.string(), answer: z.string(), refs: z.array(z.string()) })),
+});
+export type MasonPrDecision = z.infer<typeof MasonPrDecision>;
+
 const MasonOpenItem = z.object({
   id: z.string(),
   kind: z.string(),
@@ -69,6 +85,8 @@ const MasonOpenItem = z.object({
   files: z.array(z.string()),
   choices: z.array(z.string()),
   depth: z.enum(['deep', 'short']),
+  /** Only for kind `pr_decision`, and only from a new engine. */
+  decision: MasonPrDecision.optional(),
 });
 
 /** `explain <KEY> --json` (explain.v1) / GET /mason/tickets/:key. */
@@ -230,6 +248,20 @@ export const MasonDecision = z.object({
 });
 export type MasonDecision = z.infer<typeof MasonDecision>;
 
+/** Max length of the owner's phrase or question for `finish` / `recheck` (the engine cuts at the same size). */
+export const MASON_PR_TEXT_MAX = 500;
+const PrTarget = { child: z.string().regex(/^c\d+$/), sha: z.string().regex(/^[0-9a-f]{40}$/) };
+/** Free text: not empty, no line breaks, and never starts with `-` (the CLI could read it as a flag). */
+const PrText = z.string().trim().min(1).max(MASON_PR_TEXT_MAX).regex(/^[^-\p{Cc}][^\p{Cc}]*$/u);
+
+/** POST /mason/tickets/:key/pr-decision: the owner's choice on a green PR. */
+export const MasonPrDecisionBody = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('merge'), ...PrTarget, acceptRisk: z.boolean() }),
+  z.object({ action: z.literal('finish'), ...PrTarget, text: PrText }),
+  z.object({ action: z.literal('recheck'), ...PrTarget, text: PrText }),
+]);
+export type MasonPrDecisionBody = z.infer<typeof MasonPrDecisionBody>;
+
 /** The last `run <KEY>` started here for a ticket. Kept in memory only. */
 export const MasonRunJob = z.object({
   jobId: z.string(),
@@ -245,7 +277,7 @@ export type MasonRunJob = z.infer<typeof MasonRunJob>;
 export const MasonDecisionResult = z.object({
   /** Null when the decision is saved but no run was started, see `notStarted`. */
   job: MasonRunJob.nullable(),
-  notStarted: z.enum(['closes_ticket', 'state_unknown', 'run_error']).nullable(),
+  notStarted: z.enum(['closes_ticket', 'state_unknown', 'run_error', 'merge_pending']).nullable(),
 });
 export type MasonDecisionResult = z.infer<typeof MasonDecisionResult>;
 
@@ -263,6 +295,8 @@ export const MasonErrorCode = z.enum([
   'MASON_ITEM_CLOSED',
   'MASON_CLI_ERROR',
   'MASON_WRITES_DISABLED',
+  /** The engine refused a PR decision; its code is in `details.refusal`, its words in the message. */
+  'MASON_REFUSED',
 ]);
 export type MasonErrorCode = z.infer<typeof MasonErrorCode>;
 
@@ -272,6 +306,8 @@ export const MasonErrorDetails = z.object({
   flowHome: z.string().optional(),
   exitCode: z.number().optional(),
   excerpt: z.string().optional(),
+  /** The engine's own refusal code, e.g. OPEN_RISK or WRONG_DECISION_SHA. */
+  refusal: z.string().optional(),
 });
 export type MasonErrorDetails = z.infer<typeof MasonErrorDetails>;
 
@@ -280,6 +316,9 @@ export type MasonReadCommand =
   | { cmd: 'inbox' }
   | { cmd: 'explain'; key: string }
   | { cmd: 'board'; key: string };
+
+/** One of `merge` / `finish` / `recheck`. The text is already checked by the adapter, too. */
+export type MasonPrDecisionCommand = { key: string } & MasonPrDecisionBody;
 
 /** A started `run <KEY>`. `done` never rejects. */
 export interface MasonRunHandle {
@@ -296,6 +335,8 @@ export interface MasonCli {
   read(cmd: MasonReadCommand): Promise<unknown>;
   /** `approve <id> [--reject]`. Resolves only when the CLI closed the item. */
   decide(itemId: string, reject: boolean): Promise<void>;
+  /** `merge` / `finish` / `recheck` of a green PR. Resolves with the engine's `{ok:true, ...}`; a refusal is MASON_REFUSED. */
+  prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>>;
   /** `run <key>`. Can take long and cost money. */
   startRun(key: string): Promise<MasonRunHandle>;
 }

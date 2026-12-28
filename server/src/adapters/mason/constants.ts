@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 export const READ_TIMEOUT_MS = 15_000;
 export const DECIDE_TIMEOUT_MS = 60_000;
+/** `recheck` asks a model about the code: minutes, not seconds. */
+export const RECHECK_TIMEOUT_MS = 10 * 60_000;
 /** End of a run's output kept for the page. */
 export const RUN_TAIL_MAX = 2_000;
 /** Longest a read may wait for a free CLI slot before it fails with MASON_BUSY. */

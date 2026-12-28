@@ -8,6 +8,7 @@ import {
   MasonDecisionResult,
   MasonEpicBoard,
   MasonInbox,
+  MasonPrDecisionBody,
   MasonRuns,
   MasonTicket,
 } from '@devdigest/shared/contracts/mason.js';
@@ -26,6 +27,7 @@ const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
  *   GET /mason/inbox        -> MasonInbox
  *   GET /mason/runs         -> MasonRuns
  *   POST /mason/tickets/:key/decide -> approve or reject one item, then start `run` (paid)
+ *   POST /mason/tickets/:key/pr-decision -> merge, finish or recheck a green PR; merge and finish then start `run` (paid)
  *   POST /mason/tickets/:key/cancel -> stop that run
  */
 export default async function masonRoutes(appBase: FastifyInstance) {
@@ -73,6 +75,15 @@ export default async function masonRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       return actions.decide(workspaceId, req.params.key, req.body, app.log);
+    },
+  );
+
+  app.post(
+    '/mason/tickets/:key/pr-decision',
+    { schema: { params: KeyParams, body: MasonPrDecisionBody, response: { 200: MasonDecisionResult } }, config: RATE_LIMIT },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return actions.prDecision(workspaceId, req.params.key, req.body, app.log);
     },
   );
 

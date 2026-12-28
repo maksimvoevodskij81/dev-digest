@@ -34,7 +34,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
-import type { MasonCli, MasonReadCommand, MasonRunHandle } from '@devdigest/shared/contracts/mason.js';
+import type { MasonCli, MasonPrDecisionCommand, MasonReadCommand, MasonRunHandle } from '@devdigest/shared/contracts/mason.js';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import type {
   GitHubActionsClient,
@@ -508,6 +508,13 @@ export class MockMasonCli implements MasonCli {
   constructor(private opts: MockMasonCliOptions = {}) {}
   async decide(itemId: string, reject: boolean): Promise<void> {
     await this.write(`${reject ? 'reject' : 'approve'} ${itemId}`);
+  }
+
+  /** What `prDecision` answers; default `{ ok: true }`. */
+  prDecisionResult: Record<string, unknown> = { ok: true };
+  async prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>> {
+    await this.write(`${cmd.action} ${cmd.key} ${cmd.child}`);
+    return this.prDecisionResult;
   }
 
   async startRun(key: string): Promise<MasonRunHandle> {

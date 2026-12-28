@@ -12,6 +12,7 @@ export const MASON_ERROR_STATUS: Record<MasonErrorCode, number> = {
   MASON_CLI_ERROR: 502,
   MASON_ITEM_CLOSED: 409,
   MASON_WRITES_DISABLED: 403,
+  MASON_REFUSED: 409,
 };
 
 /** A Mason CLI failure. `details` holds only the fields the browser may see (AC-40). */

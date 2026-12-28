@@ -5,7 +5,9 @@ import { isAbsolute } from 'node:path';
 import {
   MASON_ITEM_ID_RE,
   MASON_KEY_RE,
+  MasonPrDecisionBody,
   type MasonCli,
+  type MasonPrDecisionCommand,
   type MasonReadCommand,
   type MasonRunHandle,
 } from '@devdigest/shared/contracts/mason.js';
@@ -24,6 +26,7 @@ import {
   MAX_STDERR_BYTES,
   MAX_STDOUT_BYTES,
   QUEUE_WAIT_TIMEOUT_MS,
+  RECHECK_TIMEOUT_MS,
   READ_TIMEOUT_MS,
   RUN_ENV_NAMES,
   RUN_TAIL_MAX,
@@ -153,6 +156,34 @@ export class ProcessMasonCli implements MasonCli {
     if (res.code === 0) return;
     if (/^unknown inbox id:/m.test(res.stderr)) {
       throw new MasonCliError('MASON_ITEM_CLOSED', 'This item is already closed');
+    }
+    throw this.failure(res);
+  }
+
+  async prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>> {
+    // The same rules as the route, again: this is the last stop before spawn.
+    const parsed = MasonPrDecisionBody.safeParse(cmd);
+    if (!parsed.success || !MASON_KEY_RE.test(cmd.key)) throw new ValidationError('Invalid PR decision');
+    const c = parsed.data;
+    const args =
+      c.action === 'merge'
+        ? ['merge', cmd.key, c.child, '--sha', c.sha, '--json', ...(c.acceptRisk ? ['--accept-risk'] : [])]
+        : [c.action, cmd.key, c.child, c.text, '--sha', c.sha, '--json'];
+    this.refuseDryRun();
+    const env = await this.prepare();
+    const res = await this.run(args, env, { timeoutMs: c.action === 'recheck' ? RECHECK_TIMEOUT_MS : this.decideTimeoutMs });
+    type Out = { ok?: unknown; code?: unknown; message?: unknown } | null;
+    const out = ((): Out => {
+      try {
+        return JSON.parse(res.stdout) as Out;
+      } catch {
+        return null; // no JSON: the generic failure below
+      }
+    })();
+    if (res.code === 0 && out?.ok === true) return out as Record<string, unknown>;
+    if (res.code === 2 && out?.ok === false && typeof out.code === 'string') {
+      const words = redactText(tildeHome(typeof out.message === 'string' ? out.message : out.code), ERROR_TEXT_MAX);
+      throw new MasonCliError('MASON_REFUSED', words, { refusal: out.code.slice(0, 40) });
     }
     throw this.failure(res);
   }
