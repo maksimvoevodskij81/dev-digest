@@ -14,6 +14,7 @@ import {
   type MasonDecisionResult,
   type MasonEpicBoard,
   type MasonInbox,
+  type MasonPrDecisionBody,
   type MasonRuns,
   type MasonTicket,
 } from "@devdigest/shared/contracts/mason.js";
@@ -125,6 +126,22 @@ export function useDecideMason(
       if (r.notStarted) onNotStarted(r.notStarted);
     },
     // Also after an error: a timed out command may have finished.
+    onSettled: refresh,
+  });
+}
+
+/** Merge, finish or recheck of a green PR. Merge and finish then start `run`. Never retried. */
+export function usePrDecisionMason(
+  ticketKey: string,
+  onNotStarted: (why: NonNullable<MasonDecisionResult["notStarted"]>) => void,
+) {
+  const refresh = useRefreshMason();
+  return useMutation({
+    mutationFn: (b: MasonPrDecisionBody) => api.post<MasonDecisionResult>(`/mason/tickets/${ticketKey}/pr-decision`, b),
+    onSuccess: (r) => {
+      if (r.notStarted) onNotStarted(r.notStarted);
+    },
+    // Also after a refusal: an old sha means the page must read the new decision.
     onSettled: refresh,
   });
 }

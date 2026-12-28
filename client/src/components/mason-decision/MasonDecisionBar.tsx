@@ -7,6 +7,7 @@ import type { MasonInboxItem } from "@devdigest/shared/contracts/mason";
 import { useDecideMason, useMasonRuns, useMasonTicket } from "@/lib/hooks/mason";
 import { notify } from "@/lib/toast";
 import { choiceCommand } from "./helpers";
+import { PrDecisionPanel } from "./PrDecisionPanel";
 import { s } from "./styles";
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
@@ -24,6 +25,18 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
   const closing = ticket?.traps.find((trap) => trap.code === "RUN_CLOSES_TICKET");
   const running = runs?.jobs.some((j) => j.key === ticketKey && j.state === "running") ?? false;
   const blocked = decide.isPending || running || !ticket;
+
+  // The engine refuses the plain Approve / Reject of a green PR: it has its own three buttons. An old engine sends no `decision`: nothing is shown.
+  const prDecision = ticket?.open.find((o) => o.id === item.id && o.kind === "pr_decision");
+  if (prDecision) {
+    return (
+      <div style={s.bar}>
+        {prDecision.decision && (
+          <PrDecisionPanel key={prDecision.decision.sha} ticketKey={ticketKey} decision={prDecision.decision} blocked={blocked} canWrite={runs?.writesEnabled === true} />
+        )}
+      </div>
+    );
+  }
 
   function send(action: "approve" | "reject") {
     setConfirming(null);

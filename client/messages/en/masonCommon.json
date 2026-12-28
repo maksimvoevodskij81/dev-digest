@@ -58,6 +58,10 @@
     "writesDisabled": {
       "title": "Buttons are off",
       "body": "Turn on Approve and Reject on the Mason inbox page."
+    },
+    "refused": {
+      "title": "Mason said no",
+      "body": "Mason refused this action. Read the ticket again."
     }
   },
   "decision": {
@@ -75,7 +79,8 @@
     "notStarted": {
       "closes_ticket": "Saved, but {key} was not run: the run may now close the ticket. Look at its page first.",
       "state_unknown": "Saved, but {key} was not run: its state could not be read. Look at its page first.",
-      "run_error": "Saved, but the run of {key} could not start. Look at its page first."
+      "run_error": "Saved, but the run of {key} could not start. Look at its page first.",
+      "merge_pending": "GitHub took the merge, but the PR is not merged yet. Look at the PR, then ask again here."
     },
     "cancel": "Cancel",
     "nextPaid": "This step costs money."
@@ -93,5 +98,37 @@
   },
   "writes": {
     "label": "Approve and Reject buttons"
+  },
+  "prDecision": {
+    "title": "The PR is green: your choice",
+    "recommended": "Mason recommends: {action}",
+    "unknownRecommend": "Mason has no recommendation.",
+    "action": {
+      "merge": "Merge",
+      "finish": "Finish",
+      "recheck": "Recheck"
+    },
+    "pr": "Open PR #{number} on GitHub",
+    "openRisks": "Open risks",
+    "noOpenRisks": "No open risk.",
+    "fixedRisks": "Fixed risks ({count})",
+    "merge": "Merge",
+    "mergeRisk": "Merge, I accept the risk",
+    "mergeConfirmText": "Merge PR #{number} at {sha}? This cannot be undone here.",
+    "mergeConfirmRiskText": "Merge PR #{number} at {sha} with the open risks above? This cannot be undone here.",
+    "mergeConfirm": "Yes, merge #{number} ({sha})",
+    "mergeConfirmRisk": "Yes, merge #{number} ({sha}) and accept the risk",
+    "cancel": "Cancel",
+    "finishLabel": "Finish: what must change on this PR?",
+    "finishSend": "Finish",
+    "recheckLabel": "Recheck: one question about this PR",
+    "recheckSend": "Recheck",
+    "rechecking": "Mason is checking the code. This can take a few minutes.",
+    "working": "Working...",
+    "paid": "Merge and Finish also run the ticket at once. The run can cost money.",
+    "answers": "Answers to your questions",
+    "refs": "Places in the code",
+    "failed": "Not done: {message}",
+    "noDash": "Start with a word, not with a dash."
   }
 }
