@@ -1,5 +1,5 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readdir, stat } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 import type { Skill } from '@devdigest/shared';
 import {
   ConventionExtraction,
@@ -22,9 +22,11 @@ import { ConventionsRepository, type ConventionRepoRow } from './repository.js';
 import {
   CONVENTION_MAX_CONFIG_FILES,
   CONVENTION_SAMPLE_COUNT,
+  CSHARP_SKIP_PATH,
   EXTRACTION_SCHEMA_NAME,
   EXTRACTION_TIMEOUT_MS,
   IGNORED_DIRS,
+  SAMPLE_MAX_BYTES,
 } from './constants.js';
 import {
   applyEvidenceGate,
@@ -69,16 +71,21 @@ export class ConventionsService {
   /**
    * C2 — the files a scan sends to the model: lint/TS/format configs at the
    * root and in first-level dirs + the top-N ranked sources from repo-intel.
+   * repo-intel indexes only TS/JS, so the free places go to C# files of the clone.
    * Pure code: never calls a model.
    */
   async sampleFiles(workspaceId: string, repoId: string): Promise<{ repo: ConventionRepoRow; files: SampledFile[] }> {
     const repo = await this.requireRepo(workspaceId, repoId);
     if (!repo.clonePath) throw new ValidationError('Repository is not cloned yet');
     const ranked = await this.container.repoIntel.getConventionSamples(repoId, CONVENTION_SAMPLE_COUNT);
-    if (ranked.length === 0) throw new ValidationError('Repository is not indexed yet');
+    const csharp = await listCSharpFiles(repo.clonePath, CONVENTION_SAMPLE_COUNT - ranked.length);
+    const sources = [...ranked, ...csharp];
+    if (sources.length === 0) {
+      throw new ValidationError('Repository is not indexed yet, or it has no TypeScript, JavaScript or C# files');
+    }
 
     const configs = await listConfigFiles(repo.clonePath);
-    const paths = [...new Set([...configs, ...ranked.map(normalizeRelPath)])];
+    const paths = [...new Set([...configs, ...sources.map(normalizeRelPath)])];
     const files: SampledFile[] = [];
     for (const path of paths) {
       const content = await readContainedFile(repo.clonePath, path);
@@ -283,4 +290,33 @@ export async function listConfigFiles(cloneRoot: string): Promise<string[]> {
   };
   await scan('');
   return out.slice(0, CONVENTION_MAX_CONFIG_FILES);
+}
+
+/**
+ * C2 — up to `count` C# files, spread over the folders: one file per folder and
+ * round, folders with the most files first. Inside a folder the longest file
+ * that fits into a sample uncut goes first. Symlinks are skipped.
+ */
+export async function listCSharpFiles(cloneRoot: string, count: number): Promise<string[]> {
+  if (count <= 0) return [];
+  const byDir = new Map<string, { path: string; size: number }[]>();
+  // An unreadable or deleted clone gives no files; the caller reports that.
+  for (const e of await readdir(cloneRoot, { recursive: true, withFileTypes: true }).catch(() => [])) {
+    if (!e.isFile() || !/\.cs$/i.test(e.name)) continue;
+    const full = join(e.parentPath, e.name);
+    const path = normalizeRelPath(relative(cloneRoot, full));
+    if (CSHARP_SKIP_PATH.test(path)) continue;
+    const { size } = await stat(full);
+    const dir = dirname(path);
+    if (!byDir.has(dir)) byDir.set(dir, []);
+    byDir.get(dir)!.push({ path, size: size <= SAMPLE_MAX_BYTES ? size : 0 });
+  }
+  const dirs = [...byDir.values()].sort((a, b) => b.length - a.length || a[0]!.path.localeCompare(b[0]!.path));
+  for (const files of dirs) files.sort((a, b) => b.size - a.size || a.path.localeCompare(b.path));
+  // Round = position inside its folder; the sort is stable, so folder order holds within a round.
+  return dirs
+    .flatMap((files) => files.map(({ path }, round) => ({ path, round })))
+    .sort((a, b) => a.round - b.round)
+    .slice(0, count)
+    .map(({ path }) => path);
 }

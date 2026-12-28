@@ -24,6 +24,10 @@ export const EXTRACTION_TIMEOUT_MS = 180_000;
 /** First-level directories never scanned for config files. */
 export const IGNORED_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', 'vendor', 'out']);
 
+/** C2 — C# paths never sampled: dot-dirs, build output, EF migrations, tests, generated code. */
+export const CSHARP_SKIP_PATH =
+  /(^|\/)(\.[^/]*|bin|obj|([^/]*[._-])?(migrations?|(unit|integration)?tests?))\/|\.(designer|g|generated)\.cs$/i;
+
 /** C8 — name of the single skill built from accepted conventions. */
 export const CONVENTIONS_SKILL_NAME = 'repo-conventions';
 

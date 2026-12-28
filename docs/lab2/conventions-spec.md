@@ -31,6 +31,8 @@ The code picks the files and verifies the evidence; the model is called **once**
 - C1. A scan belongs to one repo of one workspace; all reads/writes scoped by `workspaceId` + `repoId`.
 - C2. **Sampling is code only:** configs (`eslint.config.*`, `.eslintrc*`, `tsconfig*.json`, `.prettierrc*`,
   `prettier.config.*`, at the repo root and in first-level package dirs) + top-12 from `getConventionSamples()`.
+  The index holds only TS/JS, so places it leaves free (all 12 in a C# repo) go to `.cs` files of the clone,
+  spread over the folders, without tests, EF migrations and generated code.
   Each file is read with `readContainedFile` and truncated (≤ 300 lines / 12 KB) before it goes to the prompt.
 - C3. **One model call per scan** (`completeStructured`, `schemaName: 'ConventionExtraction'`), model from
   Settings → Models → Conventions (`resolveFeatureModel`). Sampled files are wrapped as untrusted input.

@@ -1,11 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MockLLMProvider } from '../src/adapters/mocks.js';
 import type { Container } from '../src/platform/container.js';
 import { ExternalServiceError, ValidationError } from '../src/platform/errors.js';
-import { ConventionsService, listConfigFiles } from '../src/modules/conventions/service.js';
+import { ConventionsService, listConfigFiles, listCSharpFiles } from '../src/modules/conventions/service.js';
 import type {
   ConventionRepoRow,
   ConventionRow,
@@ -110,6 +110,54 @@ describe('ConventionsService', () => {
     const { files } = await service.sampleFiles('ws', 'r1');
     expect(files.map((f) => f.path)).toEqual(['tsconfig.json', 'server/eslint.config.js', 'server/src/a.ts']);
     expect(llm.calls).toHaveLength(0);
+  });
+
+  describe('C# repository (nothing in the TS/JS index)', () => {
+    let csClone: string;
+    const put = async (path: string, size: number) => {
+      await mkdir(join(csClone, path, '..'), { recursive: true });
+      await writeFile(join(csClone, path), 'x'.repeat(size));
+    };
+
+    beforeEach(async () => {
+      csClone = await mkdtemp(join(tmpdir(), 'conv-cs-'));
+      await put('src/Api/Controllers/Small.cs', 10);
+      await put('src/Api/Controllers/Long.cs', 500);
+      await put('src/Api/Controllers/TooLong.cs', 20_000);
+      await put('src/Api/Services/UserService.cs', 100);
+      await put('src/Api/Latest/Contest.cs', 50);
+      await put('src/Api_Migrations/20260101_Init.cs', 900);
+      await put('src/Api.UnitTests/UserTests.cs', 900);
+      await put('src/Api/obj/Debug/AssemblyInfo.cs', 900);
+      await put('src/Api/Resources.Designer.cs', 900);
+    });
+    afterEach(async () => {
+      await rm(csClone, { recursive: true, force: true });
+    });
+
+    it('takes one file per folder first, without tests, migrations and generated code', async () => {
+      // biggest folder first, then the others; a file too long for a sample comes last in its folder
+      expect(await listCSharpFiles(csClone, 12)).toEqual([
+        'src/Api/Controllers/Long.cs',
+        'src/Api/Latest/Contest.cs',
+        'src/Api/Services/UserService.cs',
+        'src/Api/Controllers/Small.cs',
+        'src/Api/Controllers/TooLong.cs',
+      ]);
+      // never more than the free places
+      expect(await listCSharpFiles(csClone, 2)).toHaveLength(2);
+      expect(await listCSharpFiles(csClone, 0)).toEqual([]);
+      // a clone folder that is gone gives no files, not a crash
+      expect(await listCSharpFiles(join(csClone, 'gone'), 12)).toEqual([]);
+    });
+
+    it('is sampled from the clone instead of failing as not indexed', async () => {
+      const { service, llm } = setup({ clonePath: csClone, samples: [] });
+      const { files } = await service.sampleFiles('ws', 'r1');
+      // all five C# files are in the sample, still with no model call
+      expect(files).toHaveLength(5);
+      expect(llm.calls).toHaveLength(0);
+    });
   });
 
   it('extract makes exactly ONE completeStructured call and stores only verified candidates', async () => {

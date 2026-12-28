@@ -75,6 +75,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-20 · `project-context-service.test.ts` "500 files in under 2 s" fails when several agents run test suites at once; it passes alone - rerun it alone before treating it as a regression · evidence: server/test/project-context-service.test.ts
 - 2026-12-26 · Flaky "a queued read that waits too long fails with MASON_BUSY": two reads raced for the one slot; the test now waits until the first CLI has started · evidence: server/test/mason-cli-adapter.test.ts
 - 2026-12-28 · A failed background job (for example a clone without GitHub access) stopped the whole API: the callers drop `done` from `JobRunner.enqueue`, so its rejection was unhandled. `enqueue` now handles it; awaiting `done` still throws, and the error is in the `jobs` row · evidence: server/src/platform/jobs.ts (enqueue), server/test/jobs.test.ts
+- 2026-12-28 · Conventions on a C# repo failed with "Repository is not indexed yet" and a retry could not help: repo-intel indexes only TS/JS (`SUPPORTED_EXT`), so `repo_index_state` says `partial`, `no_files`. The scan now fills free sample places with `.cs` files of the clone; blast radius and other index features still see nothing in C# · evidence: server/src/modules/conventions/service.ts (listCSharpFiles)
 
 ## Session Notes
 - 2026-12-08 · L05 Project Context + PR Brief via SDD (spec-creator -> implementation-planner -> /run-plan -> reviewers) · appended 4 entries (reasoning model vs output cap, 422, flaky reviews IT, Anthropic repair turn); unit 615/615, integration 76/76
@@ -98,6 +99,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-26 · Discussion summary (own module, because `external-findings` is guarded as model-free by a test): appended 2 entries.
 - 2026-12-26 · Mason approve, reject and run buttons: appended 2 entries.
 - 2026-12-28 · Failed background job no longer stops the API: appended 1 entry.
+- 2026-12-28 · Conventions scan for C# repos: appended 1 entry; unit 1440/1440, live scan of a C# repo kept 13 of 14 rules.
 
 ## Open Questions
 - 2026-12-08 · The Anthropic adapter's no-policy repair turn replays the `tool_use` block without a `tool_result`; the real API likely rejects that. The policy path (brief) replays plain text instead. Fix the old path when Anthropic structured repair is used · evidence: server/src/adapters/llm/anthropic.ts (completeStructured)
