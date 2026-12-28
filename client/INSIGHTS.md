@@ -71,3 +71,4 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-28 · Reviews tab order by "what must I do now" (failed-run alert, short Discussion row, Decided fold, one line for empty sources, folded Timeline) · appended 1 entry (Decided fold keeps a finding decided during the visit)
 
 ## Open Questions
+- 2026-12-28 · The inbox card has no `decision` data (only the list item plus files/choices/depth), so the shared decision bar finds a green PR by looking its item id up in `useMasonTicket(ticket).open` and checking `kind === 'pr_decision'`; for that kind it never renders Approve/Reject, and without `decision` (old engine) it renders nothing. Mount the panel with `key={decision.sha}` so a new sha resets the prefilled fields and the error · evidence: client/src/components/mason-decision/MasonDecisionBar.tsx, PrDecisionPanel.tsx
