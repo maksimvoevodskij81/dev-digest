@@ -14,6 +14,7 @@ import {
   type MasonDecisionResult,
   type MasonEpicBoard,
   type MasonInbox,
+  type MasonPrDecisionBody,
   type MasonRuns,
   type MasonTicket,
 } from "@devdigest/shared/contracts/mason.js";
@@ -129,6 +130,22 @@ export function useDecideMason(
   });
 }
 
+/** Merge, finish or recheck of a green PR. Merge and finish then start `run`. Never retried. */
+export function usePrDecisionMason(
+  ticketKey: string,
+  onNotStarted: (why: NonNullable<MasonDecisionResult["notStarted"]>) => void,
+) {
+  const refresh = useRefreshMason();
+  return useMutation({
+    mutationFn: (b: MasonPrDecisionBody) => api.post<MasonDecisionResult>(`/mason/tickets/${ticketKey}/pr-decision`, b),
+    onSuccess: (r) => {
+      if (r.notStarted) onNotStarted(r.notStarted);
+    },
+    // Also after a refusal: an old sha means the page must read the new decision.
+    onSettled: refresh,
+  });
+}
+
 export function useCancelMasonRun() {
   const refresh = useRefreshMason();
   return useMutation({
@@ -143,4 +160,17 @@ export function useMasonWritesSwitch() {
   const settings = useUpdateSettings();
   return (on: boolean) =>
     settings.mutate({ mason_writes_enabled: on }, { onSuccess: () => qc.invalidateQueries({ queryKey: masonKeys.runs }) });
+}
+
+/** Open decisions for the menu badge, on every page: a slow poll, and no retry on each page change where Mason is not installed. */
+export function useMasonInboxCount(): number | undefined {
+  return useQuery({
+    queryKey: masonKeys.inbox,
+    queryFn: () => api.get<MasonInbox>("/mason/inbox"),
+    ...POLL_OPTIONS,
+    refetchInterval: (q) => (q.state.status === "error" ? false : 5 * 60_000),
+    staleTime: 60_000,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+  }).data?.items.length;
 }

@@ -8,6 +8,7 @@ import { type ShellContext } from "@devdigest/ui";
 import { useTheme } from "../../../lib/theme";
 import { useActiveRepo } from "../../../lib/repo-context";
 import { usePulls, useDeleteRepo } from "../../../lib/hooks";
+import { useMasonInboxCount } from "../../../lib/hooks/mason";
 import { activeKeyFor, toShellRepo } from "../helpers";
 
 interface ShellContextOptions {
@@ -26,6 +27,7 @@ export function useShellContext({ onOpenCommandPalette }: ShellContextOptions): 
   const { theme, toggle } = useTheme();
   const { repoId, repos, activeRepo, setRepoId } = useActiveRepo();
   const { data: pulls } = usePulls(repoId);
+  const masonCount = useMasonInboxCount();
   const deleteRepo = useDeleteRepo();
 
   const onSelectRepo = React.useCallback(
@@ -70,6 +72,7 @@ export function useShellContext({ onOpenCommandPalette }: ShellContextOptions): 
       onSelectRepo,
       onAddRepo,
       onRemoveRepo,
+      masonCount: masonCount || undefined,
       // Sidebar badge = PRs that still NEED review, not the total PR count.
       // 0 → undefined so the badge hides entirely when nothing needs review.
       prCount: pulls?.filter((p) => p.status === "needs_review").length || undefined,
@@ -86,6 +89,7 @@ export function useShellContext({ onOpenCommandPalette }: ShellContextOptions): 
       onAddRepo,
       onRemoveRepo,
       pulls,
+      masonCount,
     ],
   );
 }

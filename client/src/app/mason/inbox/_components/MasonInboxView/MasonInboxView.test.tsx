@@ -11,7 +11,7 @@ vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/lib/hooks/mason", () => ({ useMasonWritesSwitch: () => h.save, useMasonInbox: () => h.q, useMasonRuns: () => ({ data: { writesEnabled: false, jobs: [] } }) }));
-vi.mock("@/components/mason-decision", () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null }));
+vi.mock("@/components/mason-decision", async () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel }));
 
 import { MasonInboxView } from "./MasonInboxView";
 
@@ -55,9 +55,8 @@ describe("MasonInboxView", () => {
     expect(within(rows[0]!).getByRole("link", { name: "ABC-1" })).toHaveAttribute("href", "/mason/tickets/ABC-1");
     expect(rows[0]).toHaveTextContent("question");
     expect(rows[0]).toHaveTextContent("src/a.ts");
-    expect(rows[0]).toHaveTextContent("Yes");
-    expect(rows[0]).toHaveTextContent("Deep");
-    expect(rows[0]).toHaveTextContent("2026-12-19T10:00:00Z");
+    // the exact time stays in the time element, the text is the local time
+    expect(rows[0]!.querySelector("time")).toHaveAttribute("dateTime", "2026-12-19T10:00:00Z");
     // the decision buttons live in MasonDecisionBar, with their own test
     const names = screen.getAllByRole("button").map((b) => b.textContent);
     expect(names).toEqual(["Refresh"]);
@@ -65,9 +64,17 @@ describe("MasonInboxView", () => {
 
   it("turns the buttons on with the switch", () => {
     setup();
-    fireEvent.click(screen.getByRole("switch", { name: "Approve and Reject buttons" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Allow buttons here (approve, reject, merge)" }));
     // expected: the switch asks for "on"
     expect(h.save).toHaveBeenCalledWith(true);
+  });
+
+  it("says in plain words what Mason wants, and shows an unknown kind as it is", () => {
+    h.q = { ...base, data: { items: [{ ...ITEMS[0]!, kind: "stage_failed" }, { ...ITEMS[1]!, kind: "new_kind" }] } };
+    setup();
+    // expected: a known kind has its own sentence, a new one only loses the underscore
+    expect(screen.getByText("A step failed")).toBeInTheDocument();
+    expect(screen.getByText("new kind")).toBeInTheDocument();
   });
 
   it("shows the empty state", () => {

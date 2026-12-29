@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { MasonDecision, MasonDecisionResult, MasonRunHandle, MasonRunJob, MasonRuns, MasonTicket } from '@devdigest/shared/contracts/mason.js';
+import type { MasonDecision, MasonDecisionResult, MasonPrDecisionBody, MasonRunHandle, MasonRunJob, MasonRuns, MasonTicket } from '@devdigest/shared/contracts/mason.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, ValidationError } from '../../platform/errors.js';
 import { MasonCliError } from '../../platform/mason-errors.js';
@@ -45,29 +45,57 @@ export class MasonActions {
 
   async decide(workspaceId: string, key: string, d: MasonDecision, log?: AuditLog): Promise<MasonDecisionResult> {
     await this.requireWrites(workspaceId);
-    if (!isValidKey(key)) throw new ValidationError('Invalid ticket key');
-    if (this.busy.has(key)) throw new MasonCliError('MASON_BUSY', 'Another action on this ticket is still running');
-    this.busy.add(key);
-    let running = false;
-    try {
+    return this.exclusive(key, async () => {
       await this.check(key, d);
       await this.audited(log, { key, item: d.itemId, action: d.reject ? 'reject' : 'approve' }, () =>
         this.container.masonCli.decide(d.itemId, d.reject),
       );
-      // The decision is saved from here on. It can itself make the next run close the ticket.
-      if (!d.confirmClose) {
-        const after = await this.service.getFreshTicket(key).catch(() => null);
-        if (!after) return { job: null, notStarted: 'state_unknown' };
-        if (closesTicket(after)) return { job: null, notStarted: 'closes_ticket' };
-      }
-      const job = await this.start(key, log).catch(() => null);
-      if (!job) return { job: null, notStarted: 'run_error' };
-      running = true;
-      return { job, notStarted: null };
+      return this.runAfter(key, d.confirmClose, log);
+    });
+  }
+
+  /** Merge, finish or recheck of a green PR. The page names the child and sha it showed; Mason checks them again. */
+  async prDecision(workspaceId: string, key: string, b: MasonPrDecisionBody, log?: AuditLog): Promise<MasonDecisionResult> {
+    await this.requireWrites(workspaceId);
+    return this.exclusive(key, async () => {
+      const ticket = await this.service.getFreshTicket(key);
+      const shown = ticket.open.find((o) => o.kind === 'pr_decision' && o.decision?.child === b.child);
+      if (!shown) throw new MasonCliError('MASON_ITEM_CLOSED', 'This PR decision is closed or changed. Read the ticket again.');
+      if (ticket.traps.some((trap) => trap.code === 'LOCKED')) throw new MasonCliError('MASON_BUSY', 'Mason is working on this ticket now');
+      const out = await this.audited(log, { key, item: shown.id, action: b.action }, () =>
+        this.container.masonCli.prDecision({ key, ...b }),
+      );
+      // A recheck only answers. A merge that GitHub has not finished leaves the item open: no run yet.
+      if (b.action === 'recheck') return { job: null, notStarted: null };
+      if (out.pending === true) return { job: null, notStarted: 'merge_pending' };
+      return this.runAfter(key, false, log);
+    });
+  }
+
+  /** One write at a time per ticket; the slot stays taken while a started run goes on. */
+  private async exclusive(key: string, work: () => Promise<MasonDecisionResult>): Promise<MasonDecisionResult> {
+    if (!isValidKey(key)) throw new ValidationError('Invalid ticket key');
+    if (this.busy.has(key)) throw new MasonCliError('MASON_BUSY', 'Another action on this ticket is still running');
+    this.busy.add(key);
+    let result: MasonDecisionResult | undefined;
+    try {
+      result = await work();
+      return result;
     } finally {
       this.service.forget();
-      if (!running) this.busy.delete(key);
+      if (!result?.job) this.busy.delete(key);
     }
+  }
+
+  /** The write is saved from here on. It can itself make the next run close the ticket. */
+  private async runAfter(key: string, confirmClose: boolean, log?: AuditLog): Promise<MasonDecisionResult> {
+    if (!confirmClose) {
+      const after = await this.service.getFreshTicket(key).catch(() => null);
+      if (!after) return { job: null, notStarted: 'state_unknown' };
+      if (closesTicket(after)) return { job: null, notStarted: 'closes_ticket' };
+    }
+    const job = await this.start(key, log).catch(() => null);
+    return job ? { job, notStarted: null } : { job: null, notStarted: 'run_error' };
   }
 
   /** Works with the switch off too: it can only stop a run that was started here. */
@@ -83,7 +111,7 @@ export class MasonActions {
 
   private async requireWrites(workspaceId: string): Promise<void> {
     if (await this.repo.writesEnabled(workspaceId)) return;
-    throw new MasonCliError('MASON_WRITES_DISABLED', 'Approve and Reject are turned off');
+    throw new MasonCliError('MASON_WRITES_DISABLED', 'The Mason buttons are turned off');
   }
 
   /** The item must still be open and be exactly what the owner saw. */

@@ -57,7 +57,11 @@
     },
     "writesDisabled": {
       "title": "Buttons are off",
-      "body": "Turn on Approve and Reject on the Mason inbox page."
+      "body": "Turn them on in the Mason inbox."
+    },
+    "refused": {
+      "title": "Mason said no",
+      "body": "Mason refused this action. Read the ticket again."
     }
   },
   "decision": {
@@ -71,14 +75,19 @@
     "closes": "The run may close {key}. Do you want to go on?",
     "trap": "Careful: {say}",
     "running": "This ticket is running now.",
-    "terminal": "{choice}, only in the terminal:",
     "notStarted": {
       "closes_ticket": "Saved, but {key} was not run: the run may now close the ticket. Look at its page first.",
       "state_unknown": "Saved, but {key} was not run: its state could not be read. Look at its page first.",
-      "run_error": "Saved, but the run of {key} could not start. Look at its page first."
+      "run_error": "Saved, but the run of {key} could not start. Look at its page first.",
+      "merge_pending": "GitHub took the merge, but the PR is not merged yet. Look at the PR, then ask again here."
     },
     "cancel": "Cancel",
-    "nextPaid": "This step costs money."
+    "nextPaid": "This step costs money.",
+    "gotIt": "Got it",
+    "gotItLabel": "Got it: {id}",
+    "off": "The buttons are off.",
+    "turnOn": "Turn them on in the Mason inbox",
+    "more": "More choices, only in the terminal"
   },
   "run": {
     "title": "Runs started here",
@@ -92,6 +101,87 @@
     }
   },
   "writes": {
-    "label": "Approve and Reject buttons"
+    "label": "Allow buttons here (approve, reject, merge)"
+  },
+  "prDecision": {
+    "title": "PR #{number} is green. What next?",
+    "recommended": "Mason recommends: {action}",
+    "unknownRecommend": "Mason has no recommendation.",
+    "action": {
+      "merge": "Merge",
+      "finish": "Finish",
+      "recheck": "Recheck"
+    },
+    "pr": "Open PR #{number} on GitHub",
+    "openRisks": "Open risks ({count})",
+    "noOpenRisks": "No open risk.",
+    "fixedRisks": "Fixed risks ({count})",
+    "merge": "Merge",
+    "mergeRisk": "Merge, I accept the risk",
+    "mergeConfirmText": "Merge PR #{number} at {sha}? This cannot be undone here.",
+    "mergeConfirmRiskText": "Merge PR #{number} at {sha} with the open risks above? This cannot be undone here.",
+    "mergeConfirm": "Yes, merge #{number} ({sha})",
+    "mergeConfirmRisk": "Yes, merge #{number} ({sha}) and accept the risk",
+    "cancel": "Cancel",
+    "finishLabel": "What must change?",
+    "finishSend": "Send to Mason",
+    "recheckLabel": "Your question about this PR",
+    "recheckSend": "Ask Mason",
+    "rechecking": "Mason is checking the code. This can take a few minutes.",
+    "paid": "This also runs the ticket at once. The run can cost money.",
+    "answers": "Answers to your questions",
+    "refs": "Places in the code",
+    "failed": "Not done: {message}",
+    "noDash": "Start with a word, not with a dash.",
+    "choose": "Your choice",
+    "badge": "Recommended",
+    "hint": {
+      "merge": "Take this exact commit into main.",
+      "finish": "Mason changes one thing in this PR.",
+      "recheck": "Mason answers a question. No code changes."
+    },
+    "mergeText": "Merges PR #{number} at {sha}. Mason checks that CI is still green first."
+  },
+  "kind": {
+    "post_questions": "Mason has questions about this ticket",
+    "confirm_answers": "Check the answers Mason found",
+    "approve_plan": "Approve the plan?",
+    "approve_subtickets": "Create the sub-tickets?",
+    "package_published": "A package is published",
+    "ready_to_push": "Open the PR?",
+    "gate_red": "The PR is red",
+    "followup": "News on the PR",
+    "cap_reached": "A limit is reached",
+    "guard_failed": "The safety check stopped the change",
+    "stage_failed": "A step failed",
+    "manual_post": "Post it by hand",
+    "manual_subtickets": "Create the sub-tickets by hand",
+    "coder_question": "The coder has a question",
+    "unsafe_child": "This task is not safe to build alone",
+    "child_comments": "New comments on the task",
+    "hand_build": "Build this part by hand",
+    "review_findings": "The review found problems",
+    "mark_ready": "Mark the PR as ready?",
+    "checks_broken": "The checks do not run",
+    "checks_no_green": "The checks were never green",
+    "ticket_done": "The ticket is already done",
+    "plan_no_code": "No code change is needed",
+    "tdd_not_red": "The new tests do not catch the problem",
+    "epic_spec_update": "Update the Epic spec?",
+    "spec_change": "The coder changed a requirement",
+    "epic_spec_publish": "Publish the Epic spec?",
+    "docker_changed": "The Docker checks changed",
+    "guide_update": "Save a lesson for this repo?",
+    "external_triage": "Confirm the review comments",
+    "child_merged": "This task looks merged already",
+    "jira_comment": "Post this comment in Jira?",
+    "pr_reply": "Post this answer on the PR?",
+    "pr_decision": "Your decision on a green PR"
+  },
+  "stage": {
+    "guard": "safety check",
+    "ready_to_push": "ready",
+    "pr": "PR opened",
+    "gate": "CI and merge"
   }
 }

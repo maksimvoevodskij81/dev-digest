@@ -137,3 +137,65 @@ describe('MasonActions', () => {
     expect((await s.service.getTicket('ABC-1')).open).toEqual([]);
   });
 });
+
+describe('MasonActions.prDecision', () => {
+  const sha = 'b'.repeat(40);
+  const decision = { child: 'c1', sha, number: 7, url: 'https://example.test/pr/7', recommend: 'merge', why: 'ok', ask: '', open: [], fixed: [], recheck: [] };
+  const prItem = { ...item, id: 'ABC-1-5', kind: 'pr_decision', child: 'c1', choices: ['merge'], decision };
+  const merge = { action: 'merge', child: 'c1', sha, acceptRisk: false } as const;
+  const pr = (first: object = ticket({ open: [prItem] }), enabled = true) => {
+    const s = setup(first, enabled);
+    return { ...s, go: (b: object = merge) => s.actions.prDecision('ws', 'ABC-1', b as never, s.log as never) };
+  };
+
+  it('merges, then runs the ticket', async () => {
+    const s = pr();
+    const res = await s.go();
+    // one merge command, then one run, and the run is reported
+    expect(s.cli.writes).toEqual(['merge ABC-1 c1', 'run ABC-1']);
+    expect(res.job).toMatchObject({ key: 'ABC-1', state: 'running' });
+  });
+
+  it('recheck and a merge that is only pending start no run', async () => {
+    const s = pr();
+    // an answer only: nothing else happens and the ticket is free at once
+    expect(await s.go({ action: 'recheck', child: 'c1', sha, text: 'q?' })).toEqual({ job: null, notStarted: null });
+    s.cli.prDecisionResult = { ok: true, merged: false, pending: true };
+    // GitHub has not finished: the page is told, no run starts
+    expect(await s.go()).toEqual({ job: null, notStarted: 'merge_pending' });
+    expect(s.cli.writes).toEqual(['recheck ABC-1 c1', 'merge ABC-1 c1']);
+  });
+
+  it('lets one of two parallel clicks through', async () => {
+    const s = pr();
+    const codes = await Promise.all([codeOf(s.go()), codeOf(s.go())]);
+    // the second click meets a busy ticket, and only one merge was sent
+    expect(codes).toEqual(['ok', 'MASON_BUSY']);
+    expect(s.cli.writes).toEqual(['merge ABC-1 c1', 'run ABC-1']);
+  });
+
+  it.each([
+    ['the switch is off', () => pr(ticket({ open: [prItem] }), false), {}, 'MASON_WRITES_DISABLED'],
+    ['the decision is closed', () => pr(ticket({ open: [] })), {}, 'MASON_ITEM_CLOSED'],
+    ['the engine is old and sends no decision', () => pr(ticket({ open: [{ ...prItem, decision: undefined }] })), {}, 'MASON_ITEM_CLOSED'],
+    ['the child is not the one shown', () => pr(), { child: 'c2' }, 'MASON_ITEM_CLOSED'],
+    ['Mason holds the ticket', () => pr(ticket({ open: [prItem], traps: [{ code: 'LOCKED', say: 'x' }] })), {}, 'MASON_BUSY'],
+  ] as const)('writes nothing when %s', async (_name, make, over, code) => {
+    const s = make();
+    // the error reaches the page and no command reached Mason
+    expect(await codeOf(s.go({ ...merge, ...over }))).toBe(code);
+    expect(s.cli.writes).toEqual([]);
+  });
+
+  it('shows a refusal and frees the ticket, without a run', async () => {
+    const s = pr();
+    s.cli.onWrite = () => { throw new MasonCliError('MASON_REFUSED', 'old sha'); };
+    // the refusal is logged as a failure and no run was tried
+    expect(await codeOf(s.go())).toBe('MASON_REFUSED');
+    expect(s.log.warn).toHaveBeenCalledTimes(1);
+    expect(s.cli.writes).toEqual(['merge ABC-1 c1']);
+    s.cli.onWrite = () => {};
+    // the ticket can be tried again
+    expect(await codeOf(s.go())).toBe('ok');
+  });
+});

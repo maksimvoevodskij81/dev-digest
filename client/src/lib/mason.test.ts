@@ -50,6 +50,7 @@ describe("mason helpers", () => {
       "MASON_UNSUPPORTED_SCHEMA",
       "MASON_BUSY",
       "MASON_CLI_ERROR",
+      "MASON_REFUSED",
       "not_found",
       "network_error",
     ];

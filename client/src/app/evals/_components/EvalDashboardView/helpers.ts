@@ -66,3 +66,6 @@ export function statusChanges(
     .filter((r) => prev[r.id] !== undefined && prev[r.id] !== r.status)
     .map((r) => ({ owner: r.owner_name, status: r.status }));
 }
+
+/** Badge tone of a run status. */
+export const STATUS_TONE: Record<string, "ok" | "warn" | "crit" | "accent"> = { done: "ok", partial: "warn", failed: "crit", running: "accent" };

@@ -18,6 +18,8 @@ import {
   type SortKey,
 } from "../../../../../../components/agent-performance";
 
+import { tableCard } from "../../../../../../components/page-shell";
+
 const cell = { padding: "10px 12px", textAlign: "left", verticalAlign: "top", borderBottom: "1px solid var(--border)" } as const;
 
 export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; period: Period }) {
@@ -42,6 +44,7 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
   );
 
   return (
+    <div style={tableCard}>
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
       <thead>
         <tr>
@@ -59,7 +62,7 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
         {rows.map((r) => {
           const expanded = open === r.agent_id;
           const view = (
-            <Link href={`/agents/${r.agent_id}?${new URLSearchParams({ tab: "stats", ...Object.fromEntries(periodToParams(period)) })}`} aria-label={t("viewAgent", { name: r.agent_name })}>
+            <Link style={{ color: "var(--accent-text)", textDecoration: "underline" }} href={`/agents/${r.agent_id}?${new URLSearchParams({ tab: "stats", ...Object.fromEntries(periodToParams(period)) })}`} aria-label={t("viewAgent", { name: r.agent_name })}>
               {t("view")}
             </Link>
           );
@@ -106,5 +109,6 @@ export function AgentPerfTable({ agents, period }: { agents: AgentPerfRow[]; per
         })}
       </tbody>
     </table>
+    </div>
   );
 }

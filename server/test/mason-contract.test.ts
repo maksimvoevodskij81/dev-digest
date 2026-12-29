@@ -6,6 +6,7 @@ import {
   MasonInboxList,
   MasonEpicBoard,
   MasonErrorCode,
+  MasonPrDecisionBody,
   MASON_KEY_RE,
   MASON_ITEM_ID_RE,
 } from '../src/vendor/shared/contracts/mason.js';
@@ -122,9 +123,32 @@ describe('mason contract', () => {
     expect(MasonInbox.safeParse({ items: [item] }).success).toBe(false);
   });
 
-  it('lists all 9 error codes', () => {
-    // Expect: the enum has exactly the 9 codes of the spec.
-    expect(MasonErrorCode.options).toHaveLength(9);
+  it('lists all 10 error codes', () => {
+    // Expect: the enum has the 9 codes of the spec plus MASON_REFUSED for a refused PR decision.
+    expect(MasonErrorCode.options).toHaveLength(10);
+  });
+
+  it('keeps an old explain valid and reads the decision of a new one', () => {
+    const open = { id: 'ABC-1-5', kind: 'pr_decision', child: 'c1', title: 't', createdAt: 'x', files: [], choices: [], depth: 'short' };
+    const decision = { child: 'c1', sha: 'a'.repeat(40), number: 7, url: 'u', recommend: 'merge', why: 'w', ask: '', open: [], fixed: [], recheck: [] };
+    // Expect: an item without `decision` (old engine) and one with it both pass.
+    expect(MasonTicket.safeParse({ ...explain(), open: [open] }).success).toBe(true);
+    expect(MasonTicket.safeParse({ ...explain(), open: [{ ...open, decision }] }).success).toBe(true);
+    // Expect: a decision with a missing field is not accepted half way.
+    expect(MasonTicket.safeParse({ ...explain(), open: [{ ...open, decision: { child: 'c1' } }] }).success).toBe(false);
+  });
+
+  it('checks the PR decision body', () => {
+    const sha = 'a'.repeat(40);
+    const ok = (b: object) => MasonPrDecisionBody.safeParse(b).success;
+    // Expect: a good merge and a good finish pass.
+    expect(ok({ action: 'merge', child: 'c1', sha, acceptRisk: false })).toBe(true);
+    expect(ok({ action: 'finish', child: 'c1', sha, text: 'fix it' })).toBe(true);
+    // Expect: text that begins with a dash, empty text, a long text and a short sha are all refused.
+    expect(ok({ action: 'finish', child: 'c1', sha, text: '-x' })).toBe(false);
+    expect(ok({ action: 'recheck', child: 'c1', sha, text: ' ' })).toBe(false);
+    expect(ok({ action: 'recheck', child: 'c1', sha, text: 'a'.repeat(501) })).toBe(false);
+    expect(ok({ action: 'merge', child: 'c1', sha: 'abc', acceptRisk: false })).toBe(false);
   });
 
   it('MASON_KEY_RE accepts ABC-123 and rejects unsafe values', () => {

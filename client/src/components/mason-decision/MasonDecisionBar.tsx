@@ -6,24 +6,36 @@ import { Button } from "@devdigest/ui";
 import type { MasonInboxItem } from "@devdigest/shared/contracts/mason";
 import { useDecideMason, useMasonRuns, useMasonTicket } from "@/lib/hooks/mason";
 import { notify } from "@/lib/toast";
-import { choiceCommand } from "./helpers";
+import { choiceCommand, focusOnMount } from "./helpers";
+import { PrDecisionPanel } from "./PrDecisionPanel";
 import { s } from "./styles";
 
-const focusOnMount = (el: HTMLElement | null) => el?.focus();
-
 /** Approve and Reject for one open item. Other choices are shown as a terminal command only. */
-export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item: Pick<MasonInboxItem, "id" | "title" | "choices"> }) {
+export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item: Pick<MasonInboxItem, "id" | "kind" | "title" | "choices"> }) {
   const t = useTranslations("masonCommon.decision");
   const ticket = useMasonTicket(ticketKey).data;
   const runs = useMasonRuns().data;
   const decide = useDecideMason(ticketKey, (why) => notify.error(t(`notStarted.${why}`, { key: ticketKey })));
   const [confirming, setConfirming] = useState<"approve" | "reject" | null>(null);
 
-  const actions = (["approve", "reject"] as const).filter((c) => item.choices.includes(c));
+  // The engine refuses the plain Approve / Reject of a green PR: it has its own three choices. An old engine sends no `decision`: only text then.
+  const isPr = item.kind === "pr_decision";
+  const actions = (["approve", "reject"] as const).filter((c) => !isPr && item.choices.includes(c));
   const others = item.choices.filter((c) => c !== "approve" && c !== "reject");
   const closing = ticket?.traps.find((trap) => trap.code === "RUN_CLOSES_TICKET");
   const running = runs?.jobs.some((j) => j.key === ticketKey && j.state === "running") ?? false;
+  // a notice: one button, nothing to refuse
+  const notice = item.choices.length === 1 && actions[0] === "approve";
   const blocked = decide.isPending || running || !ticket;
+
+  const decision = ticket?.open.find((o) => o.id === item.id)?.decision;
+  if (isPr && decision) {
+    return (
+      <div style={s.bar}>
+        <PrDecisionPanel key={decision.sha} ticketKey={ticketKey} decision={decision} blocked={blocked} canWrite={runs?.writesEnabled === true} />
+      </div>
+    );
+  }
 
   function send(action: "approve" | "reject") {
     setConfirming(null);
@@ -32,6 +44,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
 
   return (
     <div style={s.bar}>
+      {isPr && <div>{item.title}</div>}
       {actions.length > 0 && runs?.writesEnabled && (
         <>
           {ticket?.traps.map((trap, i) => (
@@ -59,10 +72,10 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
                   kind={a === "approve" ? "primary" : "secondary"}
                   disabled={blocked}
                   loading={decide.isPending && decide.variables?.reject === (a === "reject")}
-                  aria-label={t(`${a}Label`, { id: item.id })}
+                  aria-label={t(notice ? "gotItLabel" : `${a}Label`, { id: item.id })}
                   onClick={() => (closing ? setConfirming(a) : send(a))}
                 >
-                  {t(a)}
+                  {notice ? t("gotIt") : t(a)}
                 </Button>
               ))
             )}
@@ -70,11 +83,16 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
           </div>
         </>
       )}
-      {others.map((c) => (
-        <div key={c} style={s.note}>
-          {t("terminal", { choice: c })} <code>{choiceCommand(c, ticketKey, item.id) ?? c}</code>
-        </div>
-      ))}
+      {others.length > 0 && (
+        <details>
+          <summary style={{ ...s.note, cursor: "pointer" }}>{t("more")}</summary>
+          {others.map((c) => (
+            <div key={c} style={{ ...s.note, paddingTop: 4 }}>
+              {c}: <code>{choiceCommand(c, ticketKey, item.id) ?? c}</code>
+            </div>
+          ))}
+        </details>
+      )}
     </div>
   );
 }

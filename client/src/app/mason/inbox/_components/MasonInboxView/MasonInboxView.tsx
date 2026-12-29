@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { EmptyState, Skeleton, Toggle } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
+import { PageContainer } from "@/components/page-shell";
 import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
@@ -21,15 +22,11 @@ export function MasonInboxView() {
 
   return (
     <AppShell crumb={[{ label: t("crumbMason"), href: "/mason" }, { label: t("title") }]}>
-      <div style={s.page}>
-        <div style={s.header}>
-          <div style={{ flex: 1 }}>
-            <h1 style={s.title}>{t("title")}</h1>
-            <p style={s.subtitle}>{t("subtitle")}</p>
-          </div>
-          <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
-        </div>
-
+      <PageContainer
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={<MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />}
+      >
         {runs && (
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
             <Toggle on={runs.writesEnabled} onChange={setWrites} />
@@ -55,7 +52,7 @@ export function MasonInboxView() {
             ))}
           </ul>
         )}
-      </div>
+      </PageContainer>
     </AppShell>
   );
 }

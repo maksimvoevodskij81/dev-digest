@@ -3,15 +3,21 @@
 import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button, EmptyState, Skeleton } from "@devdigest/ui";
+import { Badge, Button, EmptyState, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
+import { useMasonLabel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
+import { PageContainer, tableCard } from "@/components/page-shell";
+import { TONE } from "@/lib/tone";
 import { useMasonBoard } from "@/lib/hooks/mason";
 import { filterBoard, formatUsd, needsOwner, sortBoard, splitBoard, totalTokens, type MasonFilter } from "@/lib/mason";
 import { s } from "./styles";
 
+const STATUS_TONE = { parked: "warn", needsYou: "warn", working: "accent", done: "ok" } as const;
+
 export function MasonBoardView() {
+  const stage = useMasonLabel("stage");
   const t = useTranslations("masonBoard");
   const common = useTranslations("masonCommon");
   const [filter, setFilter] = React.useState<MasonFilter>("all");
@@ -28,27 +34,23 @@ export function MasonBoardView() {
 
   return (
     <AppShell crumb={[{ label: t("title") }]}>
-      <div style={s.page}>
-        <div style={s.head}>
-          <div style={{ flex: 1 }}>
-            <h1 style={s.title}>{t("title")}</h1>
-            <p style={s.subtitle}>{t("subtitle")}</p>
-          </div>
-          <Link href="/mason/inbox">{t("inboxLink")}</Link>
-        </div>
-
+      <PageContainer
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={<MasonRefreshBar onRefresh={board.refresh} isFetching={board.isFetching} dataUpdatedAt={board.dataUpdatedAt} />}
+      >
         <div style={s.toolbar}>
-          <MasonRefreshBar onRefresh={board.refresh} isFetching={board.isFetching} dataUpdatedAt={board.dataUpdatedAt} />
           {tab === "active" && (
           <div role="group" aria-label={t("filter.label")} style={s.filters}>
-            <Button kind="secondary" size="sm" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+            <Button kind={filter === "all" ? "primary" : "secondary"} size="sm" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               {t("filter.all")}
             </Button>
-            <Button kind="secondary" size="sm" aria-pressed={filter === "needs"} onClick={() => setFilter("needs")}>
+            <Button kind={filter === "needs" ? "primary" : "secondary"} size="sm" aria-pressed={filter === "needs"} onClick={() => setFilter("needs")}>
               {t("filter.needs")}
             </Button>
           </div>
           )}
+          <Link href="/mason/inbox" style={s.link}>{t("inboxLink")}</Link>
         </div>
 
         {/* Epics stay here after they are done and moved to Archive. */}
@@ -110,54 +112,54 @@ export function MasonBoardView() {
               <EmptyState icon="Workflow" title={t("emptyArchive.title")} body={t("emptyArchive.body")} />
             )}
         {tickets.length > 0 && (
+          <div style={tableCard}>
           <table style={s.table} aria-label={t("table.label")}>
             <thead>
               <tr>
-                <th scope="col" style={s.th}>{t("table.key")}</th>
-                <th scope="col" style={s.th}>{t("table.kind")}</th>
-                <th scope="col" style={s.th}>{t("table.stage")}</th>
-                <th scope="col" style={s.th}>{t("table.park")}</th>
-                <th scope="col" style={s.th}>{t("table.openItems")}</th>
-                <th scope="col" style={s.th}>{t("table.tokens")}</th>
-                <th scope="col" style={s.th}>{t("table.cost")}</th>
+                {(["key", "status", "stage", "openItems", "cost"] as const).map((k) => (
+                  <th key={k} scope="col" style={s.th}>{t(`table.${k}`)}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {tickets.map((item) => {
                 const total = totalTokens(item.tokens);
+                const status = item.park !== null ? "parked" : needsOwner(item) ? "needsYou" : item.stage === "done" ? "done" : "working";
                 return (
                   <tr key={item.key}>
                     <td style={s.td}>
-                      <Link href={`/mason/tickets/${encodeURIComponent(item.key)}`}>{item.key}</Link>
-                      {needsOwner(item) && <span style={s.badge}>{t("table.needsYou")}</span>}
+                      <Link href={`/mason/tickets/${encodeURIComponent(item.key)}`} style={s.link}>{item.key}</Link>
+                      {item.kind !== "ticket" && <span style={s.kind}>{item.kind}</span>}
                     </td>
-                    <td style={s.td}>{item.kind}</td>
-                    <td style={s.td}>{item.stage}</td>
-                    <td style={s.td}>{item.park ?? "-"}</td>
+                    <td style={s.td}>
+                      <Badge {...TONE[STATUS_TONE[status]]} dot>{t(`table.${status}`)}</Badge>
+                      {item.park !== null && <div style={s.why}>{item.park}</div>}
+                    </td>
+                    <td style={s.td}>{stage(item.stage)}</td>
                     <td style={s.td}>{item.openItems}</td>
                     <td
                       style={s.td}
-                      title={item.tokens ? t("table.tokensTitle", { input: item.tokens.input, output: item.tokens.output }) : undefined}
+                      title={item.tokens && total !== null ? t("table.tokensTitle", { total: total.toLocaleString("en-US"), input: item.tokens.input, output: item.tokens.output }) : undefined}
                     >
-                      {total === null ? "-" : total.toLocaleString("en-US")}
+                      {formatUsd(item.costUsd)}
                     </td>
-                    <td style={s.td}>{formatUsd(item.costUsd)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
         )}
 
             {tab === "active" && skipped.length > 0 && (
-              <div>
-                <p style={s.skipped}>{t("skipped.summary", { count: skipped.length })}</p>
+              <details>
+                <summary style={s.skipped}>{t("skipped.summary", { count: skipped.length })}</summary>
                 <ul style={s.skippedList}>
                   {skipped.map((k) => (
                     <li key={k.key}>{t("skipped.item", { key: k.key, reason: k.reason })}</li>
                   ))}
                 </ul>
-              </div>
+              </details>
             )}
             {tab === "archive" && oldFlow.length > 0 && (
               <details>
@@ -171,7 +173,7 @@ export function MasonBoardView() {
             )}
           </div>
         )}
-      </div>
+      </PageContainer>
     </AppShell>
   );
 }

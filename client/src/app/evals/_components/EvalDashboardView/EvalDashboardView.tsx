@@ -3,15 +3,17 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
+import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
 import { AppShell } from "../../../../components/app-shell";
 import { formatCasesPassed, formatPct } from "../../../../components/eval-metrics";
 import { useActiveEvalRuns, useEvalDashboard } from "../../../../lib/hooks/eval";
+import { tableCard } from "../../../../components/page-shell";
+import { TONE } from "../../../../lib/tone";
 import { AgentRow } from "./_components/AgentRow";
 import { BatchPanel } from "./_components/BatchPanel";
 import { RunAllModal } from "./_components/RunAllModal";
 import { SkillsSection } from "./_components/SkillsSection";
-import { formatDate, mergeRecentRuns } from "./helpers";
+import { STATUS_TONE, formatDate, mergeRecentRuns } from "./helpers";
 import { s } from "./styles";
 
 export function EvalDashboardView() {
@@ -46,6 +48,8 @@ export function EvalDashboardView() {
 
         {data && data.cases_total > 0 && (
           <>
+            <h2 style={s.h2}>{t("dashboard.agents.title")}</h2>
+            <div style={tableCard}>
             <table style={s.table}>
               <thead>
                 <tr>
@@ -63,6 +67,7 @@ export function EvalDashboardView() {
                 ))}
               </tbody>
             </table>
+            </div>
 
             <SkillsSection skills={data.skills ?? []} />
 
@@ -70,6 +75,7 @@ export function EvalDashboardView() {
             {recent.length === 0 ? (
               <div style={s.muted}>{t("dashboard.noRuns")}</div>
             ) : (
+              <div style={tableCard}>
               <table style={s.table}>
                 <thead>
                   <tr>
@@ -92,11 +98,12 @@ export function EvalDashboardView() {
                       <td style={s.td}>{formatPct(r.metrics.precision)}</td>
                       <td style={s.td}>{formatPct(r.metrics.grounding_pass_rate)}</td>
                       <td style={s.td}>{formatCasesPassed(r.metrics.cases_passed, r.metrics.cases_total)}</td>
-                      <td style={s.td}>{t(`runs.status.${r.status}`)}</td>
+                      <td style={s.td}><Badge {...TONE[STATUS_TONE[r.status] ?? "neutral"]}>{t(`runs.status.${r.status}`)}</Badge></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </>
         )}

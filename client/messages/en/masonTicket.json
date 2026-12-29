@@ -9,7 +9,9 @@
     "kind": "Kind",
     "route": "Route",
     "stage": "Stage",
-    "parked": "Parked"
+    "parked": "Parked",
+    "needsYou": "Needs you",
+    "tasks": "{count} tasks"
   },
   "stages": {
     "title": "Stages",
@@ -20,19 +22,19 @@
     "title": "Park reason"
   },
   "children": {
-    "title": "Children",
-    "empty": "No children yet.",
+    "title": "Tasks",
+    "empty": "No tasks yet.",
     "id": "Id",
     "repo": "Repo",
-    "childTitle": "Title",
+    "childTitle": "Task",
     "status": "Status",
     "pr": "PR",
     "dependsOn": "Depends on",
     "none": "-"
   },
   "open": {
-    "title": "Open items",
-    "empty": "No open items.",
+    "title": "Waiting for you ({count})",
+    "empty": "Nothing waits for you.",
     "id": "Id",
     "kind": "Kind",
     "child": "Child",
@@ -40,24 +42,20 @@
     "files": "Files",
     "choices": "Choices",
     "depth": "Depth",
-    "none": "-"
+    "none": "-",
+    "more": "Item details"
   },
   "decided": {
-    "title": "Decided, not handled yet",
-    "empty": "None."
+    "title": "Decided, not handled yet"
   },
   "tokens": {
-    "title": "Tokens",
     "input": "Input",
     "output": "Output",
     "cacheRead": "Cache read",
     "cacheWrite": "Cache write"
   },
   "traps": {
-    "title": "Traps",
-    "empty": "No traps.",
-    "code": "Code",
-    "say": "What it says",
+    "title": "Careful",
     "fix": "Fix"
   },
   "next": {
@@ -67,5 +65,6 @@
     "free": "Free step",
     "copy": "Copy command",
     "copied": "Copied"
-  }
+  },
+  "details": "Technical details"
 }

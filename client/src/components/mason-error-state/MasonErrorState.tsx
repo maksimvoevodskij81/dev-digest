@@ -15,6 +15,7 @@ const NS: Record<MasonErrorKind, string> = {
   MASON_CLI_ERROR: "cliError",
   MASON_ITEM_CLOSED: "itemClosed",
   MASON_WRITES_DISABLED: "writesDisabled",
+  MASON_REFUSED: "refused",
   not_found: "notFound",
   network_error: "network",
   unknown: "unknown",

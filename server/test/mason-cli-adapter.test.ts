@@ -354,6 +354,70 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect(lines(argsFile)).toEqual(['approve', 'ABC-1-2', 'approve', 'ABC-1-2', '--reject', 'run', 'ABC-1']);
     });
 
+    describe('prDecision', () => {
+      const sha = 'a'.repeat(40);
+      const merge = { key: 'ABC-1', action: 'merge', child: 'c1', sha, acceptRisk: false } as const;
+
+      it('builds the exact argv, with the text as one entry', async () => {
+        const { cli, argsFile } = fake.logging('fe', '{"ok":true,"command":"x"}');
+        const adapter = make(cli);
+        await adapter.prDecision(merge);
+        await adapter.prDecision({ ...merge, acceptRisk: true });
+        await adapter.prDecision({ key: 'ABC-1', action: 'finish', child: 'c1', sha, text: 'use  "quotes"; rm -rf x' });
+        await adapter.prDecision({ key: 'ABC-1', action: 'recheck', child: 'c2', sha, text: 'Is it safe?' });
+        // the argv is exact; the phrase is one entry, never split by spaces or read by a shell
+        expect(lines(argsFile)).toEqual([
+          'merge', 'ABC-1', 'c1', '--sha', sha, '--json',
+          'merge', 'ABC-1', 'c1', '--sha', sha, '--json', '--accept-risk',
+          'finish', 'ABC-1', 'c1', 'use  "quotes"; rm -rf x', '--sha', sha, '--json',
+          'recheck', 'ABC-1', 'c2', 'Is it safe?', '--sha', sha, '--json',
+        ]);
+      });
+
+      it.each([
+        ['text that starts with a dash', { action: 'finish', text: '--accept-risk' }],
+        ['text that starts with a dash after spaces', { action: 'recheck', text: '  -x' }],
+        ['empty text', { action: 'finish', text: '   ' }],
+        ['text with a line break', { action: 'finish', text: 'a\nb' }],
+        ['text over 500 characters', { action: 'recheck', text: 'a'.repeat(501) }],
+        ['a short sha', { action: 'merge', acceptRisk: false, sha: 'abc123' }],
+        ['a child that is a flag', { action: 'merge', acceptRisk: false, child: '--json' }],
+      ])('refuses %s before spawning', async (_name, over) => {
+        const { cli, argsFile } = fake.logging('fe', '{"ok":true}');
+        const err = await thrown(() => make(cli).prDecision({ ...merge, ...over } as never));
+        // nothing reached the CLI
+        expect(err).toBeInstanceOf(ValidationError);
+        expect(lines(argsFile)).toEqual([]);
+      });
+
+      it('turns an engine refusal into MASON_REFUSED with its words and code', async () => {
+        const cli = fake.script('fe', `echo '{"ok":false,"code":"OPEN_RISK","message":"1 open risk(s); add --accept-risk"}'; exit 2`);
+        const err = await thrown(() => make(cli).prDecision(merge));
+        // the engine's words reach the page, and the engine code is kept for it
+        expect(err.code).toBe('MASON_REFUSED');
+        expect(err.message).toBe('1 open risk(s); add --accept-risk');
+        expect(err.details).toEqual({ refusal: 'OPEN_RISK' });
+      });
+
+      it.each([
+        ['a lock or busy engine (exit 3)', 'exit 3', 'MASON_BUSY'],
+        ['a crash', 'echo boom >&2; exit 1', 'MASON_CLI_ERROR'],
+        ['exit 2 without the refusal JSON', 'echo "usage: x" >&2; exit 2', 'MASON_CLI_ERROR'],
+        ['exit 0 without ok:true', 'echo "{}"', 'MASON_CLI_ERROR'],
+      ])('%s', async (_name, body, code) => {
+        // each case has its own code and none is taken for success
+        expect((await thrown(() => make(fake.script('fe', body)).prDecision(merge))).code).toBe(code);
+      });
+
+      it('writes nothing when the server was started for a dry run', async () => {
+        const { cli, argsFile } = fake.logging('fe', '{"ok":true}');
+        const err = await thrown(() => make(cli, {}, { FLOW_DRY_RUN: '1' }).prDecision(merge));
+        // refused like approve, and the CLI is not started
+        expect(err.code).toBe('MASON_WRITES_DISABLED');
+        expect(lines(argsFile)).toEqual([]);
+      });
+    });
+
     it('writes nothing real when the server was started for a dry run', async () => {
       const { cli, argsFile } = fake.logging('fe');
       const adapter = make(cli, {}, { FLOW_DRY_RUN: '1' });

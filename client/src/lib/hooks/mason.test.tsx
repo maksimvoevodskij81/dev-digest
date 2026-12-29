@@ -19,7 +19,7 @@ vi.mock("../repo-context", () => ({
 
 import { ApiError } from "../api";
 import { Providers } from "../providers";
-import { masonKeys, useMasonBoard, useMasonEpicBoard, useMasonTicket } from "./mason";
+import { masonKeys, useMasonBoard, useMasonEpicBoard, useMasonInboxCount, useMasonTicket } from "./mason";
 
 const board = { tickets: [], skipped: [] };
 
@@ -37,6 +37,21 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => vi.useRealTimers());
+
+describe("useMasonInboxCount", () => {
+  it("asks once and stays silent where Mason is not installed, also after a page change", async () => {
+    get.mockRejectedValue(new ApiError("no Mason", 503, "MASON_NOT_INSTALLED"));
+    const { wrapper } = setup();
+    const first = renderHook(() => useMasonInboxCount(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    first.unmount();
+    const { result } = renderHook(() => useMasonInboxCount(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    // expected: one request for the whole session, and no badge
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(result.current).toBeUndefined();
+  });
+});
 
 describe("useMasonBoard", () => {
   it("fetches once on mount and polls again after 30 s", async () => {

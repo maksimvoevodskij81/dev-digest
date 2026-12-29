@@ -8,6 +8,7 @@ import { RepoSwitcher } from "./RepoSwitcher";
 
 export function Sidebar({ ctx }: { ctx: ShellContext }) {
   const Link = ctx.Link ?? DefaultLink;
+  const badges: Record<string, number | undefined> = { pulls: ctx.prCount, "mason-inbox": ctx.masonCount };
   return (
     <aside
       style={{
@@ -59,7 +60,7 @@ export function Sidebar({ ctx }: { ctx: ShellContext }) {
             {grp.items.map((it) => (
               <NavItem
                 key={it.key}
-                item={it.key === "pulls" && ctx.prCount != null ? { ...it, badge: String(ctx.prCount) } : it}
+                item={badges[it.key] != null ? { ...it, badge: String(badges[it.key]) } : it}
                 active={ctx.activeKey === it.key}
                 repoId={ctx.repoId}
                 Link={Link}
