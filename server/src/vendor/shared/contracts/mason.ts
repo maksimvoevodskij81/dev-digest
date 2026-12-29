@@ -283,8 +283,8 @@ export type MasonPrDecisionBody = z.infer<typeof MasonPrDecisionBody>;
 export const MasonPeek = z.object({ key: z.string(), title: z.string(), type: z.string(), status: z.string(), board: z.string().nullable() });
 export type MasonPeek = z.infer<typeof MasonPeek>;
 
-/** POST /mason/tickets/:key/action. `start` and `restart` then run the ticket. */
-export const MasonTicketAction = z.object({ action: z.enum(['start', 'archive', 'restore', 'restart']) });
+/** POST /mason/tickets/:key/action. `start`, `continue` (= restore) and `restart` then run the ticket. */
+export const MasonTicketAction = z.object({ action: z.enum(['start', 'archive', 'restore', 'continue', 'restart']) });
 export type MasonTicketAction = z.infer<typeof MasonTicketAction>;
 
 /** The last `run <KEY>` started here for a ticket. Kept in memory only. */
@@ -363,8 +363,8 @@ export interface MasonCli {
   decide(itemId: string, reject: boolean): Promise<void>;
   /** `merge` / `finish` / `recheck` of a green PR. Resolves with the engine's `{ok:true, ...}`; a refusal is MASON_REFUSED. */
   prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>>;
-  /** `close` / `reopen` / `restart`. A refusal is MASON_REFUSED with the engine's words. */
-  ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void>;
+  /** `close` / `reopen` / `resume` / `restart`. A refusal is MASON_REFUSED with the engine's words. */
+  ticketCommand(cmd: 'close' | 'reopen' | 'resume' | 'restart', key: string): Promise<void>;
   /** `run <key>`. Can take long and cost money. */
   startRun(key: string): Promise<MasonRunHandle>;
 }

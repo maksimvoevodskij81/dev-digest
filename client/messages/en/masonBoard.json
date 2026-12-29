@@ -62,12 +62,17 @@
     "failed": "Not done: {message}",
     "cost": "Mason works alone until the PR is open. The run costs money, writes to Jira and opens a PR on GitHub.",
     "start": "Start",
+    "continue": "Restore and continue",
+    "startOver": "Start over",
+    "stoppedAt": "Mason stopped at: {stage}, {date}.",
+    "choose": "Continue keeps the work so far. Start over begins from zero.",
+    "noStartOver": "Start over is not possible for this ticket, so it can only continue.",
     "cancel": "Cancel",
     "open": "Open it",
     "place": {
       "active": "Mason works on this ticket already.",
-      "closed": "This ticket is in the archive. You can restore it there.",
-      "done": "Mason finished this ticket already.",
+      "closed": "This ticket is in the archive.",
+      "done": "Mason finished this ticket already. For more work, make a new ticket in Jira.",
       "old-flow": "This ticket was done with the old tool. Mason cannot start it."
     }
   },
@@ -76,6 +81,8 @@
     "restore": "{key} is back on the board.",
     "undo": "Undo",
     "restartNotStarted": "{key} is reset, but the run could not start. Use Add ticket to start it.",
-    "failed": "{key}: not done. {message}"
+    "failed": "{key}: not done. {message}",
+    "continueNotStarted": "{key} is back on the board, but the run did not start. Archive it and add it again to try once more.",
+    "continueCloses": "{key} is back on the board. Mason did not run it, because the next run may close the ticket. Open the ticket first."
   }
 }

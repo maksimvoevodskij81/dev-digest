@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   runs: {} as Record<string, unknown>,
   peek: {} as Record<string, unknown>,
   post: vi.fn(),
-  notStarted: null as string | null,
+  notStarted: null as { key: string; action: string; why: string } | null,
 }));
 
 vi.mock("@/components/app-shell", () => ({
@@ -261,13 +261,68 @@ describe("MasonBoardView ticket buttons", () => {
     expect(h.post.mock.calls[0]![0]).toEqual({ key: "NEW-1", action: "start" });
   });
 
-  it("does not start a ticket that is on the board, or one Jira does not have", async () => {
+  const inArchive = { isFetching: false, isError: false, data: { key: "OLD-7", title: "An old idea", type: "Bug", status: "To Do", board: "closed" } };
+
+  it("continues an archived ticket from the Add window", async () => {
     withBoard();
-    h.peek = { isFetching: false, isError: false, data: { key: "OLD-7", title: "An old idea", type: "Bug", status: "To Do", board: "closed" } };
+    h.peek = inArchive;
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Add ticket" }));
     await type("OLD-7");
-    expect(screen.getByText(/is in the archive\. You can restore it there/)).toBeInTheDocument();
+    // where it stopped is said before a paid click
+    expect(screen.getByText(/This ticket is in the archive/)).toBeInTheDocument();
+    expect(screen.getByText(/Mason stopped at: refine, Dec 20, 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Restore and continue" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(h.post.mock.calls[0]![0]).toEqual({ key: "OLD-7", action: "continue" });
+  });
+
+  it("starts an archived ticket over only after a question", async () => {
+    withBoard();
+    h.peek = inArchive;
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Add ticket" }));
+    await type("OLD-7");
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    // the Add window gives way to the question, nothing is sent yet
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Start OLD-7 over?")).toBeInTheDocument();
+    expect(h.post).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Start over" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(h.post.mock.calls[0]![0]).toEqual({ key: "OLD-7", action: "restart" });
+  });
+
+  it("offers only Continue when the archived ticket has code", async () => {
+    withBoard({ closed: [{ ...closed, canRestart: false }] });
+    h.peek = inArchive;
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Add ticket" }));
+    await type("OLD-7");
+    expect(screen.getByRole("button", { name: "Restore and continue" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    expect(screen.getByText(/it can only continue/)).toBeInTheDocument();
+  });
+
+  it("tells when a restored ticket did not run", () => {
+    withBoard();
+    h.notStarted = { key: "OLD-7", action: "continue", why: "run_error" };
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent("OLD-7 is back on the board, but the run did not start. Archive it and add it again to try once more.");
+    cleanup();
+    h.notStarted = { key: "OLD-7", action: "continue", why: "closes_ticket" };
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent("the next run may close the ticket");
+  });
+
+  it("does not start a ticket that is on the board, or one Jira does not have", async () => {
+    withBoard();
+    h.peek = { isFetching: false, isError: false, data: { key: "IDLE-1", title: "A title", type: "Bug", status: "To Do", board: "active" } };
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Add ticket" }));
+    await type("IDLE-1");
+    expect(screen.getByText(/works on this ticket already/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     h.peek = { isFetching: false, isError: true, error: new ApiError("x", 404, "not_found") };
     await type("NEW-404");
@@ -297,7 +352,7 @@ describe("MasonBoardView ticket buttons", () => {
 
   it("drops the archive message when the same ticket starts over, and says when a run could not start", async () => {
     withBoard({ closed: [{ ...closed, key: "IDLE-1" }] });
-    h.notStarted = "GONE-1";
+    h.notStarted = { key: "GONE-1", action: "restart", why: "run_error" };
     setup();
     expect(screen.getByText(/GONE-1 is reset, but the run could not start/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Archive IDLE-1" }));
@@ -314,5 +369,12 @@ describe("MasonBoardView ticket buttons", () => {
     h.runs = { writesEnabled: true, jobs: [{ jobId: "1", key: "OLD-7", state: "finished", exitCode: 0, tail: "waits", startedAt: "" }] };
     setup();
     expect(screen.queryByText("OLD-7: run finished")).toBeNull();
+  });
+
+  it("shows why a run of a ticket with a row failed", () => {
+    withBoard();
+    h.runs = { writesEnabled: true, jobs: [{ jobId: "1", key: "IDLE-1", state: "failed", exitCode: 3, tail: "another process has the lock", startedAt: "" }] };
+    setup();
+    expect(screen.getByText(/another process has the lock/)).toBeInTheDocument();
   });
 });

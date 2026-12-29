@@ -72,7 +72,7 @@ export class MasonActions {
     });
   }
 
-  /** Add, archive, restore or start over. `start` and `restart` go on with a paid run. */
+  /** Add, archive, restore, continue (= restore) or start over. `start`, `continue` and `restart` go on with a paid run. */
   async ticketAction(workspaceId: string, key: string, { action }: MasonTicketAction, log?: AuditLog): Promise<MasonDecisionResult> {
     await this.requireWrites(workspaceId);
     return this.exclusive(key, async () => {
@@ -82,8 +82,18 @@ export class MasonActions {
         if (board !== null) throw new MasonCliError('MASON_REFUSED', `Mason knows ${key} already (${board})`);
         return { job: await this.start(key, log), notStarted: null };
       }
-      const cmd = ({ archive: 'close', restore: 'reopen', restart: 'restart' } as const)[action];
+      const cmd = ({ archive: 'close', restore: 'reopen', continue: 'reopen', restart: 'restart' } as const)[action];
       await this.audited(log, { key, action }, () => this.container.masonCli.ticketCommand(cmd, key));
+      if (action === 'continue') {
+        // a run does nothing on a parked ticket (a cancelled run parks it when it is archived), so wake it first
+        const back = await this.service.getFreshTicket(key).catch(() => null);
+        if (back?.park && !closesTicket(back)) {
+          const awake = await this.audited(log, { key, action: 'resume' }, () => this.container.masonCli.ticketCommand('resume', key)).then(() => true, () => false);
+          if (!awake) return { job: null, notStarted: 'run_error' };
+        }
+        // a restored ticket has a history: the same guard as after a decision
+        return this.runAfter(key, false, log);
+      }
       if (action !== 'restart') return { job: null, notStarted: null };
       const job = await this.start(key, log).catch(() => null);
       return { job, notStarted: job ? null : 'run_error' };
