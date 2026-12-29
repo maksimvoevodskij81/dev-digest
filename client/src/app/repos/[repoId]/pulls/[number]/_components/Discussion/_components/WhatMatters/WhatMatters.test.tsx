@@ -11,6 +11,9 @@ vi.mock("@/lib/hooks/external-findings", () => ({
   useGenerateDiscussionSummary: () => mutation,
 }));
 
+// its own test covers the setting and the call
+vi.mock("@/components/translate", () => ({ Translate: ({ text }: { text: string }) => <button data-text={text}>Translate</button> }));
+
 import { WhatMatters } from "./WhatMatters";
 
 afterEach(cleanup);
@@ -46,9 +49,11 @@ describe("WhatMatters", () => {
     expect(screen.getByRole("link", { name: "copilot · a.ts:3" }).getAttribute("href")).toBe("https://github.com/acme/r/pull/1#x");
     expect(screen.getByText("Must")).toBeTruthy();
     // expected: the page says that the thread has more than the quote
-    expect(screen.getByText(/leaves out 1 other comments and 9 words/)).toBeTruthy();
+    expect(screen.getByText(/Not shown here: 9 words, 1 other comments/)).toBeTruthy();
+    // expected: the translation gets the whole point, not only its title
+    expect(screen.getByRole("button", { name: "Translate" }).getAttribute("data-text")).toBe("Lost rows\nd");
     expect(screen.getByText("rev: rows are lost")).toBeTruthy();
-    expect(screen.getByText("Could not be checked against the code.")).toBeTruthy();
+    expect(screen.getByText("The model did not check this in the code.")).toBeTruthy();
     // expected: a fresh and full summary has no warnings
     expect(screen.queryByRole("alert")).toBeNull();
   });

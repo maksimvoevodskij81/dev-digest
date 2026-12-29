@@ -146,7 +146,7 @@
     "loadFailed": "The last summary could not be loaded.",
     "dropped": "Points removed because their quote was not found in the comments: {count}. Read the full texts below.",
     "raised": "raised by a rule: open comment or changes requested",
-    "more": "The quote leaves out {comments} other comments and {words} words.",
+    "more": "Not shown here: {words} words, {comments} other comments.",
     "made": "Written by {model}, {time}",
     "caution": "A model can be wrong or miss a detail: the full texts are below.",
     "importance": {
@@ -157,7 +157,7 @@
     "code": {
       "confirmed": "Seen in the current code.",
       "not_confirmed": "Not seen in the code around the comment.",
-      "cannot_tell": "Could not be checked against the code."
+      "cannot_tell": "The model did not check this in the code."
     }
   },
   "foundByMany": {
