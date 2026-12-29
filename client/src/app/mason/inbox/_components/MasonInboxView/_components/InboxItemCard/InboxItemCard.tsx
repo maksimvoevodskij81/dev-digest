@@ -18,7 +18,7 @@ export function InboxItemCard({ item }: { item: MasonInboxItem }) {
         <strong style={s.title}>{kind(item.kind)}</strong>
         <time dateTime={item.createdAt} title={item.createdAt} style={s.when}>{formatWhen(item.createdAt)}</time>
       </div>
-      {/* the PR panel says the same with more detail */}
+      {/* the bar shows the title of a PR decision */}
       {item.kind !== "pr_decision" && <div style={s.text}>{item.title}</div>}
       {item.files.length > 0 && <div style={s.meta}>{t("files")}: {item.files.join(", ")}</div>}
       <MasonDecisionBar ticketKey={item.ticket} item={item} />

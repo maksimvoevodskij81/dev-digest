@@ -213,7 +213,7 @@ export class ProcessMasonCli implements MasonCli {
   /** The variable is not forwarded, so a write would be real although the owner asked for a dry run. */
   private refuseDryRun(): void {
     if (this.baseEnv.FLOW_DRY_RUN !== '1') return;
-    throw new MasonCliError('MASON_WRITES_DISABLED', 'The server was started with FLOW_DRY_RUN=1, so Approve and Reject are off');
+    throw new MasonCliError('MASON_WRITES_DISABLED', 'The server was started with FLOW_DRY_RUN=1, so the Mason buttons are off');
   }
 
   private async prepare(): Promise<NodeJS.ProcessEnv> {

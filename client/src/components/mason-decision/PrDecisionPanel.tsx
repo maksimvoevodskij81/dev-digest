@@ -7,6 +7,7 @@ import { MASON_PR_TEXT_MAX, type MasonPrDecision } from "@devdigest/shared/contr
 import { usePrDecisionMason } from "@/lib/hooks/mason";
 import { notify } from "@/lib/toast";
 import { CodeText } from "./CodeText";
+import { focusOnMount } from "./helpers";
 import { s } from "./styles";
 
 const ACTIONS = ["merge", "finish", "recheck"] as const;
@@ -21,7 +22,10 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
   const id = useId();
   // an unknown recommendation preselects nothing: the owner chooses
   const [picked, setPicked] = useState<Action | null>(isAction(decision.recommend) ? decision.recommend : null);
-  const [confirming, setConfirming] = useState(false);
+  // the risks the open confirm was about: a poll can bring other ones for the same commit, then the owner is asked again
+  const risks = JSON.stringify(decision.open);
+  const [asked, setAsked] = useState<string | null>(null);
+  const confirming = asked === risks;
   const [finish, setFinish] = useState(decision.recommend === "finish" ? decision.ask : "");
   const [recheck, setRecheck] = useState(decision.recommend === "recheck" ? decision.ask : "");
 
@@ -111,7 +115,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
                 checked={picked === a}
                 onChange={() => {
                   setPicked(a);
-                  setConfirming(false);
+                  setAsked(null);
                 }}
               />
               <span style={{ minWidth: 0 }}>
@@ -129,7 +133,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
       {canWrite && picked === "merge" && (
         <div style={s.bar}>
           {confirming ? (
-            <div role="alert" tabIndex={-1} ref={(el) => el?.focus()} style={s.warn}>
+            <div role="alert" tabIndex={-1} ref={focusOnMount} style={s.warn}>
               {t(risky ? "mergeConfirmRiskText" : "mergeConfirmText", { number: decision.number, sha })}
             </div>
           ) : (
@@ -139,13 +143,13 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
             {confirming ? (
               // Cancel first: a double click or a held Enter must not merge.
               <>
-                <Button key="cancel" onClick={() => setConfirming(false)}>{t("cancel")}</Button>
+                <Button key="cancel" onClick={() => setAsked(null)}>{t("cancel")}</Button>
                 <Button
                   key="confirm"
                   kind="danger"
                   disabled={off}
                   onClick={() => {
-                    setConfirming(false);
+                    setAsked(null);
                     send.mutate({ action: "merge", ...target, acceptRisk: risky });
                   }}
                 >
@@ -153,7 +157,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
                 </Button>
               </>
             ) : (
-              <Button kind={risky ? "danger" : "primary"} disabled={off} loading={pending("merge")} onClick={() => setConfirming(true)}>
+              <Button kind={risky ? "danger" : "primary"} disabled={off} loading={pending("merge")} onClick={() => setAsked(risks)}>
                 {t(risky ? "mergeRisk" : "merge")}
               </Button>
             )}

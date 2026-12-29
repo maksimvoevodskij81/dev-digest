@@ -57,7 +57,7 @@
     },
     "writesDisabled": {
       "title": "Buttons are off",
-      "body": "Turn on Approve and Reject on the Mason inbox page."
+      "body": "Turn them on in the Mason inbox."
     },
     "refused": {
       "title": "Mason said no",
@@ -128,7 +128,6 @@
     "recheckLabel": "Your question about this PR",
     "recheckSend": "Ask Mason",
     "rechecking": "Mason is checking the code. This can take a few minutes.",
-    "working": "Working...",
     "paid": "This also runs the ticket at once. The run can cost money.",
     "answers": "Answers to your questions",
     "refs": "Places in the code",

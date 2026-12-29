@@ -40,10 +40,10 @@ flowchart TD
   MASON -->|"GET /mason/board"| API
   MTICKET -->|"GET /mason/tickets/:key"| API
   MEPIC -->|"GET /mason/epics/:key"| API
-  MINBOX -->|"GET /mason/inbox · /mason/runs<br/>POST /mason/tickets/:key/(decide|cancel)"| API
+  MINBOX -->|"GET /mason/inbox · /mason/runs<br/>POST /mason/tickets/:key/(decide|pr-decision|cancel)"| API
 ```
 
-Mason pages (`/mason`, `/mason/tickets/[key]`, `/mason/epics/[key]`, `/mason/inbox`) show Mason's state. Approve and Reject buttons appear
+Mason pages (`/mason`, `/mason/tickets/[key]`, `/mason/epics/[key]`, `/mason/inbox`) show Mason's state. Approve and Reject, and Merge, Finish and Recheck for a green PR, appear
 after you turn them on with the switch on the inbox page; a click also runs the ticket. The pages need the server to find a
 flow-engine CLI with `status --json` / `inbox --json` (the Epic board also needs `board KEY --json`; an older engine gives the text "Update DevDigest or flow-engine"); `FLOW_ENGINE` is read when the server starts (restart after
 a change). The CLI gets an allowlisted env only (no keys or tokens).

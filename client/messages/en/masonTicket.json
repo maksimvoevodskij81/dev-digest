@@ -46,11 +46,9 @@
     "more": "Item details"
   },
   "decided": {
-    "title": "Decided, not handled yet",
-    "empty": "None."
+    "title": "Decided, not handled yet"
   },
   "tokens": {
-    "title": "Tokens",
     "input": "Input",
     "output": "Output",
     "cacheRead": "Cache read",
@@ -58,9 +56,6 @@
   },
   "traps": {
     "title": "Careful",
-    "empty": "No traps.",
-    "code": "Code",
-    "say": "What it says",
     "fix": "Fix"
   },
   "next": {

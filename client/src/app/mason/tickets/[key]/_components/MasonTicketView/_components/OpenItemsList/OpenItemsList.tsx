@@ -19,8 +19,8 @@ export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: 
         <ul style={{ ...s.list, paddingLeft: 0, listStyle: "none", gap: 12 }}>
           {items.map((it) => (
             <li key={it.id} style={s.item}>
-              {/* the PR panel has its own title */}
-              {!it.decision && (
+              {/* the bar shows the title of a PR decision */}
+              {it.kind !== "pr_decision" && (
                 <div>
                   <div style={s.itemTitle}>{kind(it.kind)}</div>
                   <div style={s.sub}>{it.title}</div>

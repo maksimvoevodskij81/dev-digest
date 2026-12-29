@@ -1,3 +1,6 @@
+/** A stable ref: an inline one would take the focus again on every rerender. */
+export const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 /** Terminal command of a choice that has no button here; null when we do not know one. */
 export function choiceCommand(choice: string, ticketKey: string, itemId: string): string | null {
   switch (choice) {

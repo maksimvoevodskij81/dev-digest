@@ -24,9 +24,9 @@ vi.mock("@/lib/toast", () => ({ notify: { error: h.error } }));
 import { MasonDecisionBar, MasonRunPanel } from "./index";
 
 const job = (over: Partial<MasonRunJob> = {}): MasonRunJob => ({ jobId: "j", key: "ABC-1", state: "running", exitCode: null, tail: "", startedAt: "x", ...over });
-const show = (ui: React.ReactNode) =>
-  render(<NextIntlClientProvider locale="en" messages={{ masonCommon }}>{ui}</NextIntlClientProvider>);
-const bar = (choices = ["approve", "reject"]) => show(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-2", title: "Push it?", choices }} />);
+const wrap = (ui: React.ReactNode) => <NextIntlClientProvider locale="en" messages={{ masonCommon }}>{ui}</NextIntlClientProvider>;
+const show = (ui: React.ReactNode) => render(wrap(ui));
+const bar = (choices = ["approve", "reject"]) => show(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-2", kind: "ready_to_push", title: "Push it?", choices }} />);
 
 beforeEach(() => {
   h.traps = [];
@@ -110,9 +110,10 @@ describe("MasonRunPanel", () => {
 
 const SHA = "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0";
 const decision = (over: object = {}) => ({ child: "c1", sha: SHA, number: 12, url: "https://example.test/pr/12", recommend: "merge", why: "All checks are green.", ask: "", open: [], fixed: [], recheck: [], ...over });
+const prBarUi = () => wrap(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-5", kind: "pr_decision", title: "PR ready", choices: ["approve", "reject"] }} />);
 const prBar = (d: object | null = decision()) => {
   h.open = [{ id: "ABC-1-5", kind: "pr_decision", child: "c1", title: "PR ready", createdAt: "x", files: [], choices: ["approve", "reject"], depth: "short", decision: d ?? undefined }];
-  return show(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-5", title: "PR ready", choices: ["approve", "reject"] }} />);
+  return render(prBarUi());
 };
 const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
 const sent = () => (h.pr.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
@@ -183,6 +184,22 @@ describe("PrDecisionPanel", () => {
     expect(sent()).toEqual([{ action: "merge", child: "c1", sha: SHA, acceptRisk: true }]);
   });
 
+  it("a poll does not take the focus back, and new risks close an open merge confirm", () => {
+    const view = prBar();
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    const yes = screen.getByRole("button", { name: /^Yes, merge/ });
+    yes.focus();
+    view.rerender(prBarUi());
+    // expected: the keyboard stays on the button
+    expect(document.activeElement).toBe(yes);
+    h.open = [{ ...h.open[0], decision: decision({ open: ["Race in the cache"] }) }];
+    view.rerender(prBarUi());
+    // expected: the owner confirmed no risk, so he is asked again and nothing is sent
+    expect(screen.queryByRole("button", { name: /^Yes, merge/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Merge, I accept the risk" })).toBeTruthy();
+    expect(sent()).toEqual([]);
+  });
+
   it("prefills the field of the recommended action only, and Finish is off while empty", () => {
     prBar(decision({ recommend: "recheck", ask: "Is the cache safe?" }));
     // expected: Recheck is picked and prefilled with Mason's question
@@ -247,11 +264,13 @@ describe("PrDecisionPanel", () => {
     expect(h.error.mock.calls[0]![0]).toContain("not merged yet");
   });
 
-  it("shows nothing new for an old engine, and no buttons when the switch is off", () => {
+  it("shows only the text for an old engine, and no buttons when the switch is off", () => {
     prBar(null);
     // expected: no PR buttons, no fields, and no Approve or Reject
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
+    // expected: the owner still reads what waits for him
+    expect(screen.getByText("PR ready")).toBeTruthy();
     cleanup();
     h.runs = { writesEnabled: false, jobs: [] };
     prBar();

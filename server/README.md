@@ -132,9 +132,10 @@ Results are cached in memory for 10 s.
 | `GET /mason/inbox` | `MasonInbox` from `inbox --json` plus one `explain` per ticket with open items |
 | `GET /mason/runs` | is the switch on, and the last run started here per ticket (kept in memory for 1 h) |
 | `POST /mason/tickets/:key/decide` | `approve <id>` or `approve <id> --reject`, then at once `run KEY`. The run can cost money, push code and write to Jira or GitHub |
+| `POST /mason/tickets/:key/pr-decision` | the choice on a green PR: `merge`, `finish` or `recheck` for the child and commit the page showed. `merge` and `finish` then `run KEY` (paid) |
 | `POST /mason/tickets/:key/cancel` | kills the run started here |
 
-`decide` answers 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
+`decide` and `pr-decision` answer 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
 Mason inbox page, off by default), and always when the server was started with `FLOW_DRY_RUN=1`. `cancel` works with the switch off. Before a decision the server reads the ticket again and refuses an item that is
 closed, or whose title is not the one the owner saw. If the run may close the ticket (`RUN_CLOSES_TICKET`), it needs a
 second confirmation. One action per ticket at a time. `cancel` kills Mason's own process group; a check that Mason started in another group (for example `dotnet test`) can go on
@@ -149,10 +150,11 @@ Errors (`MasonCliError`, `code` field of the error body):
 |------|------|------|
 | `MASON_NOT_INSTALLED` | 503 | CLI file missing, not executable or could not start |
 | `MASON_HOME_MISSING` | 503 | Mason home folder does not exist |
-| `MASON_TIMEOUT` | 504 | no answer in 15 s (60 s for a decision; read the ticket before you try again) |
+| `MASON_TIMEOUT` | 504 | no answer in 15 s (60 s for a decision, 16 min for `recheck`; read the ticket before you try again) |
 | `MASON_BAD_OUTPUT` | 502 | not valid JSON, wrong shape, or stdout over 4 MiB |
 | `MASON_UNSUPPORTED_SCHEMA` | 502 | JSON schema version is not known |
 | `MASON_BUSY` | 409 | CLI exit code 3 |
+| `MASON_REFUSED` | 409 | the engine refused a PR decision; its code is in `details.refusal`, e.g. `OPEN_RISK` |
 | `MASON_CLI_ERROR` | 502 | any other non-zero exit (redacted stderr tail, max 300 chars) |
 
 Needs a flow-engine that has `status --json` and `inbox --json`; an older build gives `MASON_BAD_OUTPUT`

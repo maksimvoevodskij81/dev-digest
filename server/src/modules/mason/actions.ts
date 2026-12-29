@@ -111,7 +111,7 @@ export class MasonActions {
 
   private async requireWrites(workspaceId: string): Promise<void> {
     if (await this.repo.writesEnabled(workspaceId)) return;
-    throw new MasonCliError('MASON_WRITES_DISABLED', 'Approve and Reject are turned off');
+    throw new MasonCliError('MASON_WRITES_DISABLED', 'The Mason buttons are turned off');
   }
 
   /** The item must still be open and be exactly what the owner saw. */
