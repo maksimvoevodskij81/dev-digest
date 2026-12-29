@@ -110,7 +110,7 @@ describe("MasonBoardView", () => {
     expect(row("RUN-1").getByText("step 2 of 4")).toBeInTheDocument();
     expect(row("STOP-1").getByText("Not running")).toBeInTheDocument();
     expect(row("STOP-1").getByText("1m 00s")).toBeInTheDocument();
-    expect(row("CI-1").getByText("Waiting for CI")).toBeInTheDocument();
+    expect(row("CI-1").getByText("Waiting for CI or merge")).toBeInTheDocument();
   });
 
   it("shows the empty states without an error", () => {

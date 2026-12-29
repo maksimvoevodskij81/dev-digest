@@ -180,6 +180,30 @@ describe("ticket actions", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("polls every 5 s from the start of a run, before the step shows up", async () => {
+    get.mockResolvedValue({ tickets: [{ key: "ABC-1" }], skipped: [] });
+    const { wrapper, qc } = setup();
+    qc.setQueryData(masonKeys.runs, { writesEnabled: true, jobs: [{ key: "ABC-1", state: "running" }] });
+    renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["ABC-1", 2],
+    ["ABC-2", 1],
+  ])("while ABC-1 works, the page of %s reads %i times in 5 s", async (key, reads) => {
+    get.mockResolvedValue({ key });
+    const { wrapper, qc } = setup();
+    qc.setQueryData(masonKeys.board, { tickets: [{ key: "ABC-1", workingSince: "2026-12-29T10:00:00Z" }], skipped: [] });
+    renderHook(() => useMasonTicket(key), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    // only the ticket that works is read faster
+    expect(get).toHaveBeenCalledTimes(reads);
+  });
+
   it("remembers a reset ticket whose run did not start, until the next action", async () => {
     const { wrapper } = setup();
     const done = vi.fn();

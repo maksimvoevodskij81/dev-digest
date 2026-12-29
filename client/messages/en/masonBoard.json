@@ -25,7 +25,7 @@
     "time": "Time worked",
     "notRunning": "Not running",
     "timeTitle": "Time Mason worked. Waiting for you or for CI is not counted.",
-    "waitingCi": "Waiting for CI"
+    "waitingCi": "Waiting for CI or merge"
   },
   "empty": {
     "title": "No active tickets",
