@@ -55,4 +55,15 @@ describe('JobRunner', () => {
     // awaiting `done` reports the failure
     await expect(done).rejects.toThrow('clone failed');
   });
+
+  it('jobs lost by a restart are marked failed with the reason', async () => {
+    const set = vi.fn(() => ({ where: () => ({ returning: async () => [{ id: 'job-1' }] }) }));
+
+    const out = await new JobRunner({ update: () => ({ set }) } as unknown as Db).failInterrupted();
+
+    // the row says why it stopped
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed', error: 'interrupted (server restart)' }));
+    // the boot log can say how many
+    expect(out).toBe(1);
+  });
 });

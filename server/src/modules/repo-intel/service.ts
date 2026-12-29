@@ -28,7 +28,8 @@ import {
 } from '../../adapters/astgrep/index.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { extname } from 'node:path';
-import { RepoIntelRepository, type FullSymbolRow } from './repository.js';
+import { CLONE_JOB_KIND } from '../repos/constants.js';
+import { RepoIntelRepository, type FullSymbolRow, type RepoBasics } from './repository.js';
 import type {
   BlastCallerRow,
   BlastChangedSymbol,
@@ -143,7 +144,8 @@ export class RepoIntelService implements RepoIntel {
   async resyncRepo(repoId: string): Promise<IndexResult> {
     const startedAt = Date.now();
     const repo = await this.repo.getRepoBasics(repoId);
-    if (!repo || !repo.clonePath) {
+    if (repo && !repo.clonePath) await this.enqueueClone(repo);
+    if (!repo?.clonePath) {
       return { status: 'degraded', filesIndexed: 0, filesSkipped: 0, durationMs: Date.now() - startedAt, reason: 'no_clone' };
     }
     const ref: RepoRef = { owner: repo.owner, name: repo.name };
@@ -159,6 +161,13 @@ export class RepoIntelService implements RepoIntel {
       };
     }
     return runIncremental(this.container, this.repo, { repoId });
+  }
+
+  /** The first clone never finished: start it again. The index follows by itself when the clone is there. */
+  private async enqueueClone({ id, owner, name, workspaceId }: RepoBasics): Promise<void> {
+    // two clones into one folder break each other
+    if (await this.repo.hasOpenJob(id, CLONE_JOB_KIND)) return;
+    await this.container.jobs.enqueue(workspaceId, CLONE_JOB_KIND, { repoId: id, owner, name });
   }
 
   /**
@@ -386,7 +395,8 @@ export class RepoIntelService implements RepoIntel {
 
     // Precomputed facts per caller file (endpoints + crons), so consumers can
     // attribute them to the changed symbol whose callers live in that file.
-    const facts = await this.repo.getFileFacts(repoId, callerFiles);
+    // The changed files too: a changed controller affects its own endpoints.
+    const facts = await this.repo.getFileFacts(repoId, [...new Set([...callerFiles, ...changedFiles])]);
     const endpoints = new Set<string>();
     const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
     for (const f of facts) {

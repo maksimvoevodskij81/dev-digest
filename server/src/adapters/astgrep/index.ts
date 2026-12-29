@@ -22,6 +22,7 @@ import { extname, join } from 'node:path';
 import { readContainedFile } from '../../platform/contained-read.js';
 
 import type { ExtractedReference, ExtractedSymbol } from '../codeindex/extract.js';
+import { csharpReferences, isCsharp, isGeneratedCsharp, scanCsharp } from '../csharp/index.js';
 import { MAX_SIGNATURE_CHARS, SUPPORTED_EXT } from '../../modules/repo-intel/constants.js';
 
 // ---------------------------------------------------------------------------
@@ -53,6 +54,9 @@ export interface ParsedImport {
 // ---------------------------------------------------------------------------
 
 const SUPPORTED_SET: ReadonlySet<string> = new Set(SUPPORTED_EXT);
+
+/** Files the index can read: the languages of ast-grep and C#, which has its own reader. */
+export const isIndexable = (file: string): boolean => (isCsharp(file) && !isGeneratedCsharp(file)) || langForFile(file) !== null;
 
 export function langForFile(file: string): Lang | null {
   const ext = extname(file).toLowerCase();
@@ -171,6 +175,7 @@ function getField(n: SgNode, name: string): SgNode | null {
  * twice (qualified + bare) for parity with the regex extractor.
  */
 export function parseSymbols(file: string, source: string): ParsedSymbol[] {
+  if (isCsharp(file)) return scanCsharp(source).symbols;
   const lang = langForFile(file);
   if (!lang) return [];
 
@@ -400,6 +405,7 @@ function dedupe(syms: ParsedSymbol[]): ParsedSymbol[] {
  *   - the declaration line itself (matched by name + line)
  */
 export function parseReferences(file: string, source: string): ParsedReference[] {
+  if (isCsharp(file)) return csharpReferences(source).map((r) => ({ ...r, refFile: file }));
   const lang = langForFile(file);
   if (!lang) return [];
 

@@ -71,13 +71,13 @@ export class ConventionsService {
   /**
    * C2 — the files a scan sends to the model: lint/TS/format configs at the
    * root and in first-level dirs + the top-N ranked sources from repo-intel.
-   * repo-intel indexes only TS/JS, so the free places go to C# files of the clone.
+   * The rank of C# files follows usage, so it favours DTOs and tests: C# files are picked from the clone instead.
    * Pure code: never calls a model.
    */
   async sampleFiles(workspaceId: string, repoId: string): Promise<{ repo: ConventionRepoRow; files: SampledFile[] }> {
     const repo = await this.requireRepo(workspaceId, repoId);
     if (!repo.clonePath) throw new ValidationError('Repository is not cloned yet');
-    const ranked = await this.container.repoIntel.getConventionSamples(repoId, CONVENTION_SAMPLE_COUNT);
+    const ranked = (await this.container.repoIntel.getConventionSamples(repoId, CONVENTION_SAMPLE_COUNT)).filter((p) => !/\.cs$/i.test(p));
     const csharp = await listCSharpFiles(repo.clonePath, CONVENTION_SAMPLE_COUNT - ranked.length);
     const sources = [...ranked, ...csharp];
     if (sources.length === 0) {
