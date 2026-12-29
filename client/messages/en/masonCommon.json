@@ -201,7 +201,10 @@
   },
   "progress": {
     "step": "step {n} of {total}",
-    "workTime": "Mason worked:"
+    "workTime": "Mason worked:",
+    "working": "Mason is working",
+    "nothingToDo": "You do not need to do anything now.",
+    "workTimeNow": "Working time so far:"
   },
   "fullText": "Full text from Mason"
 }

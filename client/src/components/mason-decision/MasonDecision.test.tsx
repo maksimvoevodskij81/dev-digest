@@ -121,6 +121,18 @@ const prBar = (d: object | null = decision()) => {
 const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
 const sent = () => (h.pr.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
 
+describe("while Mason works on the ticket", () => {
+  it("says it runs instead of a warning, and takes no decision", () => {
+    h.traps = [{ code: "LOCKED", say: "Another flow-engine process is working" }];
+    render(wrap(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-2", kind: "ready_to_push", title: "Send c1?", choices: ["approve", "reject"] }} />));
+    // the lock is Mason himself: no "Careful: another process"
+    expect(screen.queryByText(/Another flow-engine process/)).toBeNull();
+    expect(screen.getByText("This ticket is running now.")).toBeInTheDocument();
+    // a run started in the terminal blocks the buttons too
+    expect(screen.getByRole("button", { name: /^Approve/ })).toBeDisabled();
+  });
+});
+
 describe("PrDecisionPanel", () => {
   it("shows Mason's advice first and makes the recommended button the primary one", () => {
     prBar(decision({ recommend: "finish", why: "One small gap.", ask: "Add the missing test" }));

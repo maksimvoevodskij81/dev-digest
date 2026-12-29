@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { MasonInboxItem } from "@devdigest/shared/contracts/mason";
 import { useDecideMason, useMasonRuns, useMasonTicket } from "@/lib/hooks/mason";
+import { LOCKED, isMasonWorking } from "@/lib/mason";
 import { notify } from "@/lib/toast";
 import { Translate } from "@/components/translate";
 import { choiceCommand, focusOnMount } from "./helpers";
@@ -24,7 +25,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
   const actions = (["approve", "reject"] as const).filter((c) => !isPr && item.choices.includes(c));
   const others = item.choices.filter((c) => c !== "approve" && c !== "reject");
   const closing = ticket?.traps.find((trap) => trap.code === "RUN_CLOSES_TICKET");
-  const running = runs?.jobs.some((j) => j.key === ticketKey && j.state === "running") ?? false;
+  const running = isMasonWorking(ticket?.traps) || (runs?.jobs.some((j) => j.key === ticketKey && j.state === "running") ?? false);
   // a notice: one button, nothing to refuse
   const notice = item.choices.length === 1 && actions[0] === "approve";
   const blocked = decide.isPending || running || !ticket;
@@ -48,7 +49,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
       {isPr && <div>{item.title}<Translate text={item.title} /></div>}
       {actions.length > 0 && runs?.writesEnabled && (
         <>
-          {ticket?.traps.map((trap, i) => (
+          {ticket?.traps.filter((x) => x.code !== LOCKED).map((trap, i) => (
             <div key={i} style={s.note}>{t("trap", { say: trap.say })}</div>
           ))}
           {ticket?.next && <div style={s.note}>{ticket.next.why}{ticket.next.paid && ` ${t("nextPaid")}`}</div>}

@@ -97,6 +97,15 @@ describe("MasonTicketView", () => {
     expect(screen.getByRole("link", { name: "Back to the board" })).toHaveAttribute("href", "/mason");
   });
 
+  it("says calmly that Mason works, and keeps the other warnings", () => {
+    h.q = { ...base, data: { ...TICKET, traps: [{ code: "LOCKED", say: "Another flow-engine process is working" }, ...TICKET.traps] } };
+    setup();
+    expect(screen.getByText("Mason is working").closest("[role=status]")).toHaveTextContent("You do not need to do anything now.");
+    // his own lock is no warning; a real one stays
+    expect(screen.queryByText(/Another flow-engine process/)).toBeNull();
+    expect(screen.getByText("Fix: do the fix")).toBeInTheDocument();
+  });
+
   it("marks nothing as done or current when the stage is not in the stage list", () => {
     h.q = { ...base, data: { ...TICKET, stage: "parked-unknown" } };
     setup();

@@ -12,6 +12,7 @@ import { Translate } from "@/components/translate";
 import { WorkTime } from "@/components/mason-progress";
 import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
+import { LOCKED, isMasonWorking } from "@/lib/mason";
 import { StageTrail } from "./_components/StageTrail";
 import { ChildrenTable } from "./_components/ChildrenTable";
 import { OpenItemsList } from "./_components/OpenItemsList";
@@ -29,6 +30,8 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
   const board = useMasonBoard().data;
   const row = board?.tickets.find((x) => x.key === ticketKey);
   const jiraTitle = [...(board?.tickets ?? []), ...(board?.closed ?? [])].find((x) => x.key === ticketKey)?.title;
+  // The engine calls its own running job a trap. For the reader it is good news, not a warning.
+  const working = isMasonWorking(ticket?.traps);
   // A key that fails the pattern never fetches (query stays idle): same as "not found".
   const idle = !ticket && !q.error && q.fetchStatus === "idle";
   const notFound = idle || (q.error instanceof ApiError && q.error.status === 404);
@@ -76,7 +79,8 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
             </header>
 
             <StageTrail stages={ticket.stages} current={ticket.stage} />
-            {row?.workMs !== undefined && <p style={s.sub}>{common("progress.workTime")} <WorkTime workMs={row.workMs} workingSince={row.workingSince} /></p>}
+            {working && <p role="status" style={{ margin: 0 }}><Badge color="var(--accent-text)" bg="var(--accent-bg)" dot>{common("progress.working")}</Badge> {common("progress.nothingToDo")}</p>}
+            {row?.workMs !== undefined && <p style={s.sub}>{common(working ? "progress.workTimeNow" : "progress.workTime")} <WorkTime workMs={row.workMs} workingSince={row.workingSince} /></p>}
 
             {ticket.park && (
               <section aria-labelledby="mt-park" style={s.warnCard}>
@@ -86,7 +90,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
               </section>
             )}
 
-            <TrapsList traps={ticket.traps} />
+            <TrapsList traps={ticket.traps.filter((x) => x.code !== LOCKED)} />
             <MasonRunPanel ticketKey={ticket.key} />
             <OpenItemsList ticketKey={ticket.key} items={ticket.open} />
             <ChildrenTable children={ticket.children} />

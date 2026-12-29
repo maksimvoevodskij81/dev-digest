@@ -130,3 +130,7 @@ export function formatWhen(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
+
+/** The engine's trap code while a Mason process holds the ticket. */
+export const LOCKED = "LOCKED";
+export const isMasonWorking = (traps?: { code: string }[]): boolean => traps?.some((x) => x.code === LOCKED) ?? false;
