@@ -95,7 +95,8 @@ describe("MasonBoardView", () => {
       ...base,
       data: {
         tickets: [
-          item({ key: "RUN-1", stage: "plan", workMs: 60_000, workingSince: new Date().toISOString() }),
+          item({ key: "RUN-1", stage: "plan", workMs: 60_000, workingSince: new Date().toISOString(), activity: { now: { say: "Writing the plan", since: new Date().toISOString() }, done: [] } }),
+          item({ key: "WAIT-1", stage: "plan", workMs: 60_000, activity: { waiting: "GitHub is not ready yet.", done: [] } }),
           item({ key: "STOP-1", stage: "plan", workMs: 60_000 }),
           item({ key: "CI-1", stage: "gate", workMs: 120_000 }),
         ],
@@ -108,6 +109,10 @@ describe("MasonBoardView", () => {
     const row = (key: string) => within(screen.getByRole("row", { name: new RegExp(key) }));
     expect(row("RUN-1").getByText("Working")).toBeInTheDocument();
     expect(row("RUN-1").getByText("step 2 of 4")).toBeInTheDocument();
+    // the board also says what he does in this step, or what he waits for by himself
+    expect(row("RUN-1").getByText("Writing the plan")).toBeInTheDocument();
+    expect(row("WAIT-1").getByText("Short pause")).toBeInTheDocument();
+    expect(row("WAIT-1").getByText("GitHub is not ready yet.")).toBeInTheDocument();
     expect(row("STOP-1").getByText("Not running")).toBeInTheDocument();
     expect(row("STOP-1").getByText("1m 00s")).toBeInTheDocument();
     expect(row("CI-1").getByText("Waiting for CI or merge")).toBeInTheDocument();

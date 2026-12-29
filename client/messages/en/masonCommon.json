@@ -204,7 +204,12 @@
     "workTime": "Mason worked:",
     "working": "Mason is working",
     "nothingToDo": "You do not need to do anything now.",
-    "workTimeNow": "Working time so far:"
+    "workTimeNow": "Working time so far:",
+    "title": "What Mason does now",
+    "pause": "Short pause",
+    "thisStep": "this step:",
+    "roundAsked": "Round {n}: the changes you asked for",
+    "roundComments": "Round {n}: fixes after CI and review comments"
   },
   "fullText": "Full text from Mason"
 }

@@ -23,8 +23,10 @@ export const s = {
   row: { display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" } satisfies CSSProperties,
   current: { fontWeight: 700 } satisfies CSSProperties,
   trail: { margin: 0, padding: 0, listStyle: "none", display: "flex", gap: 6, flexWrap: "wrap" } satisfies CSSProperties,
-  stage: { flex: "1 1 72px", minWidth: 0, borderTop: "3px solid var(--border-strong)", paddingTop: 6, fontSize: 12, color: "var(--text-secondary)" } satisfies CSSProperties,
+  stage: { flex: "1 1 60px", minWidth: 0, borderTop: "3px solid var(--border-strong)", paddingTop: 6, fontSize: 12, color: "var(--text-secondary)" } satisfies CSSProperties,
   stageDone: { borderTop: "3px solid var(--ok)" } satisfies CSSProperties,
   stageNow: { borderTop: "3px solid var(--accent)", color: "var(--text-primary)", fontWeight: 700 } satisfies CSSProperties,
+  stageWave: { borderTop: "3px solid transparent", position: "relative" } satisfies CSSProperties,
+  wave: { position: "absolute", top: -3, left: 0, right: 0, height: 3 } satisfies CSSProperties,
   srOnly: { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, border: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } satisfies CSSProperties,
 } as const;

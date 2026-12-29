@@ -20,6 +20,19 @@ export const MasonTokens = z.object({
 });
 export type MasonTokens = z.infer<typeof MasonTokens>;
 
+/** What Mason does. The texts are fixed words of the engine. New engines only. */
+export const MasonActivity = z.object({
+  /** Only while a run works on the ticket. */
+  now: z.object({ say: z.string(), since: z.string() }).optional(),
+  /** The last finished pieces of work, oldest first. */
+  done: z.array(z.object({ say: z.string(), at: z.string() })),
+  /** The ticket stands still, but no person is needed. */
+  waiting: z.string().optional(),
+  /** A fix round on the open PR; `asked`: the owner asked for it. */
+  round: z.object({ n: z.number(), asked: z.boolean() }).optional(),
+});
+export type MasonActivity = z.infer<typeof MasonActivity>;
+
 /** One row of `status --json`. `tokens` / `costUsd` may be null (spec shape). */
 export const MasonBoardItem = z.object({
   key: z.string(),
@@ -37,6 +50,7 @@ export const MasonBoardItem = z.object({
   workMs: z.number().optional(),
   /** Start of the stage that runs now; absent when nothing runs. */
   workingSince: z.string().optional(),
+  activity: MasonActivity.optional(),
 });
 export type MasonBoardItem = z.infer<typeof MasonBoardItem>;
 
@@ -127,6 +141,7 @@ export const MasonTicket = z.object({
   tokens: MasonTokens,
   traps: z.array(MasonTrap),
   next: MasonNextStep.nullable(),
+  activity: MasonActivity.optional(),
 });
 export type MasonTicket = z.infer<typeof MasonTicket>;
 

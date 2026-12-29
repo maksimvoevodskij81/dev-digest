@@ -100,7 +100,8 @@ describe("MasonTicketView", () => {
   it("says calmly that Mason works, and keeps the other warnings", () => {
     h.q = { ...base, data: { ...TICKET, traps: [{ code: "LOCKED", say: "Another flow-engine process is working" }, ...TICKET.traps] } };
     setup();
-    expect(screen.getByText("Mason is working").closest("[role=status]")).toHaveTextContent("You do not need to do anything now.");
+    expect(screen.getByRole("status")).toHaveTextContent("Mason is working");
+    expect(screen.getByText("You do not need to do anything now.")).toBeInTheDocument();
     // his own lock is no warning; a real one stays
     expect(screen.queryByText(/Another flow-engine process/)).toBeNull();
     expect(screen.getByText("Fix: do the fix")).toBeInTheDocument();

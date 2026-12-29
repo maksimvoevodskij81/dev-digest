@@ -9,6 +9,7 @@ vi.mock('node:child_process', () => ({
       pid: undefined,
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
+      stdin: Object.assign(new EventEmitter(), { end: () => {} }),
     });
     children.push(child);
     return child;
