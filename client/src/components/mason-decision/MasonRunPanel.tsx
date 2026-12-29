@@ -28,7 +28,7 @@ export function MasonRunPanel({ ticketKey, hide = [] }: { ticketKey?: string; hi
             )}
           </div>
           {j.tail && <pre style={s.tail}>{j.tail}</pre>}
-          {j.state !== "running" && <Translate text={j.tail} />}
+          {!!j.exitCode && <Translate text={j.tail} />}
         </div>
       ))}
     </section>

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import masonCommon from "../../../messages/en/masonCommon.json";
-import { StageBar, WorkTime } from ".";
+import { ActivityPanel, StageBar, WorkTime } from ".";
 
 const show = (ui: React.ReactElement) => render(<NextIntlClientProvider locale="en" messages={{ masonCommon }}>{ui}</NextIntlClientProvider>);
 const steps = () => [...document.querySelectorAll("[data-step]")].map((x) => x.getAttribute("data-step"));
@@ -30,6 +30,31 @@ describe("StageBar", () => {
     show(<StageBar current="plan" working={false} />);
     expect(steps()).toEqual([]);
     expect(screen.getByText("plan")).toBeInTheDocument();
+  });
+});
+
+describe("ActivityPanel", () => {
+  const done = [{ say: "Wrote the code, 5 files changed", at: "2026-01-01T09:58:00Z" }];
+  it("says what Mason does now, for how long, and what is finished", () => {
+    show(<ActivityPanel working activity={{ now: { say: "Building and running the tests", since: "2026-01-01T09:59:00Z" }, done, round: { n: 1, asked: true } }} />);
+    // the ticking time is outside the status text, or a screen reader would read it every second
+    expect(screen.getByRole("status")).toHaveTextContent(/^Mason is workingBuilding and running the tests$/);
+    expect(screen.getByText("1m 00s")).toBeInTheDocument();
+    expect(screen.getByText(/Wrote the code, 5 files changed/)).toBeInTheDocument();
+    // the first fix round is the second round of the ticket
+    expect(screen.getByText("Round 2: the changes you asked for")).toBeInTheDocument();
+  });
+  it("explains a pause, and is not there when Mason waits for a person", () => {
+    show(<ActivityPanel working={false} activity={{ done, waiting: "Waiting for CI." }} />);
+    expect(screen.getByText("Waiting for CI.")).toBeInTheDocument();
+    expect(screen.getByText("You do not need to do anything now.")).toBeInTheDocument();
+    cleanup();
+    show(<ActivityPanel working={false} activity={{ done }} />);
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+  it("still says that Mason works with an old engine", () => {
+    show(<ActivityPanel working />);
+    expect(screen.getByText("Mason is working")).toBeInTheDocument();
   });
 });
 

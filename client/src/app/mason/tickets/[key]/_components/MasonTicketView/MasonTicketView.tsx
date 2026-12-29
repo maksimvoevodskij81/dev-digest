@@ -9,7 +9,7 @@ import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
 import { TicketActions } from "@/components/mason-ticket-actions";
 import { Translate } from "@/components/translate";
-import { WorkTime } from "@/components/mason-progress";
+import { ActivityPanel, WorkTime } from "@/components/mason-progress";
 import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
 import { LOCKED, isMasonWorking } from "@/lib/mason";
@@ -70,7 +70,6 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
                       : t("header.tasks", { count: ticket.children.length })}
                   </p>
                 )}
-                {jiraTitle && <Translate text={[jiraTitle, ...ticket.children.map((c) => c.title)].join("\n")} />}
               </div>
               <div style={s.actions}>
                 <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
@@ -78,8 +77,8 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
               </div>
             </header>
 
-            <StageTrail stages={ticket.stages} current={ticket.stage} />
-            {working && <p role="status" style={{ margin: 0 }}><Badge color="var(--accent-text)" bg="var(--accent-bg)" dot>{common("progress.working")}</Badge> {common("progress.nothingToDo")}</p>}
+            <StageTrail stages={ticket.stages} current={ticket.stage} working={working} />
+            <ActivityPanel working={working} activity={ticket.activity} />
             {row?.workMs !== undefined && <p style={s.sub}>{common(working ? "progress.workTimeNow" : "progress.workTime")} <WorkTime workMs={row.workMs} workingSince={row.workingSince} /></p>}
 
             {ticket.park && (
