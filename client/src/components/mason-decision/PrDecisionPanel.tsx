@@ -6,6 +6,7 @@ import { Badge, Button, Icon } from "@devdigest/ui";
 import { MASON_PR_TEXT_MAX, type MasonPrDecision } from "@devdigest/shared/contracts/mason";
 import { usePrDecisionMason } from "@/lib/hooks/mason";
 import { notify } from "@/lib/toast";
+import { CodeText } from "./CodeText";
 import { s } from "./styles";
 
 const ACTIONS = ["merge", "finish", "recheck"] as const;
@@ -29,6 +30,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
   const off = blocked || send.isPending;
   const pending = (a: Action) => send.isPending && send.variables?.action === a;
   const target = { child: decision.child, sha: decision.sha };
+  const code = (text: string) => <CodeText text={text} prUrl={decision.url} sha={decision.sha} />;
   const dash = (text: string) => text.trim().startsWith("-");
   const bad = (text: string) => text.trim() === "" || dash(text);
 
@@ -85,7 +87,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
             {decision.open.map((r, i) => (
               <li key={i} style={s.risk}>
                 <Icon.AlertTriangle size={15} aria-hidden="true" style={{ color: "var(--warn)", flex: "none", marginTop: 2 }} />
-                <span>{r}</span>
+                <span>{code(r)}</span>
               </li>
             ))}
           </ul>
@@ -93,7 +95,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
         {decision.fixed.length > 0 && (
           <details>
             <summary style={s.note}>{t("fixedRisks", { count: decision.fixed.length })}</summary>
-            <ul style={s.list}>{decision.fixed.map((r, i) => <li key={i}>{r}</li>)}</ul>
+            <ul style={s.list}>{decision.fixed.map((r, i) => <li key={i}>{code(r)}</li>)}</ul>
           </details>
         )}
       </div>
@@ -170,7 +172,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
             <div key={i} style={s.answer}>
               <strong>{r.question}</strong>
               <div>{r.answer}</div>
-              {r.refs.length > 0 && <div style={s.note}>{t("refs")}: {r.refs.join(", ")}</div>}
+              {r.refs.length > 0 && <div style={s.note}>{t("refs")}: {code(r.refs.join(", "))}</div>}
             </div>
           ))}
         </section>

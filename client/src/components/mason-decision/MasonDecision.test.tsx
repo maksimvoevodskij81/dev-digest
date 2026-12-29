@@ -208,6 +208,19 @@ describe("PrDecisionPanel", () => {
     expect(screen.getByText("Start with a word, not with a dash.")).toBeTruthy();
   });
 
+  it("links the place of a risk to the file at the commit of the PR", () => {
+    const open = ["A guest sees it. (src/a.ts:10-12)", "Moved from https://x.test/b/c.ts:3, port host.com:443"];
+    prBar(decision({ url: "https://github.com/o/r/pull/12", open }));
+    // expected: one link, pinned to the commit; a web address in the text is not a file
+    const links = screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.includes("/blob/"));
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([["src/a.ts:10-12", `https://github.com/o/r/blob/${SHA}/src/a.ts#L10-L12`]]);
+    cleanup();
+    prBar(decision({ url: "https://example.test/pr/12", open }));
+    // expected: a PR that is not on github.com gives plain text
+    expect(screen.queryByRole("link", { name: /src\/a/ })).toBeNull();
+    expect(screen.getByText(open[0]!)).toBeTruthy();
+  });
+
   it("shows progress while a recheck runs, and the answers with their places", () => {
     h.pr = { mutate: vi.fn(), isPending: true, isError: false, variables: { action: "recheck" } };
     prBar(decision({ recheck: [{ question: "Is it safe?", answer: "Yes, locked.", refs: ["src/a.ts:10"] }] }));
