@@ -26,6 +26,7 @@
     "notRunning": "Not running",
     "paused": "Short pause",
     "timeTitle": "Time Mason worked. Waiting for you or for CI is not counted.",
+    "waitingReview": "Waiting for review",
     "waitingCi": "Waiting for CI or merge"
   },
   "empty": {

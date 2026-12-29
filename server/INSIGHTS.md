@@ -59,6 +59,7 @@ Append-only. Each entry: date, what, evidence (file:line). Only what is not obvi
 - 2026-12-26 · A model that sorts comments must never decide what is hidden: code accounts for every ref, checks the quote, blocks setting aside a person's open thread, and returns the rest as `unplaced` · evidence: server/src/modules/discussion-summary/summary.ts (groundSummary)
 
 ## Recurring Errors & Fixes
+- 2026-12-29 · A test that fakes `spawn` needs a `stdin` on the fake child once the adapter opens stdio as a pipe: without it the call throws before the first assertion and the test looks like a timeout · evidence: server/test/mason-cli-streams.test.ts
 - 2026-12-08 · `reviews.it.test.ts > finding actions: accept, dismiss` failed once inside the full `.it.test` run (load) and passed alone and on re-run - re-run before chasing it · evidence: server/test/reviews.it.test.ts
 - 2026-12-02 · On Windows `pnpm db:seed` / `pnpm db:migrate` exited 0 and did NOTHING: the CLI check compared `import.meta.url` (`file:///C:/…`) with `` `file://${process.argv[1]}` `` (`file://C:\…`); fixed with `pathToFileURL(process.argv[1]).href` — reuse that for any new CLI entrypoint · evidence: server/src/db/seed.ts:265, server/src/db/migrate.ts:38
 - 2026-12-02 · `pnpm exec vitest run .it.test` on Windows silently SKIPS most files: with file parallelism several `dockerAvailable()` probes time out at 5 s and their describe blocks become `describe.skip`; run `pnpm exec vitest run .it.test --no-file-parallelism` (39/39 then) · evidence: server/test/helpers/pg.ts (dockerAvailable)

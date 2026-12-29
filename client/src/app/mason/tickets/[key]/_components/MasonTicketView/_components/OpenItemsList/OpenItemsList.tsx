@@ -3,14 +3,16 @@
 import { useTranslations } from "next-intl";
 import type { MasonTicket } from "@devdigest/shared/contracts/mason";
 import { ItemText, MasonButtonsOffNote, MasonDecisionBar, useMasonLabel } from "@/components/mason-decision";
+import { inReview } from "@/lib/mason";
 import { s } from "../../styles";
 
 export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: MasonTicket["open"] }) {
   const t = useTranslations("masonTicket.open");
   const kind = useMasonLabel("kind");
+  const mine = items.filter((o) => !inReview(o)).length;
   return (
     <section aria-labelledby="mt-open">
-      <h2 id="mt-open" style={s.h2}>{t("title", { count: items.length })}</h2>
+      <h2 id="mt-open" style={s.h2}>{items.length > 0 && mine === 0 ? t("inReview") : t("title", { count: mine })}</h2>
       {items.length === 0 ? (
         <p style={s.muted}>{t("empty")}</p>
       ) : (

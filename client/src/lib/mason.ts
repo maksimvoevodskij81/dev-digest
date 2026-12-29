@@ -1,4 +1,4 @@
-import { MASON_KEY_RE, type MasonBoard, type MasonBoardItem, type MasonClosedTicket, type MasonSkipped, type MasonTokens } from "@devdigest/shared/contracts/mason";
+import { MASON_KEY_RE, type MasonBoard, type MasonBoardItem, type MasonClosedTicket, type MasonSkipped, type MasonTicket, type MasonTokens } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
 
 export type MasonFilter = "all" | "needs";
@@ -34,9 +34,12 @@ const KNOWN_KINDS: readonly MasonErrorKind[] = [
 ];
 
 /** A ticket needs the owner when it has open items or is parked (AC-2). */
-export function needsOwner(item: Pick<MasonBoardItem, "openItems" | "park">): boolean {
-  return item.openItems > 0 || item.park !== null;
+export function needsOwner(item: Pick<MasonBoardItem, "openItems" | "park" | "reviewBy">): boolean {
+  return (item.openItems > 0 && !item.reviewBy) || item.park !== null;
 }
+
+/** The owner sent this PR to review: it waits for his colleagues, not for him. */
+export const inReview = (o: MasonTicket["open"][number]): boolean => o.decision?.approval?.state === "waiting";
 
 /** Needs-owner tickets first, then by key. Does not mutate the input. */
 export function sortBoard(tickets: MasonBoardItem[]): MasonBoardItem[] {

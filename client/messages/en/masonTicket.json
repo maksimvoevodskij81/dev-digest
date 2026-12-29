@@ -34,6 +34,7 @@
   },
   "open": {
     "title": "Waiting for you ({count})",
+    "inReview": "Waiting for your colleagues",
     "empty": "Nothing waits for you.",
     "id": "Id",
     "kind": "Kind",

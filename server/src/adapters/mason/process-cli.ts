@@ -180,7 +180,9 @@ export class ProcessMasonCli implements MasonCli {
     const args =
       c.action === 'merge'
         ? ['merge', cmd.key, c.child, '--sha', c.sha, '--json', ...(c.acceptRisk ? ['--accept-risk'] : [])]
-        : [c.action, cmd.key, c.child, c.text, '--sha', c.sha, '--json'];
+        : c.action === 'send-review'
+          ? ['send-review', cmd.key, c.child, '--sha', c.sha, '--json']
+          : [c.action, cmd.key, c.child, c.text, '--sha', c.sha, '--json'];
     this.refuseDryRun();
     const env = await this.prepare();
     const res = await this.run(args, env, { timeoutMs: c.action === 'recheck' ? RECHECK_TIMEOUT_MS : this.decideTimeoutMs });

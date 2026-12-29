@@ -167,6 +167,13 @@ describe('MasonActions.prDecision', () => {
     expect(res.job).toMatchObject({ key: 'ABC-1', state: 'running' });
   });
 
+  it('sending to review only changes the status: no run', async () => {
+    const s = pr();
+    // one command, nothing paid after it
+    expect(await s.go({ action: 'send-review', child: 'c1', sha })).toEqual({ job: null, notStarted: null });
+    expect(s.cli.writes).toEqual(['send-review ABC-1 c1']);
+  });
+
   it('recheck and a merge that is only pending start no run', async () => {
     const s = pr();
     // an answer only: nothing else happens and the ticket is free at once

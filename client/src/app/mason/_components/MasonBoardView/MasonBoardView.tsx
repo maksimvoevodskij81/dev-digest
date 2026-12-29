@@ -17,7 +17,7 @@ import { filterBoard, formatUsd, needsOwner, sortBoard, splitBoard, totalTokens,
 import { AddTicketModal } from "./_components/AddTicketModal";
 import { s } from "./styles";
 
-const STATUS_TONE = { parked: "warn", needsYou: "warn", working: "accent", notRunning: "neutral", paused: "neutral", waitingCi: "neutral", done: "ok" } as const;
+const STATUS_TONE = { parked: "warn", needsYou: "warn", working: "accent", notRunning: "neutral", paused: "neutral", waitingCi: "neutral", waitingReview: "neutral", done: "ok" } as const;
 
 export function MasonBoardView() {
   const stage = useMasonLabel("stage");
@@ -207,7 +207,7 @@ export function MasonBoardView() {
               ))}
               {tickets.map((item) => {
                 const total = totalTokens(item.tokens);
-                const status = item.park !== null ? "parked" : needsOwner(item) ? "needsYou" : item.stage === "done" ? "done" : board.data?.stages && !item.workingSince && !running(item.key) ? (item.stage === "gate" ? "waitingCi" : item.activity?.waiting ? "paused" : "notRunning") : "working";
+                const status = item.park !== null ? "parked" : needsOwner(item) ? "needsYou" : item.reviewBy ? "waitingReview" : item.stage === "done" ? "done" : board.data?.stages && !item.workingSince && !running(item.key) ? (item.stage === "gate" ? "waitingCi" : item.activity?.waiting ? "paused" : "notRunning") : "working";
                 return (
                   <tr key={item.key}>
                     <td style={s.td}>
@@ -221,7 +221,7 @@ export function MasonBoardView() {
                     </td>
                     <td style={s.td}><StageBar stages={board.data?.stages} current={item.stage} working={!!item.workingSince} />{(item.activity?.now ?? item.activity?.waiting) && <div style={s.why}>{item.activity?.now?.say ?? item.activity?.waiting}</div>}</td>
                     <td style={s.td}><WorkTime workMs={item.workMs} workingSince={item.workingSince} /></td>
-                    <td style={s.td}>{item.openItems}</td>
+                    <td style={s.td}>{item.reviewBy ? 0 : item.openItems}</td>
                     <td
                       style={s.td}
                       title={item.tokens && total !== null ? t("table.tokensTitle", { total: total.toLocaleString("en-US"), input: item.tokens.input, output: item.tokens.output }) : undefined}

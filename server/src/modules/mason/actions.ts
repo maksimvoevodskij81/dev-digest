@@ -60,7 +60,7 @@ export class MasonActions {
     return { text: await this.container.masonCli.translate(text) };
   }
 
-  /** Merge, finish or recheck of a green PR. The page names the child and sha it showed; Mason checks them again. */
+  /** Merge, send to review, finish or recheck of a green PR. The page names the child and sha it showed; Mason checks them again. */
   async prDecision(workspaceId: string, key: string, b: MasonPrDecisionBody, log?: AuditLog): Promise<MasonDecisionResult> {
     await this.requireWrites(workspaceId);
     return this.exclusive(key, async () => {
@@ -71,8 +71,8 @@ export class MasonActions {
       const out = await this.audited(log, { key, item: shown.id, action: b.action }, () =>
         this.container.masonCli.prDecision({ key, ...b }),
       );
-      // A recheck only answers. A merge that GitHub has not finished leaves the item open: no run yet.
-      if (b.action === 'recheck') return { job: null, notStarted: null };
+      // A recheck only answers, and sending to review only changes the status. A merge that GitHub has not finished leaves the item open: no run yet.
+      if (b.action === 'recheck' || b.action === 'send-review') return { job: null, notStarted: null };
       if (out.pending === true) return { job: null, notStarted: 'merge_pending' };
       return this.runAfter(key, false, log);
     });

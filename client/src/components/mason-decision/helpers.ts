@@ -1,3 +1,5 @@
+import type { MasonPrDecision } from "@devdigest/shared/contracts/mason";
+
 /** A stable ref: an inline one would take the focus again on every rerender. */
 export const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
@@ -24,4 +26,17 @@ export function choiceCommand(choice: string, ticketKey: string, itemId: string)
     default:
       return null;
   }
+}
+
+export type PrStep = "review" | "waiting" | "changes" | "merge";
+
+/** Where the PR stands, and the one next step to make big (null: nothing to do now). An old engine sends no `approval`: merge stays open there. */
+export function prStep(d: MasonPrDecision): { step: PrStep; primary: "send-review" | "merge" | "finish" | "recheck" | null } {
+  const state = d.approval?.state ?? "approved";
+  if (state === "waiting") return { step: "waiting", primary: null };
+  if (state === "changes") return { step: "changes", primary: "finish" };
+  const step = state === "approved" ? "merge" : "review";
+  // Mason wants more work first; a question that has its answer is no next step any more
+  if (d.recommend === "finish" || (d.recommend === "recheck" && d.recheck.length === 0)) return { step, primary: d.recommend };
+  return { step, primary: step === "merge" ? "merge" : "send-review" };
 }

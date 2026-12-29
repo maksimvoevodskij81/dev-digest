@@ -215,6 +215,14 @@ describe("MasonBoardView", () => {
     // no filter buttons on archive
     expect(screen.queryByRole("button", { name: "Needs you" })).toBeNull();
   });
+  it("a PR in review waits for a colleague, not for the owner", () => {
+    h.board = { ...base, data: { tickets: [item({ key: "ABC-9", stage: "gate", openItems: 1, reviewBy: ["Everybody"] })], skipped: [] }, refresh: h.refresh };
+    setup();
+    expect(screen.getByText("Waiting for review")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Needs you" }));
+    // not in the list of what he must do
+    expect(screen.queryByText("ABC-9")).toBeNull();
+  });
   it("moves between tabs with the arrow keys and links only the selected tab to the panel", () => {
     h.board = {
       ...base,

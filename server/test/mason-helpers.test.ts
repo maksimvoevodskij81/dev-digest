@@ -121,6 +121,13 @@ describe('mergeInbox', () => {
     });
   });
 
+  it('leaves out a PR that waits for the review of a colleague', () => {
+    const open = (state: string) => new Map([['ABC-1', ticket('ABC-1', [{ id: 'A-1', files: [], choices: [], depth: 'short', decision: { approval: { state, by: [] } } } as never])]]);
+    // nothing to do for the owner until the colleague answers
+    expect(mergeInbox(list.slice(0, 1), open('waiting'))).toEqual([]);
+    expect(mergeInbox(list.slice(0, 1), open('needed'))).toHaveLength(1);
+  });
+
   it('defaults an item that explain does not know', () => {
     const out = mergeInbox(list, tickets);
     // an item whose ticket is missing from explain gets safe defaults
