@@ -116,6 +116,8 @@ export class ReviewRunExecutor {
       diff = await runLog.step('Loading PR diff', () => loadDiff(this.container, this.repo, workspaceId, pull, repo), {
         kind: 'tool',
       });
+      // Agents approve an empty diff, and that reads like a clean review.
+      if (diff.files.length === 0) throw new Error('no changed lines found, nothing was reviewed');
     } catch (err) {
       runLog.error(`Failed to load PR diff: ${(err as Error).message}`);
       await failAll(`Failed to load PR diff: ${(err as Error).message}`);

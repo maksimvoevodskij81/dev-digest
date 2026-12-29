@@ -52,7 +52,7 @@ const agent = (id: string) =>
     version: 1,
   }) as unknown as AgentRow;
 
-function setup(opts: { storedIntent?: Intent; llmThrows?: boolean }) {
+function setup(opts: { storedIntent?: Intent; llmThrows?: boolean; emptyDiff?: boolean }) {
   const runBus = new RunBus();
   const llm = new MockLLMProvider('openai', { structuredBySchema: { Intent: INTENT } });
   const llmFactory = vi.fn(async (provider: string) => {
@@ -63,19 +63,21 @@ function setup(opts: { storedIntent?: Intent; llmThrows?: boolean }) {
     runBus,
     llm: llmFactory,
     tokenizer: { count: (s: string) => s.length },
-    git: { diff: async () => ({ files: [{ path: 'a.ts', hunks: [] }], raw: '' }) },
+    git: { diff: async () => ({ files: opts.emptyDiff ? [] : [{ path: 'a.ts', hunks: [] }], raw: '' }) },
     db: { select: () => ({ from: () => ({ where: async () => [] }) }) },
     config: { externalFetchEnabled: false },
     github: async () => ({}),
   } as unknown as Container;
   const getIntent = vi.fn(async () => opts.storedIntent);
   const upsertIntent = vi.fn(async () => undefined);
+  const completeAgentRun = vi.fn(async (..._args: unknown[]) => undefined);
   const repo = {
     markRunStarted: async () => true,
     insertReview: async () => ({ id: 'review-1' }),
     insertFindings: async () => [],
     markReviewed: async () => undefined,
-    completeAgentRun: async () => undefined,
+    getPrFiles: async () => [],
+    completeAgentRun,
     saveRunTrace: async () => undefined,
     getIntent,
     upsertIntent,
@@ -93,6 +95,7 @@ function setup(opts: { storedIntent?: Intent; llmThrows?: boolean }) {
     log: (runId: string) => runBus.buffer(runId).map((e) => e.msg),
     llm,
     upsertIntent,
+    completeAgentRun,
   };
 }
 
@@ -133,6 +136,16 @@ describe('run executor — intent injection', () => {
     // Protects diagnosability: the skip reason is visible in each run's Live Log.
     expect(t.log('run-1').some((m) => m.startsWith('intent: skipped — OPENROUTER_API_KEY missing'))).toBe(true);
     expect(t.log('run-2').some((m) => m.startsWith('intent: skipped'))).toBe(true);
+  });
+
+  it('fails the runs when there is no diff, instead of approving unseen code', async () => {
+    const t = setup({ emptyDiff: true });
+    await t.run();
+    // no agent is asked about an empty diff
+    expect(captured).toHaveLength(0);
+    // both runs end as failed and say why
+    expect(t.completeAgentRun).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(t.completeAgentRun.mock.calls[0])).toMatch(/"status":"failed".*nothing was reviewed/);
   });
 
   it('streams the token-savings line into every run log', async () => {
