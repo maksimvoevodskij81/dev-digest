@@ -5,9 +5,9 @@ import * as schema from '../../db/schema.js';
 import type { ReviewRepository, PullRow } from './repository.js';
 
 /**
- * Load the unified diff for a PR. Prefers a real `git diff base...head`; falls
- * back to assembling a synthetic unified diff from the persisted pr_files
- * patches (so the reviewer works even before a clone completes / in tests).
+ * Load the unified diff for a PR. Prefers a real `git diff base...head`, then the
+ * files GitHub has now, then the persisted pr_files patches (offline / seeded data).
+ * Only the PR page writes pr_files, so for a PR nobody opened they are missing or old.
  */
 export async function loadDiff(
   container: Container,
@@ -24,14 +24,24 @@ export async function loadDiff(
     );
     if (diff.files.length > 0) return diff;
   } catch {
-    /* fall through to pr_files reconstruction */
+    /* no clone, or the head commit is not in it: ask GitHub */
+  }
+  try {
+    const gh = await container.github(repoRow.owner);
+    const { files } = await gh.getPullRequest({ owner: repoRow.owner, name: repoRow.name }, pull.number);
+    if (files.length > 0) return diffFromPatches(files);
+  } catch {
+    /* no token or offline: fall through to pr_files */
   }
   return diffFromPrFiles(repo, pull.id);
 }
 
 /** Reconstruct a UnifiedDiff from persisted pr_files patches. */
 export async function diffFromPrFiles(repo: ReviewRepository, prId: string): Promise<UnifiedDiff> {
-  const files = await repo.getPrFiles(prId);
+  return diffFromPatches(await repo.getPrFiles(prId));
+}
+
+function diffFromPatches(files: { path: string; patch?: string | null }[]): UnifiedDiff {
   const parts: string[] = [];
   for (const f of files) {
     if (!f.patch) continue;
