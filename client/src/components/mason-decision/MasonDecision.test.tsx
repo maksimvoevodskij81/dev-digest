@@ -123,8 +123,8 @@ describe("PrDecisionPanel", () => {
     prBar(decision({ recommend: "finish", why: "One small gap.", ask: "Add the missing test" }));
     // expected: the recommendation and its reason come before any button
     const text = document.body.textContent ?? "";
-    expect(text.indexOf("Mason recommends: Finish")).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf("Mason recommends: Finish")).toBeLessThan(text.indexOf("One small gap."));
+    expect(text.indexOf("Mason recommends: Request changes")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf("Mason recommends: Request changes")).toBeLessThan(text.indexOf("One small gap."));
     expect(text.indexOf("One small gap.")).toBeLessThan(text.indexOf("Merge"));
     // expected: a link to the PR, and no plain Approve or Reject for this kind
     expect(screen.getByRole("link", { name: "Open PR #12 on GitHub" }).getAttribute("href")).toBe("https://example.test/pr/12");
@@ -206,7 +206,7 @@ describe("PrDecisionPanel", () => {
     expect((screen.getByLabelText("Your question about this PR") as HTMLTextAreaElement).value).toBe("Is the cache safe?");
     fireEvent.click(screen.getByRole("button", { name: "Ask Mason" }));
     expect(sent()).toEqual([{ action: "recheck", child: "c1", sha: SHA, text: "Is the cache safe?" }]);
-    pick(/^Finish/);
+    pick(/^Request changes/);
     const finish = screen.getByLabelText("What must change?") as HTMLTextAreaElement;
     // expected: Finish is empty, cannot be sent, and takes at most 500 characters
     expect(finish.value).toBe("");
