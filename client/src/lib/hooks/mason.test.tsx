@@ -153,7 +153,7 @@ describe("global QueryCache.onError", () => {
 });
 
 describe("ticket actions", () => {
-  it("polls fast while a started ticket has no row, and slow again after", async () => {
+  it("polls fast while a started ticket has no row, and every 5 s after", async () => {
     get.mockResolvedValue(board);
     const { qc, wrapper } = setup();
     qc.setQueryData(masonKeys.runs, { writesEnabled: true, jobs: [{ key: "NEW-1", state: "running" }] });
@@ -162,9 +162,12 @@ describe("ticket actions", () => {
     get.mockResolvedValue({ tickets: [{ key: "NEW-1" }], skipped: [] });
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(get).toHaveBeenCalledTimes(2);
-    await act(() => vi.advanceTimersByTimeAsync(20_000));
-    // the row is there: back to the 30 s poll
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    // the row is there: no more 2 s poll
     expect(get).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    // Mason still works: every 5 s
+    expect(get).toHaveBeenCalledTimes(3);
   });
 
   it("polls every 5 s while a ticket works", async () => {
