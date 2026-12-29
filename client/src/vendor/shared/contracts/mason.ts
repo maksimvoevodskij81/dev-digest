@@ -316,6 +316,12 @@ export type MasonDecisionResult = z.infer<typeof MasonDecisionResult>;
 export const MasonRuns = z.object({ writesEnabled: z.boolean(), jobs: z.array(MasonRunJob) });
 export type MasonRuns = z.infer<typeof MasonRuns>;
 
+/** The engine's limit of one text. */
+export const MASON_TRANSLATE_MAX = 8000;
+export const MasonTranslateBody = z.object({ text: z.string().trim().min(1).max(MASON_TRANSLATE_MAX) });
+export const MasonTranslation = z.object({ text: z.string() });
+export type MasonTranslation = z.infer<typeof MasonTranslation>;
+
 export const MasonErrorCode = z.enum([
   'MASON_NOT_INSTALLED',
   'MASON_HOME_MISSING',
@@ -373,4 +379,6 @@ export interface MasonCli {
   ticketCommand(cmd: 'close' | 'reopen' | 'resume' | 'restart', key: string): Promise<void>;
   /** `run <key>`. Can take long and cost money. */
   startRun(key: string): Promise<MasonRunHandle>;
+  /** `translate --json`: a text explained in Russian. A new text costs one small model call. */
+  translate(text: string): Promise<string>;
 }

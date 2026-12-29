@@ -19,6 +19,7 @@ import {
   type MasonRuns,
   type MasonTicket,
   type MasonTicketAction,
+  type MasonTranslation,
 } from "@devdigest/shared/contracts/mason.js";
 
 export const MASON_POLL_MS = 30_000;
@@ -213,6 +214,19 @@ type NotStarted = { key: string; why: NonNullable<MasonDecisionResult["notStarte
 /** The ticket that Start over or Continue did move but could not run, until the next action. */
 export function useMasonNotStarted(): NotStarted | null {
   return useQuery<NotStarted | null>({ queryKey: masonKeys.notStarted, queryFn: () => null, enabled: false, initialData: null }).data;
+}
+
+/** A text explained in Russian. The server keeps the answer, so asking for the same text again is free. */
+export function useTranslation(text: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["mason", "translation", text],
+    queryFn: () => api.post<MasonTranslation>("/mason/translate", { text }),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { silentError: true },
+  });
 }
 
 /** Turns every button that writes on or off. */

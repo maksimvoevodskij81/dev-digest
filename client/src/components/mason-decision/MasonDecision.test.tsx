@@ -23,6 +23,9 @@ vi.mock("@/lib/toast", () => ({ notify: { error: h.error } }));
 
 import { MasonDecisionBar, MasonRunPanel } from "./index";
 
+const translated = vi.hoisted(() => new Set<string>());
+vi.mock("@/components/translate", () => ({ Translate: ({ text }: { text: string }) => { translated.add(text); return null; } }));
+
 const job = (over: Partial<MasonRunJob> = {}): MasonRunJob => ({ jobId: "j", key: "ABC-1", state: "running", exitCode: null, tail: "", startedAt: "x", ...over });
 const wrap = (ui: React.ReactNode) => <NextIntlClientProvider locale="en" messages={{ masonCommon }}>{ui}</NextIntlClientProvider>;
 const show = (ui: React.ReactNode) => render(wrap(ui));
@@ -126,6 +129,8 @@ describe("PrDecisionPanel", () => {
     expect(text.indexOf("Mason recommends: Finish")).toBeGreaterThanOrEqual(0);
     expect(text.indexOf("Mason recommends: Finish")).toBeLessThan(text.indexOf("One small gap."));
     expect(text.indexOf("One small gap.")).toBeLessThan(text.indexOf("Merge"));
+    // expected: one translation of the whole advice, with what Mason would ask for
+    expect([...translated]).toContain("Mason recommends: Finish\nOne small gap.\nMason would do: Add the missing test");
     // expected: a link to the PR, and no plain Approve or Reject for this kind
     expect(screen.getByRole("link", { name: "Open PR #12 on GitHub" }).getAttribute("href")).toBe("https://example.test/pr/12");
     expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();

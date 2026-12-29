@@ -140,7 +140,8 @@
       "finish": "Mason changes one thing in this PR.",
       "recheck": "Mason answers a question. No code changes."
     },
-    "mergeText": "Merges PR #{number} at {sha}. Mason checks that CI is still green first."
+    "mergeText": "Merges PR #{number} at {sha}. Mason checks that CI is still green first.",
+    "askText": "Mason would do: {ask}"
   },
   "kind": {
     "post_questions": "Mason has questions about this ticket",

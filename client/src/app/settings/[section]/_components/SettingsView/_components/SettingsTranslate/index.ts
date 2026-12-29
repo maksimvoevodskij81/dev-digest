@@ -1,0 +1,1 @@
+export { SettingsTranslate } from "./SettingsTranslate";

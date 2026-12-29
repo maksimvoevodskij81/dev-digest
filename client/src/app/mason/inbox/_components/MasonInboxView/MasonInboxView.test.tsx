@@ -15,6 +15,8 @@ vi.mock("@/components/mason-decision", async () => ({ MasonDecisionBar: () => nu
 
 import { MasonInboxView } from "./MasonInboxView";
 
+vi.mock("@/components/translate", () => ({ Translate: () => null }));
+
 const ITEMS: MasonInboxItem[] = [
   {
     id: "i2", ticket: "ABC-1", kind: "question", title: "<img src=x onerror=alert(1)>",

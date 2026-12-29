@@ -367,6 +367,16 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect((await thrown(() => make(cli, {}, { FLOW_DRY_RUN: '1' }).ticketCommand('close', 'ABC-1'))).code).toBe('MASON_WRITES_DISABLED');
     });
 
+    it('translate: the text goes on stdin, a failure keeps its words, an old engine is named', async () => {
+      const echo = make(fake.script('tr', 'read -r line; echo "{\\"ok\\":true,\\"text\\":\\"$1 $2 $line\\"}"'));
+      // two arguments only: the text is not one of them
+      expect(await echo.translate('Mason says')).toBe('translate --json Mason says');
+      const no = await thrown(() => make(fake.script('no2', `echo '{"ok":false,"code":"TRANSLATE_FAILED","message":"limit reached"}'; exit 2`)).translate('x'));
+      expect([no.code, no.message]).toEqual(['MASON_REFUSED', 'limit reached']);
+      const old = await thrown(() => make(fake.script('old', 'echo "usage: flow-engine [--dry-run] status" >&2; exit 2')).translate('x'));
+      expect(old.code).toBe('MASON_UNSUPPORTED_SCHEMA');
+    });
+
     it('peek: an unknown ticket is not found, another refusal keeps its words', async () => {
       const answer = (json: string, code = 2) => make(fake.script(`p${json.length}`, `echo '${json}'; exit ${code}`)).read({ cmd: 'peek', key: 'ABC-1' });
       expect(await answer('{"ok":true,"key":"ABC-1"}', 0)).toEqual({ ok: true, key: 'ABC-1' });

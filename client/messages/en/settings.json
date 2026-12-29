@@ -145,5 +145,10 @@
     "exportFailed": "Export failed",
     "importSuccess": "Imported {agents} agents, {skills} skills",
     "importFailed": "Import failed — check the bundle JSON"
+  },
+  "translate": {
+    "title": "Translate",
+    "body": "Explains Mason's texts in plain Russian. Claude writes the explanation through your subscription, and the original text stays on the page. A new text costs a few cents once, then it is kept.",
+    "label": "Show the Translate icon"
   }
 }

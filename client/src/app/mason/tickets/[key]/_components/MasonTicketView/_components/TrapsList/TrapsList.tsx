@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { MasonTicket } from "@devdigest/shared/contracts/mason";
+import { Translate } from "@/components/translate";
 import { s } from "../../styles";
 
 export function TrapsList({ traps }: { traps: MasonTicket["traps"] }) {
@@ -15,6 +16,7 @@ export function TrapsList({ traps }: { traps: MasonTicket["traps"] }) {
           <li key={`${trap.code}-${i}`}>
             <div>{trap.say}</div>
             {trap.fix && <div style={s.muted}>{t("fix")}: {trap.fix}</div>}
+            <Translate text={[trap.say, trap.fix].filter(Boolean).join("\n")} />
           </li>
         ))}
       </ul>

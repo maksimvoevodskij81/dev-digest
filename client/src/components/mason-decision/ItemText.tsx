@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Translate } from "@/components/translate";
 import { splitItemText } from "./helpers";
 
 /** What Mason asks: the plain words, one line per comment, and his full text folded. */
@@ -16,6 +17,7 @@ export function ItemText({ title }: { title: string }) {
           <div style={{ marginTop: 4, fontSize: 13, overflowWrap: "anywhere" }}>{full}</div>
         </details>
       )}
+      <Translate text={lines.join("\n")} />
     </>
   );
 }

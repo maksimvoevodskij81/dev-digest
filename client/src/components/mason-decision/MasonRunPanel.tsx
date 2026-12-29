@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import { useCancelMasonRun, useMasonRuns, useRefreshWhenRunEnds } from "@/lib/hooks/mason";
+import { Translate } from "@/components/translate";
 import { s } from "./styles";
 
 /** Runs started from the cockpit, all, of one ticket, or all but the given ones. The output is shown as plain text. */
@@ -27,6 +28,7 @@ export function MasonRunPanel({ ticketKey, hide = [] }: { ticketKey?: string; hi
             )}
           </div>
           {j.tail && <pre style={s.tail}>{j.tail}</pre>}
+          {j.state !== "running" && <Translate text={j.tail} />}
         </div>
       ))}
     </section>

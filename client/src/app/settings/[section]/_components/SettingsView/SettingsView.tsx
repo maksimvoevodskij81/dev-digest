@@ -12,7 +12,8 @@ import { AppShell } from "../../../../../components/app-shell";
 import { SettingsApiKeys } from "./_components/SettingsApiKeys";
 import { SettingsModels } from "./_components/SettingsModels";
 import { SettingsWorkProfile } from "./_components/SettingsWorkProfile";
-import { DEFAULT_SECTION, SECTION_API_KEYS, SECTION_MODELS, SECTION_WORK_PROFILE } from "./constants";
+import { SettingsTranslate } from "./_components/SettingsTranslate";
+import { DEFAULT_SECTION, SECTION_API_KEYS, SECTION_MODELS, SECTION_TRANSLATE, SECTION_WORK_PROFILE } from "./constants";
 import { s } from "./styles";
 
 export function SettingsView() {
@@ -42,6 +43,8 @@ export function SettingsView() {
             <SettingsModels />
           ) : section === SECTION_WORK_PROFILE ? (
             <SettingsWorkProfile />
+          ) : section === SECTION_TRANSLATE ? (
+            <SettingsTranslate />
           ) : (
             <EmptyState
               icon="Settings"

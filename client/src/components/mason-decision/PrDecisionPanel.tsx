@@ -6,6 +6,7 @@ import { Badge, Button, Icon } from "@devdigest/ui";
 import { MASON_PR_TEXT_MAX, type MasonPrDecision } from "@devdigest/shared/contracts/mason";
 import { usePrDecisionMason } from "@/lib/hooks/mason";
 import { notify } from "@/lib/toast";
+import { Translate } from "@/components/translate";
 import { CodeText } from "./CodeText";
 import { focusOnMount } from "./helpers";
 import { s } from "./styles";
@@ -35,6 +36,13 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
   const pending = (a: Action) => send.isPending && send.variables?.action === a;
   const target = { child: decision.child, sha: decision.sha };
   const code = (text: string) => <CodeText text={text} prUrl={decision.url} sha={decision.sha} />;
+  // one icon for the whole advice: the reason, what Mason would ask for, and the risks belong together
+  const advice = [
+    isAction(decision.recommend) && t("recommended", { action: t(`action.${decision.recommend}`) }),
+    decision.why,
+    decision.ask && t("askText", { ask: decision.ask }),
+    risky && [t("openRisks", { count: decision.open.length }), ...decision.open.map((r) => `- ${r}`)].join("\n"),
+  ].filter(Boolean).join("\n");
   const dash = (text: string) => text.trim().startsWith("-");
   const bad = (text: string) => text.trim() === "" || dash(text);
 
@@ -102,6 +110,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
             <ul style={s.list}>{decision.fixed.map((r, i) => <li key={i}>{code(r)}</li>)}</ul>
           </details>
         )}
+        <Translate text={advice} />
       </div>
 
       {canWrite && (
@@ -177,6 +186,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
               <strong>{r.question}</strong>
               <div>{r.answer}</div>
               {r.refs.length > 0 && <div style={s.note}>{t("refs")}: {code(r.refs.join(", "))}</div>}
+              <Translate text={`${r.question}\n${r.answer}`} />
             </div>
           ))}
         </section>

@@ -528,6 +528,11 @@ export class MockMasonCli implements MasonCli {
     return { done, cancel: () => this.finishRun({ exitCode: null, tail: '' }) };
   }
 
+  async translate(text: string): Promise<string> {
+    await this.write(`translate ${text}`);
+    return `ru: ${text}`;
+  }
+
   private async write(cmd: string): Promise<void> {
     this.writes.push(cmd);
     await this.onWrite(cmd);

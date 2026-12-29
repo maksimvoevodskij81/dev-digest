@@ -21,7 +21,7 @@ function setup(first: object = ticket(), enabled = true) {
   let now = 1_000_000;
   const container = { config: {}, masonCli: cli, db: {} } as unknown as Container;
   const service = new MasonService(container, { now: () => now });
-  const actions = new MasonActions(container, service, { writesEnabled: async () => enabled }, () => now);
+  const actions = new MasonActions(container, service, { writesEnabled: async () => enabled, translateEnabled: async () => enabled }, () => now);
   const log = { info: vi.fn(), warn: vi.fn() };
   return {
     cli, service, log, explain, actions,
@@ -47,6 +47,17 @@ describe('MasonActions', () => {
     expect(s.log.info.mock.calls.map((c) => (c[0] as { action: string }).action)).toEqual(['approve', 'run', 'run']);
     s.advance(60 * 60 * 1000 + 1);
     expect((await s.actions.runs('ws')).jobs).toEqual([]);
+  });
+
+  it('translates only with its switch on, and runs nothing', async () => {
+    const s = setup();
+    // the answer of the engine comes back as it is; no ticket command is sent
+    expect(await s.actions.translate('ws', 'Mason says')).toEqual({ text: 'ru: Mason says' });
+    expect(s.cli.writes).toEqual(['translate Mason says']);
+    s.setEnabled(false);
+    // off: refused before the paid call
+    expect(await codeOf(s.actions.translate('ws', 'Mason says'))).toBe('validation_error');
+    expect(s.cli.writes).toHaveLength(1);
   });
 
   it('does not run when the decision failed', async () => {

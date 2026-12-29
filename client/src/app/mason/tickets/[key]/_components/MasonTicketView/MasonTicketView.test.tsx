@@ -17,6 +17,8 @@ vi.mock("@/components/mason-decision", async () => ({ MasonButtonsOffNote: () =>
 
 import { MasonTicketView } from "./MasonTicketView";
 
+vi.mock("@/components/translate", () => ({ Translate: () => null }));
+
 const XSS = "<img src=x onerror=alert(1)>";
 
 const TICKET: MasonTicket = {
