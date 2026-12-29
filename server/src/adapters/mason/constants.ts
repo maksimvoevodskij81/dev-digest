@@ -2,6 +2,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export const READ_TIMEOUT_MS = 15_000;
+/** `close` wants a reason; the owner is not asked for one. */
+export const ARCHIVE_NOTE = 'archived in DevDigest';
 export const DECIDE_TIMEOUT_MS = 60_000;
 /** `recheck` asks a model about the code. Must stay above the engine's own limit (`reviewTimeoutMs`, 15 min): a killed answer is paid and lost. */
 export const RECHECK_TIMEOUT_MS = 16 * 60_000;

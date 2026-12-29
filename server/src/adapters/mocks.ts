@@ -491,6 +491,7 @@ export class MockGitHubActionsClient implements GitHubActionsClient {
 export interface MockMasonCliOptions {
   status?: unknown;
   inbox?: unknown;
+  peek?: Record<string, unknown>;
   /** Keyed by Epic key. A value that is an `Error` is thrown. */
   board?: Record<string, unknown>;
   /** Keyed by ticket key. A value that is an `Error` is thrown. */
@@ -517,6 +518,10 @@ export class MockMasonCli implements MasonCli {
     return this.prDecisionResult;
   }
 
+  async ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void> {
+    await this.write(`${cmd} ${key}`);
+  }
+
   async startRun(key: string): Promise<MasonRunHandle> {
     await this.write(`run ${key}`);
     const done = new Promise<{ exitCode: number | null; tail: string }>((resolve) => (this.finishRun = resolve));
@@ -533,6 +538,7 @@ export class MockMasonCli implements MasonCli {
     let value: unknown;
     if (cmd.cmd === 'status') value = this.opts.status;
     else if (cmd.cmd === 'inbox') value = this.opts.inbox;
+    else if (cmd.cmd === 'peek') value = this.opts.peek?.[cmd.key];
     else if (cmd.cmd === 'board') value = this.opts.board?.[cmd.key];
     else value = this.opts.explain?.[cmd.key];
     if (value === undefined) throw new Error(`MockMasonCli: no canned value for ${cmd.cmd}`);

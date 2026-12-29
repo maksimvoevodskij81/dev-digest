@@ -8,9 +8,11 @@ import {
   MasonDecisionResult,
   MasonEpicBoard,
   MasonInbox,
+  MasonPeek,
   MasonPrDecisionBody,
   MasonRuns,
   MasonTicket,
+  MasonTicketAction,
 } from '@devdigest/shared/contracts/mason.js';
 import { getContext } from '../_shared/context.js';
 import { MasonActions } from './actions.js';
@@ -20,7 +22,7 @@ const KeyParams = z.object({ key: z.string().regex(MASON_KEY_RE) });
 const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
 
 /**
- * Mason cockpit. Thin delivery layer. `decide` needs the setting `mason_writes_enabled`.
+ * Mason cockpit. Thin delivery layer. Every POST but `cancel` needs the setting `mason_writes_enabled`.
  *   GET /mason/board        -> MasonBoard
  *   GET /mason/tickets/:key -> MasonTicket
  *   GET /mason/epics/:key   -> MasonEpicBoard (one `board` call, read-only)
@@ -28,6 +30,8 @@ const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
  *   GET /mason/runs         -> MasonRuns
  *   POST /mason/tickets/:key/decide -> approve or reject one item, then start `run` (paid)
  *   POST /mason/tickets/:key/pr-decision -> merge, finish or recheck a green PR; merge and finish then start `run` (paid)
+ *   GET /mason/tickets/:key/peek -> MasonPeek (the Jira ticket, before it is started)
+ *   POST /mason/tickets/:key/action -> start, archive, restore or restart a ticket; start and restart then `run` (paid)
  *   POST /mason/tickets/:key/cancel -> stop that run
  */
 export default async function masonRoutes(appBase: FastifyInstance) {
@@ -84,6 +88,24 @@ export default async function masonRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       return actions.prDecision(workspaceId, req.params.key, req.body, app.log);
+    },
+  );
+
+  app.get(
+    '/mason/tickets/:key/peek',
+    { schema: { params: KeyParams, response: { 200: MasonPeek } }, config: RATE_LIMIT },
+    async (req) => {
+      await getContext(app.container, req);
+      return service.peek(req.params.key);
+    },
+  );
+
+  app.post(
+    '/mason/tickets/:key/action',
+    { schema: { params: KeyParams, body: MasonTicketAction, response: { 200: MasonDecisionResult } }, config: RATE_LIMIT },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return actions.ticketAction(workspaceId, req.params.key, req.body, app.log);
     },
   );
 

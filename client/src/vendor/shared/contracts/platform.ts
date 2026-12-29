@@ -108,7 +108,7 @@ export const SettingsKnown = z.object({
   personal_models: PersonalModels.default(PERSONAL_MODEL_DEFAULTS),
   /** GitHub author login -> source label for imported external review comments. */
   external_review_sources: ExternalReviewSources.default(DEFAULT_EXTERNAL_REVIEW_SOURCES),
-  /** Approve and Reject buttons of the Mason cockpit. */
+  /** Every button of the Mason cockpit that writes: decisions, PR choices, add, archive, restore, start over. */
   mason_writes_enabled: z.boolean().default(false),
 });
 export type SettingsKnown = z.infer<typeof SettingsKnown>;

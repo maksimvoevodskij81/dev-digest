@@ -15,6 +15,7 @@ import { MasonCliError } from '../../platform/mason-errors.js';
 import { NotFoundError, ValidationError } from '../../platform/errors.js';
 import { excerptHead, redactText } from '../../platform/redact-text.js';
 import {
+  ARCHIVE_NOTE,
   DECIDE_TIMEOUT_MS,
   DEFAULT_CLI_PATH,
   DEFAULT_FLOW_HOME,
@@ -54,6 +55,7 @@ function buildArgs(cmd: MasonReadCommand): string[] {
     case 'inbox':
       return ['inbox', '--json'];
     case 'explain':
+    case 'peek':
     case 'board': {
       if (typeof cmd.key !== 'string' || !MASON_KEY_RE.test(cmd.key)) {
         throw new ValidationError('Invalid ticket key');
@@ -76,6 +78,15 @@ function isAllowedEnvName(name: string): boolean {
 function tildeHome(text: string): string {
   const home = homedir();
   return home.length > 1 ? text.split(home).join('~') : text;
+}
+
+/** The `{ok, code, message}` an engine command prints with `--json`; null when the output is no JSON. */
+function parseObject(stdout: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(stdout) as Record<string, unknown> | null;
+  } catch {
+    return null;
+  }
 }
 
 function killGroup(pid: number | undefined): void {
@@ -172,19 +183,22 @@ export class ProcessMasonCli implements MasonCli {
     this.refuseDryRun();
     const env = await this.prepare();
     const res = await this.run(args, env, { timeoutMs: c.action === 'recheck' ? RECHECK_TIMEOUT_MS : this.decideTimeoutMs });
-    type Out = { ok?: unknown; code?: unknown; message?: unknown } | null;
-    const out = ((): Out => {
-      try {
-        return JSON.parse(res.stdout) as Out;
-      } catch {
-        return null; // no JSON: the generic failure below
-      }
-    })();
-    if (res.code === 0 && out?.ok === true) return out as Record<string, unknown>;
+    const out = parseObject(res.stdout);
+    if (res.code === 0 && out?.ok === true) return out;
     if (res.code === 2 && out?.ok === false && typeof out.code === 'string') {
       const words = redactText(tildeHome(typeof out.message === 'string' ? out.message : out.code), ERROR_TEXT_MAX);
       throw new MasonCliError('MASON_REFUSED', words, { refusal: out.code.slice(0, 40) });
     }
+    throw this.failure(res);
+  }
+
+  async ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void> {
+    if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
+    this.refuseDryRun();
+    const env = await this.prepare();
+    const res = await this.run([cmd, key, ...(cmd === 'close' ? ['--note', ARCHIVE_NOTE] : [])], env, { timeoutMs: this.decideTimeoutMs });
+    if (res.code === 0) return;
+    if (res.code === 2) throw new MasonCliError('MASON_REFUSED', redactText(tildeHome(res.stderr), ERROR_TEXT_MAX).trim());
     throw this.failure(res);
   }
 
@@ -397,6 +411,11 @@ export class ProcessMasonCli implements MasonCli {
     // Per line: a warning line may come before the message.
     if (res.code === 2 && cmd.cmd === 'explain' && /^no such ticket:/m.test(res.stderr)) {
       throw new NotFoundError('Ticket not found');
+    }
+    if (res.code === 2 && cmd.cmd === 'peek') {
+      const out = parseObject(res.stdout);
+      if (out?.code === 'NOT_FOUND') throw new NotFoundError('Jira has no such ticket');
+      if (typeof out?.message === 'string') throw new MasonCliError('MASON_REFUSED', redactText(tildeHome(out.message), ERROR_TEXT_MAX));
     }
     if (res.code === 2 && cmd.cmd === 'board') {
       if (/^no such Epic:/m.test(res.stderr)) throw new NotFoundError('Epic not found');

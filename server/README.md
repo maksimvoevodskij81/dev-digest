@@ -120,7 +120,7 @@ An invalid or missing value falls back to the default.
 
 ### Mason cockpit
 
-Module: `modules/mason`. It runs the flow-engine CLI (`status --json`, `inbox --json`, `explain KEY --json`, `board EPIC --json`) and
+Module: `modules/mason`. It runs the flow-engine CLI (`status --json`, `inbox --json`, `explain KEY --json`, `board EPIC --json`, `peek KEY --json`, and for the buttons `approve`, `merge`, `finish`, `recheck`, `close`, `reopen`, `restart`, `run`) and
 returns the parsed JSON. Mason is the single writer of its own files. No DB table.
 Results are cached in memory for 10 s.
 
@@ -133,9 +133,11 @@ Results are cached in memory for 10 s.
 | `GET /mason/runs` | is the switch on, and the last run started here per ticket (kept in memory for 1 h) |
 | `POST /mason/tickets/:key/decide` | `approve <id>` or `approve <id> --reject`, then at once `run KEY`. The run can cost money, push code and write to Jira or GitHub |
 | `POST /mason/tickets/:key/pr-decision` | the choice on a green PR: `merge`, `finish` or `recheck` for the child and commit the page showed. `merge` and `finish` then `run KEY` (paid) |
+| `GET /mason/tickets/:key/peek` | `MasonPeek` from `peek KEY --json`: the Jira title, type and status, and where the ticket is on the board; unknown in Jira -> 404 |
+| `POST /mason/tickets/:key/action` | `start` = `run KEY` (refused when the ticket is on the board), `archive` = `close`, `restore` = `reopen`, `restart` = `restart KEY`, then `run KEY`. `start` and `restart` are paid |
 | `POST /mason/tickets/:key/cancel` | kills the run started here |
 
-`decide` and `pr-decision` answer 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
+`decide`, `pr-decision` and `action` answer 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
 Mason inbox page, off by default), and always when the server was started with `FLOW_DRY_RUN=1`. `cancel` works with the switch off. Before a decision the server reads the ticket again and refuses an item that is
 closed, or whose title is not the one the owner saw. If the run may close the ticket (`RUN_CLOSES_TICKET`), it needs a
 second confirmation. One action per ticket at a time. `cancel` kills Mason's own process group; a check that Mason started in another group (for example `dotnet test`) can go on

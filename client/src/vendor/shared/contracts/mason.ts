@@ -29,16 +29,33 @@ export const MasonBoardItem = z.object({
   openItems: z.number(),
   tokens: MasonTokens.nullable(),
   costUsd: z.number().nullable(),
+  /** The Jira title; new engines only. */
+  title: z.string().optional(),
+  /** "Start over" is possible now; new engines only. */
+  canRestart: z.boolean().optional(),
 });
 export type MasonBoardItem = z.infer<typeof MasonBoardItem>;
 
 export const MasonSkipped = z.object({ key: z.string(), reason: z.string() });
 export type MasonSkipped = z.infer<typeof MasonSkipped>;
 
+/** A ticket the owner archived (`close`). */
+export const MasonClosedTicket = z.object({
+  key: z.string(),
+  title: z.string().optional(),
+  stage: z.string(),
+  note: z.string(),
+  at: z.string(),
+  canRestart: z.boolean(),
+});
+export type MasonClosedTicket = z.infer<typeof MasonClosedTicket>;
+
 /** `status --json` / GET /mason/board. */
 export const MasonBoard = z.object({
   tickets: z.array(MasonBoardItem),
   skipped: z.array(MasonSkipped),
+  /** Absent from an engine that cannot add, archive or restart from here. Its keys are in `skipped` too. */
+  closed: z.array(MasonClosedTicket).optional(),
 });
 export type MasonBoard = z.infer<typeof MasonBoard>;
 
@@ -262,6 +279,14 @@ export const MasonPrDecisionBody = z.discriminatedUnion('action', [
 ]);
 export type MasonPrDecisionBody = z.infer<typeof MasonPrDecisionBody>;
 
+/** GET /mason/tickets/:key/peek: the Jira ticket, before it is started. `board` = where it already is (active, closed, done, old-flow). */
+export const MasonPeek = z.object({ key: z.string(), title: z.string(), type: z.string(), status: z.string(), board: z.string().nullable() });
+export type MasonPeek = z.infer<typeof MasonPeek>;
+
+/** POST /mason/tickets/:key/action. `start` and `restart` then run the ticket. */
+export const MasonTicketAction = z.object({ action: z.enum(['start', 'archive', 'restore', 'restart']) });
+export type MasonTicketAction = z.infer<typeof MasonTicketAction>;
+
 /** The last `run <KEY>` started here for a ticket. Kept in memory only. */
 export const MasonRunJob = z.object({
   jobId: z.string(),
@@ -295,7 +320,7 @@ export const MasonErrorCode = z.enum([
   'MASON_ITEM_CLOSED',
   'MASON_CLI_ERROR',
   'MASON_WRITES_DISABLED',
-  /** The engine refused a PR decision; its code is in `details.refusal`, its words in the message. */
+  /** The engine refused; its words are in the message, its code (when it gives one) in `details.refusal`. */
   'MASON_REFUSED',
 ]);
 export type MasonErrorCode = z.infer<typeof MasonErrorCode>;
@@ -315,7 +340,8 @@ export type MasonReadCommand =
   | { cmd: 'status' }
   | { cmd: 'inbox' }
   | { cmd: 'explain'; key: string }
-  | { cmd: 'board'; key: string };
+  | { cmd: 'board'; key: string }
+  | { cmd: 'peek'; key: string };
 
 /** One of `merge` / `finish` / `recheck`. The text is already checked by the adapter, too. */
 export type MasonPrDecisionCommand = { key: string } & MasonPrDecisionBody;
@@ -337,6 +363,8 @@ export interface MasonCli {
   decide(itemId: string, reject: boolean): Promise<void>;
   /** `merge` / `finish` / `recheck` of a green PR. Resolves with the engine's `{ok:true, ...}`; a refusal is MASON_REFUSED. */
   prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>>;
+  /** `close` / `reopen` / `restart`. A refusal is MASON_REFUSED with the engine's words. */
+  ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void>;
   /** `run <key>`. Can take long and cost money. */
   startRun(key: string): Promise<MasonRunHandle>;
 }

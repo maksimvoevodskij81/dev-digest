@@ -3,8 +3,10 @@ import type { CSSProperties } from "react";
 export const s = {
   page: { padding: "24px 32px 44px", maxWidth: 1200, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 } satisfies CSSProperties,
   h1: { margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" } satisfies CSSProperties,
+  jiraTitle: { margin: "6px 0 0", fontSize: 16, overflowWrap: "anywhere" } satisfies CSSProperties,
   sub: { margin: "4px 0 0", fontSize: 14, color: "var(--text-secondary)", overflowWrap: "anywhere" } satisfies CSSProperties,
   header: { display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap", justifyContent: "space-between" } satisfies CSSProperties,
+  actions: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 } satisfies CSSProperties,
   card: { padding: 16, border: "1px solid var(--border)", borderRadius: 8, background: "var(--bg-surface)" } satisfies CSSProperties,
   item: { padding: 20, border: "1px solid var(--border-strong)", borderRadius: 8, background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
   itemTitle: { fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" } satisfies CSSProperties,

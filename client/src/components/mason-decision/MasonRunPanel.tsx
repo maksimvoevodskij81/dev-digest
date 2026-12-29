@@ -5,12 +5,12 @@ import { Button } from "@devdigest/ui";
 import { useCancelMasonRun, useMasonRuns, useRefreshWhenRunEnds } from "@/lib/hooks/mason";
 import { s } from "./styles";
 
-/** Runs started from the cockpit, all or of one ticket. The output is shown as plain text. */
-export function MasonRunPanel({ ticketKey }: { ticketKey?: string }) {
+/** Runs started from the cockpit, all, of one ticket, or all but the given ones. The output is shown as plain text. */
+export function MasonRunPanel({ ticketKey, hide = [] }: { ticketKey?: string; hide?: string[] }) {
   const t = useTranslations("masonCommon.run");
   const all = useMasonRuns().data?.jobs ?? [];
   useRefreshWhenRunEnds(all);
-  const jobs = all.filter((j) => !ticketKey || j.key === ticketKey);
+  const jobs = all.filter((j) => (!ticketKey || j.key === ticketKey) && !hide.includes(j.key));
   const cancel = useCancelMasonRun();
   if (jobs.length === 0) return null;
   return (

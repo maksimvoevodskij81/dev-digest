@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
-import { filterBoard, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, sortBoard, splitBoard, totalTokens } from "./mason";
+import { filterBoard, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
 
 const tok = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 function item(key: string, openItems = 0, park: string | null = null): MasonBoardItem {
@@ -75,7 +75,7 @@ describe("mason helpers", () => {
     // old-flow goes to archive side, every other reason stays a warning
     expect(out.oldFlow.map((k) => k.key)).toEqual(["OLD-1"]);
     expect(out.skipped.map((k) => k.key)).toEqual(["BAD-1"]);
-    expect(splitBoard({ tickets: [], skipped: [] })).toEqual({ active: [], archive: [], skipped: [], oldFlow: [] });
+    expect(splitBoard({ tickets: [], skipped: [] })).toEqual({ active: [], archive: [], closed: [], skipped: [], oldFlow: [] });
   });
 });
 
@@ -93,5 +93,35 @@ describe("jiraIssueUrl and formatWhen", () => {
   it("formats a date and leaves other text as it is", () => {
     expect(formatWhen("2026-12-26T09:55:00.000Z")).not.toContain("T09");
     expect(formatWhen("yesterday")).toBe("yesterday");
+  });
+});
+
+describe("parseTicketKey", () => {
+  it.each([
+    ["ABC-12", "ABC-12"],
+    ["  abc-12 ", "ABC-12"],
+    ["https://acme.example.net/browse/ABC-12", "ABC-12"],
+    ["https://acme.example.net/browse/ABC-12?focusedCommentId=5", "ABC-12"],
+    ["https://acme.example.net/jira/software/boards/7?view=x&selectedIssue=ABC-12", "ABC-12"],
+    ["ABC-", null],
+    ["ABC-12x", null],
+    ["fix ABC-12", null],
+    ["https://acme.example.net/jira/boards/7", null],
+    ["", null],
+  ])("%s -> %s", (text, key) => {
+    // only a whole key or a link to one ticket counts
+    expect(parseTicketKey(text)).toBe(key);
+  });
+
+  it("splitBoard shows an archived ticket once, the last one first", () => {
+    const closed = (key: string, at: string) => ({ key, stage: "refine", note: "x", at, canRestart: true });
+    const out = splitBoard({
+      tickets: [],
+      skipped: [{ key: "A-1", reason: "closed by hand" }, { key: "B-1", reason: "no state.json" }],
+      closed: [closed("A-1", "2026-12-01"), closed("A-2", "2026-12-02")],
+    });
+    expect(out.closed.map((c) => c.key)).toEqual(["A-2", "A-1"]);
+    // not a "folder without a ticket" too
+    expect(out.skipped.map((k) => k.key)).toEqual(["B-1"]);
   });
 });

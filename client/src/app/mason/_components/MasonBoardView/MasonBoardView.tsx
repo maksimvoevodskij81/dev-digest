@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge, Button, EmptyState, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
-import { useMasonLabel } from "@/components/mason-decision";
+import { focusOnMount, MasonButtonsOffNote, MasonRunPanel, useMasonLabel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
+import { RestartButton } from "@/components/mason-ticket-actions";
 import { PageContainer, tableCard } from "@/components/page-shell";
 import { TONE } from "@/lib/tone";
-import { useMasonBoard } from "@/lib/hooks/mason";
+import { useMasonBoard, useMasonNotStarted, useMasonRuns, useMasonTicketAction } from "@/lib/hooks/mason";
 import { filterBoard, formatUsd, needsOwner, sortBoard, splitBoard, totalTokens, type MasonFilter } from "@/lib/mason";
+import { AddTicketModal } from "./_components/AddTicketModal";
 import { s } from "./styles";
 
 const STATUS_TONE = { parked: "warn", needsYou: "warn", working: "accent", done: "ok" } as const;
@@ -30,6 +32,16 @@ export function MasonBoardView() {
   const tickets = tab === "active" ? filterBoard(sorted, filter) : sorted;
   const skipped = split?.skipped ?? [];
   const oldFlow = split?.oldFlow ?? [];
+  const closed = tab === "archive" ? (split?.closed ?? []) : [];
+  const runs = useMasonRuns().data;
+  // An engine without `closed` has none of these commands.
+  const canManage = !!board.data?.closed;
+  const canWrite = canManage && !!runs?.writesEnabled;
+  const running = (key: string) => !!runs?.jobs.some((j) => j.key === key && j.state === "running");
+  const [adding, setAdding] = React.useState(false);
+  const resetOnly = useMasonNotStarted();
+  const move = useMasonTicketAction();
+  const moved = move.isSuccess ? move.variables : null;
   const loaded = !board.isLoading && !board.isError && board.data;
 
   return (
@@ -37,8 +49,30 @@ export function MasonBoardView() {
       <PageContainer
         title={t("title")}
         subtitle={t("subtitle")}
-        actions={<MasonRefreshBar onRefresh={board.refresh} isFetching={board.isFetching} dataUpdatedAt={board.dataUpdatedAt} />}
+        actions={
+          <>
+            <MasonRefreshBar onRefresh={board.refresh} isFetching={board.isFetching} dataUpdatedAt={board.dataUpdatedAt} />
+            {canWrite && <Button kind="primary" icon="Plus" onClick={() => { move.reset(); setAdding(true); }}>{t("add.button")}</Button>}
+          </>
+        }
       >
+        {adding && <AddTicketModal onClose={() => setAdding(false)} />}
+        {canManage && <MasonButtonsOffNote />}
+        {moved && (
+          <div key={`${moved.key}-${moved.action}`} role="status" style={s.moved} {...(moved.action === "restore" && { tabIndex: -1, ref: focusOnMount })}>
+            <span>{t(moved.action === "archive" ? "moved.archive" : "moved.restore", { key: moved.key })}</span>
+            {moved.action === "archive" && (
+              // the row with the clicked button is gone: the focus goes to the way back
+              <button type="button" ref={focusOnMount} style={s.undo} onClick={() => move.mutate({ key: moved.key, action: "restore" })}>
+                {t("moved.undo")}
+              </button>
+            )}
+          </div>
+        )}
+        {move.isError && <div role="alert" style={s.failed}>{t("moved.failed", { key: move.variables.key, message: move.error.message })}</div>}
+        {resetOnly && <div role="alert" style={s.failed}>{t("moved.restartNotStarted", { key: resetOnly })}</div>}
+        {/* A ticket that was just started has no row yet. */}
+        {loaded && <MasonRunPanel hide={[...board.data.tickets, ...(board.data.closed ?? [])].map((x) => x.key)} />}
         <div style={s.toolbar}>
           {tab === "active" && (
           <div role="group" aria-label={t("filter.label")} style={s.filters}>
@@ -85,7 +119,7 @@ export function MasonBoardView() {
                 }}
                 style={s.tab(tab === k)}
               >
-                {t(`tabs.${k}`, { count: k === "archive" ? split.archive.length + split.oldFlow.length : split.active.length })}
+                {t(`tabs.${k}`, { count: k === "archive" ? split.archive.length + split.closed.length + split.oldFlow.length : split.active.length })}
               </button>
             ))}
           </div>
@@ -108,10 +142,10 @@ export function MasonBoardView() {
             {tab === "active" && split && split.active.length > 0 && tickets.length === 0 && (
               <EmptyState icon="Workflow" title={t("emptyFilter.title")} body={t("emptyFilter.body")} />
             )}
-            {tab === "archive" && split && split.archive.length === 0 && oldFlow.length === 0 && (
+            {tab === "archive" && split && split.archive.length === 0 && closed.length === 0 && oldFlow.length === 0 && (
               <EmptyState icon="Workflow" title={t("emptyArchive.title")} body={t("emptyArchive.body")} />
             )}
-        {tickets.length > 0 && (
+        {tickets.length + closed.length > 0 && (
           <div style={tableCard}>
           <table style={s.table} aria-label={t("table.label")}>
             <thead>
@@ -119,9 +153,40 @@ export function MasonBoardView() {
                 {(["key", "status", "stage", "openItems", "cost"] as const).map((k) => (
                   <th key={k} scope="col" style={s.th}>{t(`table.${k}`)}</th>
                 ))}
+                {canWrite && <th scope="col" style={{ ...s.th, textAlign: "right" }}>{t("table.actions")}</th>}
               </tr>
             </thead>
             <tbody>
+              {closed.map((item) => (
+                <tr key={item.key}>
+                  <td style={s.td}>
+                    <Link href={`/mason/tickets/${encodeURIComponent(item.key)}`} style={s.link}>{item.key}</Link>
+                    {item.title && <div style={s.name}>{item.title}</div>}
+                  </td>
+                  <td style={s.td}><Badge {...TONE.neutral} dot>{t("table.archived")}</Badge></td>
+                  <td style={s.td}>{t("table.stoppedAt", { stage: stage(item.stage) })}</td>
+                  <td style={s.td}>-</td>
+                  <td style={s.td}>-</td>
+                  {canWrite && (
+                    <td style={s.td}>
+                      <div style={s.rowActions}>
+                        <Button size="sm" aria-label={common("ticketActions.restoreLabel", { key: item.key })} disabled={move.isPending} onClick={() => move.mutate({ key: item.key, action: "restore" })}>
+                          {common("ticketActions.restore")}
+                        </Button>
+                        {item.canRestart && (
+                          <RestartButton
+                            ticketKey={item.key}
+                            onDone={() => {
+                              move.reset();
+                              setTab("active");
+                            }}
+                          />
+                        )}
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
               {tickets.map((item) => {
                 const total = totalTokens(item.tokens);
                 const status = item.park !== null ? "parked" : needsOwner(item) ? "needsYou" : item.stage === "done" ? "done" : "working";
@@ -130,6 +195,7 @@ export function MasonBoardView() {
                     <td style={s.td}>
                       <Link href={`/mason/tickets/${encodeURIComponent(item.key)}`} style={s.link}>{item.key}</Link>
                       {item.kind !== "ticket" && <span style={s.kind}>{item.kind}</span>}
+                      {item.title && <div style={s.name}>{item.title}</div>}
                     </td>
                     <td style={s.td}>
                       <Badge {...TONE[STATUS_TONE[status]]} dot>{t(`table.${status}`)}</Badge>
@@ -143,6 +209,17 @@ export function MasonBoardView() {
                     >
                       {formatUsd(item.costUsd)}
                     </td>
+                    {canWrite && (
+                      <td style={s.td}>
+                        {item.stage !== "done" && (
+                          <div style={s.rowActions}>
+                            <Button size="sm" aria-label={common("ticketActions.archiveLabel", { key: item.key })} disabled={move.isPending || running(item.key)} onClick={() => move.mutate({ key: item.key, action: "archive" })}>
+                              {common("ticketActions.archive")}
+                            </Button>
+                          </div>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

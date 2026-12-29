@@ -64,7 +64,7 @@ describe("MasonInboxView", () => {
 
   it("turns the buttons on with the switch", () => {
     setup();
-    fireEvent.click(screen.getByRole("switch", { name: "Allow buttons here (approve, reject, merge)" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Allow buttons here (approve, reject, merge, add, archive, start over)" }));
     // expected: the switch asks for "on"
     expect(h.save).toHaveBeenCalledWith(true);
   });
