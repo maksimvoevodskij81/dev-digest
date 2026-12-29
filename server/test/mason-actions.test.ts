@@ -255,6 +255,20 @@ describe('MasonActions.ticketAction', () => {
     expect(s.cli.writes).toEqual(['reopen ABC-1']);
   });
 
+  it('continue wakes a parked ticket before the run', async () => {
+    const s = make('closed');
+    s.explain['ABC-1'] = ticket({ open: [], park: 'stopped by hand' });
+    expect((await s.go('continue')).job).not.toBeNull();
+    // without `resume` the run would end at once and do nothing
+    expect(s.cli.writes).toEqual(['reopen ABC-1', 'resume ABC-1', 'run ABC-1']);
+
+    const failing = make('closed');
+    failing.explain['ABC-1'] = ticket({ open: [], park: 'stopped by hand' });
+    failing.cli.onWrite = (cmd) => { if (cmd.startsWith('resume')) throw new Error('no'); };
+    // it is restored already, so this is an answer and not an error
+    expect(await failing.go('continue')).toEqual({ job: null, notStarted: 'run_error' });
+  });
+
   it('needs the switch, and refuses a second action while the ticket runs', async () => {
     const off = make(null, false);
     expect(await codeOf(off.go('archive'))).toBe('MASON_WRITES_DISABLED');

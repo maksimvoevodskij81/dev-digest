@@ -84,8 +84,16 @@ export class MasonActions {
       }
       const cmd = ({ archive: 'close', restore: 'reopen', continue: 'reopen', restart: 'restart' } as const)[action];
       await this.audited(log, { key, action }, () => this.container.masonCli.ticketCommand(cmd, key));
-      // a restored ticket has a history: the same guard as after a decision
-      if (action === 'continue') return this.runAfter(key, false, log);
+      if (action === 'continue') {
+        // a run does nothing on a parked ticket (a cancelled run parks it when it is archived), so wake it first
+        const back = await this.service.getFreshTicket(key).catch(() => null);
+        if (back?.park && !closesTicket(back)) {
+          const awake = await this.audited(log, { key, action: 'resume' }, () => this.container.masonCli.ticketCommand('resume', key)).then(() => true, () => false);
+          if (!awake) return { job: null, notStarted: 'run_error' };
+        }
+        // a restored ticket has a history: the same guard as after a decision
+        return this.runAfter(key, false, log);
+      }
       if (action !== 'restart') return { job: null, notStarted: null };
       const job = await this.start(key, log).catch(() => null);
       return { job, notStarted: job ? null : 'run_error' };

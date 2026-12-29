@@ -188,14 +188,14 @@ export function useMasonTicketAction(onDone?: () => void) {
     onMutate: () => void qc.setQueryData(masonKeys.notStarted, null),
     // Here and not in `mutate`: a reset ticket can leave the page before the answer comes.
     onSuccess: (r, { key, action }) => {
-      if (r.notStarted) qc.setQueryData(masonKeys.notStarted, { key, action });
+      if (r.notStarted) qc.setQueryData(masonKeys.notStarted, { key, action, why: r.notStarted });
       onDone?.();
     },
     onSettled: refresh,
   });
 }
 
-type NotStarted = { key: string } & MasonTicketAction;
+type NotStarted = { key: string; why: NonNullable<MasonDecisionResult["notStarted"]> } & MasonTicketAction;
 
 /** The ticket that Start over or Continue did move but could not run, until the next action. */
 export function useMasonNotStarted(): NotStarted | null {

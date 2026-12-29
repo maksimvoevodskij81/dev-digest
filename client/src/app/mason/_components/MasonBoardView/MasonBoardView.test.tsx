@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   runs: {} as Record<string, unknown>,
   peek: {} as Record<string, unknown>,
   post: vi.fn(),
-  notStarted: null as { key: string; action: string } | null,
+  notStarted: null as { key: string; action: string; why: string } | null,
 }));
 
 vi.mock("@/components/app-shell", () => ({
@@ -307,9 +307,13 @@ describe("MasonBoardView ticket buttons", () => {
 
   it("tells when a restored ticket did not run", () => {
     withBoard();
-    h.notStarted = { key: "OLD-7", action: "continue" };
+    h.notStarted = { key: "OLD-7", action: "continue", why: "run_error" };
     setup();
-    expect(screen.getByRole("alert")).toHaveTextContent("OLD-7 is back on the board, but the run did not start.");
+    expect(screen.getByRole("alert")).toHaveTextContent("OLD-7 is back on the board, but the run did not start. Archive it and add it again to try once more.");
+    cleanup();
+    h.notStarted = { key: "OLD-7", action: "continue", why: "closes_ticket" };
+    setup();
+    expect(screen.getByRole("alert")).toHaveTextContent("the next run may close the ticket");
   });
 
   it("does not start a ticket that is on the board, or one Jira does not have", async () => {
@@ -348,7 +352,7 @@ describe("MasonBoardView ticket buttons", () => {
 
   it("drops the archive message when the same ticket starts over, and says when a run could not start", async () => {
     withBoard({ closed: [{ ...closed, key: "IDLE-1" }] });
-    h.notStarted = { key: "GONE-1", action: "restart" };
+    h.notStarted = { key: "GONE-1", action: "restart", why: "run_error" };
     setup();
     expect(screen.getByText(/GONE-1 is reset, but the run could not start/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Archive IDLE-1" }));
@@ -365,5 +369,12 @@ describe("MasonBoardView ticket buttons", () => {
     h.runs = { writesEnabled: true, jobs: [{ jobId: "1", key: "OLD-7", state: "finished", exitCode: 0, tail: "waits", startedAt: "" }] };
     setup();
     expect(screen.queryByText("OLD-7: run finished")).toBeNull();
+  });
+
+  it("shows why a run of a ticket with a row failed", () => {
+    withBoard();
+    h.runs = { writesEnabled: true, jobs: [{ jobId: "1", key: "IDLE-1", state: "failed", exitCode: 3, tail: "another process has the lock", startedAt: "" }] };
+    setup();
+    expect(screen.getByText(/another process has the lock/)).toBeInTheDocument();
   });
 });

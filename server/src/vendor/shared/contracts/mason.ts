@@ -363,8 +363,8 @@ export interface MasonCli {
   decide(itemId: string, reject: boolean): Promise<void>;
   /** `merge` / `finish` / `recheck` of a green PR. Resolves with the engine's `{ok:true, ...}`; a refusal is MASON_REFUSED. */
   prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>>;
-  /** `close` / `reopen` / `restart`. A refusal is MASON_REFUSED with the engine's words. */
-  ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void>;
+  /** `close` / `reopen` / `resume` / `restart`. A refusal is MASON_REFUSED with the engine's words. */
+  ticketCommand(cmd: 'close' | 'reopen' | 'resume' | 'restart', key: string): Promise<void>;
   /** `run <key>`. Can take long and cost money. */
   startRun(key: string): Promise<MasonRunHandle>;
 }

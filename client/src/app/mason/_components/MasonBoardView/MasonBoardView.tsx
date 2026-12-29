@@ -84,11 +84,11 @@ export function MasonBoardView() {
         {move.isError && <div role="alert" style={s.failed}>{t("moved.failed", { key: move.variables.key, message: move.error.message })}</div>}
         {notStarted && (
           <div role="alert" style={s.failed}>
-            {t(notStarted.action === "restart" ? "moved.restartNotStarted" : "moved.continueNotStarted", { key: notStarted.key })}
+            {t(`moved.${notStarted.action === "restart" ? "restartNotStarted" : notStarted.why === "closes_ticket" ? "continueCloses" : "continueNotStarted"}`, { key: notStarted.key })}
           </div>
         )}
-        {/* A ticket that was just started has no row yet. */}
-        {loaded && <MasonRunPanel hide={[...board.data.tickets, ...(board.data.closed ?? [])].map((x) => x.key)} />}
+        {/* A ticket that was just started has no row yet, and a row does not show why a run failed. */}
+        {loaded && <MasonRunPanel hide={[...board.data.tickets, ...(board.data.closed ?? [])].map((x) => x.key).filter((key) => !runs?.jobs.some((j) => j.key === key && j.state === "failed"))} />}
         <div style={s.toolbar}>
           {tab === "active" && (
           <div role="group" aria-label={t("filter.label")} style={s.filters}>

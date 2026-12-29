@@ -192,7 +192,7 @@ export class ProcessMasonCli implements MasonCli {
     throw this.failure(res);
   }
 
-  async ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void> {
+  async ticketCommand(cmd: 'close' | 'reopen' | 'resume' | 'restart', key: string): Promise<void> {
     if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
     this.refuseDryRun();
     const env = await this.prepare();

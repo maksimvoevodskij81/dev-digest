@@ -518,7 +518,7 @@ export class MockMasonCli implements MasonCli {
     return this.prDecisionResult;
   }
 
-  async ticketCommand(cmd: 'close' | 'reopen' | 'restart', key: string): Promise<void> {
+  async ticketCommand(cmd: 'close' | 'reopen' | 'resume' | 'restart', key: string): Promise<void> {
     await this.write(`${cmd} ${key}`);
   }
 
