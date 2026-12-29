@@ -201,5 +201,6 @@
   "progress": {
     "step": "step {n} of {total}",
     "workTime": "Mason worked:"
-  }
+  },
+  "fullText": "Full text from Mason"
 }

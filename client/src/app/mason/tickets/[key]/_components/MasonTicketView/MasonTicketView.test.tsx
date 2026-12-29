@@ -13,7 +13,7 @@ vi.mock("@/components/app-shell", () => ({
 }));
 vi.mock("@/components/mason-ticket-actions", () => ({ TicketActions: () => null }));
 vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q, useMasonBoard: () => ({ data: { tickets: [{ key: "ABC-1", title: "The Jira title" }], skipped: [] } }) }));
-vi.mock("@/components/mason-decision", async () => ({ MasonButtonsOffNote: () => null, MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel }));
+vi.mock("@/components/mason-decision", async () => ({ MasonButtonsOffNote: () => null, MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel, ItemText: (await import("@/components/mason-decision/ItemText")).ItemText }));
 
 import { MasonTicketView } from "./MasonTicketView";
 

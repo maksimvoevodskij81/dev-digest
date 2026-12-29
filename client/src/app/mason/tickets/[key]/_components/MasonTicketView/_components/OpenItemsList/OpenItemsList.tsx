@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { MasonTicket } from "@devdigest/shared/contracts/mason";
-import { MasonButtonsOffNote, MasonDecisionBar, useMasonLabel } from "@/components/mason-decision";
+import { ItemText, MasonButtonsOffNote, MasonDecisionBar, useMasonLabel } from "@/components/mason-decision";
 import { s } from "../../styles";
 
 export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: MasonTicket["open"] }) {
@@ -23,7 +23,7 @@ export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: 
               {it.kind !== "pr_decision" && (
                 <div>
                   <div style={s.itemTitle}>{kind(it.kind)}</div>
-                  <div style={s.sub}>{it.title}</div>
+                  <div style={s.sub}><ItemText title={it.title} /></div>
                 </div>
               )}
               {it.files.length > 0 && <div style={s.meta}>{t("files")}: {it.files.join(", ")}</div>}
