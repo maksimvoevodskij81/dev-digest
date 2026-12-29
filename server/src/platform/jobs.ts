@@ -1,5 +1,5 @@
 import PQueue from 'p-queue';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import * as t from '../db/schema.js';
 import { withTimeout, withRetry } from './resilience.js';
@@ -100,6 +100,19 @@ export class JobRunner {
     done.catch(() => {});
 
     return { id: jobId, done };
+  }
+
+  /**
+   * The queue lives in memory, so a restart loses its jobs and their rows would say "running" for ever.
+   * Call on boot, before anything is enqueued. Returns how many were marked failed.
+   */
+  async failInterrupted(): Promise<number> {
+    const rows = await this.db
+      .update(t.jobs)
+      .set({ status: 'failed', finishedAt: new Date(), error: 'interrupted (server restart)' })
+      .where(inArray(t.jobs.status, ['queued', 'running']))
+      .returning({ id: t.jobs.id });
+    return rows.length;
   }
 
   /** Wait for the queue to drain (useful in tests). */

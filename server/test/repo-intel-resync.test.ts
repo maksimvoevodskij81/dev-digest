@@ -25,14 +25,17 @@ interface Basics {
   name: string;
   defaultBranch: string;
   clonePath: string | null;
+  workspaceId?: string;
 }
 
 /** Build a service with a stubbed repository (no DB) + a MockGitClient. */
-function makeService(opts: { basics: Basics | null; state?: IndexState | null; git: MockGitClient }) {
+function makeService(opts: { basics: Basics | null; state?: IndexState | null; git: MockGitClient; openJob?: boolean }) {
   let state = opts.state ?? null;
   const touched = { n: 0 };
+  const enqueued: unknown[][] = [];
   const repo = {
     getRepoBasics: async () => opts.basics,
+    hasOpenJob: async () => opts.openJob ?? false,
     tryGetIndexState: async () => state,
     touchIndexState: async () => {
       touched.n += 1;
@@ -42,6 +45,7 @@ function makeService(opts: { basics: Basics | null; state?: IndexState | null; g
 
   const container = {
     git: opts.git,
+    jobs: { enqueue: async (...args: unknown[]) => void enqueued.push(args) },
     db: {}, // never queried — service.repo is overridden below
     depgraph: { buildEdges: async () => [] },
     tokenizer: { count: (text: string) => Math.ceil(text.length / 4) },
@@ -49,7 +53,7 @@ function makeService(opts: { basics: Basics | null; state?: IndexState | null; g
 
   const service = new RepoIntelService(container);
   (service as unknown as { repo: RepoIntelRepository }).repo = repo;
-  return { service, touched };
+  return { service, touched, enqueued };
 }
 
 function stateAt(sha: string): IndexState {
@@ -84,10 +88,14 @@ describe('RepoIntelService.resyncRepo', () => {
     expect(touched.n).toBe(1);
   });
 
-  it('degrades to no_clone WITHOUT fetching when the repo is not cloned', async () => {
+  it.each([
+    ['starts the clone', false, 1],
+    ['does not start a second clone', true, 0],
+  ])('without a clone it %s and fetches nothing', async (_name, open, started) => {
     const git = new MockGitClient({});
-    const { service } = makeService({
-      basics: { id: 'r1', owner: 'acme', name: 'app', defaultBranch: 'main', clonePath: null },
+    const { service, enqueued } = makeService({
+      openJob: open,
+      basics: { id: 'r1', owner: 'acme', name: 'app', defaultBranch: 'main', clonePath: null, workspaceId: 'ws1' },
       git,
     });
 
@@ -96,6 +104,8 @@ describe('RepoIntelService.resyncRepo', () => {
     expect(result.status).toBe('degraded');
     expect(result.reason).toBe('no_clone');
     expect(git.syncs).toHaveLength(0);
+    // expected: Resync is not a dead button, and two clones never share a folder
+    expect(enqueued).toEqual(Array(started).fill(['ws1', 'clone', { repoId: 'r1', owner: 'acme', name: 'app' }]));
   });
 
   it('degrades to sync_failed (never throws) when the fetch errors', async () => {

@@ -21,6 +21,8 @@
  * import/export-from lines) so the blast graph stays trustworthy.
  */
 
+import { csharpCrons, csharpEndpoints, isCsharp } from '../csharp/index.js';
+
 export interface ExtractedSymbol {
   name: string;
   kind: string;
@@ -179,7 +181,8 @@ export function extractReferences(content: string, symbol: string): ExtractedRef
  * Catches Fastify/Express style `app.get('/path', ...)`, `router.post(...)`,
  * `app.get<...>('/path')`, and `route({ method, url })`. Returns "METHOD /path".
  */
-export function extractEndpoints(content: string): string[] {
+export function extractEndpoints(content: string, file = ''): string[] {
+  if (isCsharp(file)) return csharpEndpoints(content);
   const out = new Set<string>();
   const lines = content.split('\n');
   const verbRe =
@@ -199,7 +202,8 @@ export function extractEndpoints(content: string): string[] {
  * `schedule('* * * * *')`, `cron.schedule(...)`, `CronJob(...)`, and
  * `jobs.register('kind')` / `enqueue(ws, 'kind')` style background work.
  */
-export function extractCrons(content: string): string[] {
+export function extractCrons(content: string, file = ''): string[] {
+  if (isCsharp(file)) return csharpCrons(content);
   const out = new Set<string>();
   const lines = content.split('\n');
   const cronExprRe = /\b(?:cron|schedule|CronJob)\s*[.(]?\s*\(?\s*['"`]([^'"`]*(?:\*|\d+\s+\d+)[^'"`]*)['"`]/i;

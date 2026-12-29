@@ -57,6 +57,7 @@ export interface IndexStateUpsert {
 /** Minimal repo shape the facade needs to call CodeIndex on a clone. */
 export interface RepoBasics {
   id: string;
+  workspaceId: string;
   owner: string;
   name: string;
   defaultBranch: string;
@@ -137,6 +138,7 @@ export class RepoIntelRepository {
     const [row] = await this.db
       .select({
         id: t.repos.id,
+        workspaceId: t.repos.workspaceId,
         owner: t.repos.owner,
         name: t.repos.name,
         defaultBranch: t.repos.defaultBranch,
@@ -145,6 +147,16 @@ export class RepoIntelRepository {
       .from(t.repos)
       .where(eq(t.repos.id, repoId));
     return row ?? null;
+  }
+
+  /** A job of this kind for the repo waits or runs right now. */
+  async hasOpenJob(repoId: string, kind: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: t.jobs.id })
+      .from(t.jobs)
+      .where(and(eq(t.jobs.kind, kind), inArray(t.jobs.status, ['queued', 'running']), sql`${t.jobs.payload}->>'repoId' = ${repoId}`))
+      .limit(1);
+    return rows.length > 0;
   }
 
   /** All cached symbols for a repo (from blast's persistence). */
@@ -403,6 +415,8 @@ export class RepoIntelRepository {
         sql`UPDATE "references" SET decl_file = NULL WHERE repo_id = ${repoId}`,
       );
     }
+    // The rows were inserted seconds ago: with the old statistics Postgres picks a plan that takes minutes.
+    await this.db.execute(sql`ANALYZE "references", symbols, file_edges`);
     await this.db.execute(sql`
       WITH cand AS (
         SELECT r.id AS ref_id, e.to_file AS decl

@@ -96,6 +96,16 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     app.log.warn({ err: (err as Error).message }, 'eval run reaping failed (non-fatal)');
   }
 
+  // Same for background jobs. Not under test: a test app may share the database of a running server.
+  if (config.nodeEnv !== 'test') {
+    try {
+      const reaped = await container.jobs.failInterrupted();
+      if (reaped > 0) app.log.info({ reaped }, 'reaped interrupted jobs on boot');
+    } catch (err) {
+      app.log.warn({ err: (err as Error).message }, 'job reaping failed (non-fatal)');
+    }
+  }
+
   // Security headers (X-Content-Type-Options, X-Frame-Options, …). The API
   // serves JSON only, so the default CSP is fine.
   // S2 — DNS-rebinding / cross-site guard for an unauthenticated local API.

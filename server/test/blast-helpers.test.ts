@@ -29,6 +29,22 @@ const run = (blast: BlastResult, st: Parameters<typeof buildBlastResponse>[0]['s
 };
 
 describe('buildBlastResponse', () => {
+  it('shows the endpoints of a changed controller even when no code calls it', () => {
+    const res = run(
+      base({
+        changedSymbols: [
+          { file: 'Tags.cs', name: 'Put', kind: 'method' },
+          { file: 'Tags.cs', name: 'TagsController', kind: 'class' },
+        ],
+        factsByFile: { 'Tags.cs': { endpoints: ['PUT /tags'], crons: [] } },
+      }),
+    );
+    // expected: one group, on the class of the file
+    expect(res.downstream).toEqual([{ symbol: 'TagsController', callers: [], endpoints_affected: ['PUT /tags'], crons_affected: [] }]);
+    // expected: the counter above the list agrees
+    expect(res.stats.endpoints).toBe(1);
+  });
+
   it('groups flat callers by viaSymbol', () => {
     const res = run(
       base({

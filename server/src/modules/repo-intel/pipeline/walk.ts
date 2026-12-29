@@ -4,7 +4,8 @@
  * Walks a clone directory and returns the set of files the parse phase should
  * process, applying:
  *   - EXCLUDED_DIRS  (node_modules, dist, build, coverage, .next, out, vendor, .git)
- *   - SUPPORTED_EXT  (.ts, .tsx, .js, .jsx, .mjs, .cjs)
+ *   - SUPPORTED_EXT  (.ts, .tsx, .js, .jsx, .mjs, .cjs, .cs)
+ *   - generated C# (`*.Designer.cs`, `*.g.cs`, EF model snapshots) is left out
  *   - MAX_FILE_SIZE  (400 KB) — files larger than this are counted in
  *                    `stats.skippedTooLarge` and left out of the result.
  *   - MAX_INDEXED_FILES (5000) — if exceeded, take the FIRST N (by walk order)
@@ -23,6 +24,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
+import { isGeneratedCsharp } from '../../../adapters/csharp/index.js';
 import {
   EXCLUDED_DIRS,
   MAX_FILE_SIZE,
@@ -98,7 +100,7 @@ async function walkDir(
     if (!entry.isFile()) continue;
 
     const ext = extname(name).toLowerCase();
-    if (!SUPPORTED_SET.has(ext)) continue;
+    if (!SUPPORTED_SET.has(ext) || isGeneratedCsharp(name)) continue;
 
     stats.totalCandidates += 1;
 

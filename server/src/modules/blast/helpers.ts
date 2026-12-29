@@ -72,7 +72,18 @@ export function buildBlastResponse(input: BuildBlastInput): BlastRadiusResponse 
     groups.push({ symbol, rows, maxRank: rows[0]!.rank });
   }
 
-  // Rule 4: only symbols with callers, sorted by max rank, caller count, name.
+  // A changed file with endpoints of its own affects them, callers or not. They go to its class, or to its first symbol.
+  const ownFacts = new Map<string, string[]>();
+  for (const file of new Set(blast.changedSymbols.map((s) => s.file))) {
+    const facts = blast.factsByFile?.[file];
+    if (!facts || facts.endpoints.length + facts.crons.length === 0) continue;
+    const inFile = blast.changedSymbols.filter((s) => s.file === file);
+    const symbol = (inFile.find((s) => s.kind === 'class') ?? inFile[0]!).name;
+    ownFacts.set(symbol, [...(ownFacts.get(symbol) ?? []), file]);
+    if (!groups.some((g) => g.symbol === symbol)) groups.push({ symbol, rows: [], maxRank: 0 });
+  }
+
+  // Rule 4: only symbols with callers or endpoints of their own, sorted by max rank, caller count, name.
   groups.sort(
     (a, b) => b.maxRank - a.maxRank || b.rows.length - a.rows.length || a.symbol.localeCompare(b.symbol),
   );
@@ -83,8 +94,8 @@ export function buildBlastResponse(input: BuildBlastInput): BlastRadiusResponse 
   const downstream: DownstreamImpact[] = groups.map((g) => {
     const endpoints = new Set<string>();
     const crons = new Set<string>();
-    for (const r of g.rows) {
-      const facts = blast.factsByFile?.[r.file];
+    for (const file of [...g.rows.map((r) => r.file), ...(ownFacts.get(g.symbol) ?? [])]) {
+      const facts = blast.factsByFile?.[file];
       facts?.endpoints.forEach((e) => endpoints.add(e));
       facts?.crons.forEach((c) => crons.add(c));
     }

@@ -23,7 +23,8 @@ export interface CloneJobPayload {
   repoId: string;
   owner: string;
   name: string;
-  url: string;
+  /** Never used for the clone, see `runCloneJob`. */
+  url?: string;
 }
 
 export class RepoService {

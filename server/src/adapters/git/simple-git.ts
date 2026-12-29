@@ -181,14 +181,14 @@ export class SimpleGitClient implements GitClient {
   async clone(repo: RepoRef, url: string, opts?: CloneOptions): Promise<{ path: string }> {
     const dest = this.clonePathFor(repo);
     await mkdir(join(this.root, repo.owner), { recursive: true });
-    if (await this.exists(join(dest, '.git'))) {
+    // git writes the index with the checkout, so a clone killed halfway has none and starts again
+    if (await this.exists(join(dest, '.git', 'index'))) {
       // already cloned → fetch latest
       await this.scrubRemote(dest, repo);
       await (await this.netGit(dest, repo)).fetch();
       return { path: dest };
     }
-    // A prior clone may have timed out mid-write, leaving a partial dir without
-    // a .git — git clone refuses a non-empty dest, so clear it first.
+    // A prior clone may have timed out mid-write, leaving a partial dir — git clone refuses a non-empty dest, so clear it first.
     if (await this.exists(dest)) await rm(dest, { recursive: true, force: true });
     // `core.symlinks=false`: a symlink committed to the (untrusted) repo is
     // checked out as a small text file holding its target, not a live link
