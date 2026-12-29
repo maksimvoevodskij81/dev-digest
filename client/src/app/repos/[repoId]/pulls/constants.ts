@@ -24,7 +24,10 @@ export const SIZE_COLOR: Record<string, string> = {
 };
 
 /** Grid template for both the header row and PR rows. */
-export const GRID = "1fr 132px 92px 60px 72px 118px 78px";
+export const GRID = "minmax(220px, 1fr) 132px 92px 60px 72px 118px 78px";
+
+/** Narrower than this the table scrolls sideways: the columns above, six gaps and the row padding. */
+export const TABLE_MIN_WIDTH = 896;
 
 /** Line-count thresholds for the S/M/L size bucket. */
 export const SIZE_SMALL_MAX = 100;

@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
-import { GRID } from "./constants";
+import { GRID, TABLE_MIN_WIDTH } from "./constants";
 
 /** Co-located styles for the PR list page (extracted from inline styles). */
 export const s = {
   row: (hover: boolean): CSSProperties => ({
     display: "grid",
     gridTemplateColumns: GRID,
+    minWidth: TABLE_MIN_WIDTH,
     alignItems: "center",
     gap: 14,
     padding: "12px 20px",
@@ -31,7 +32,10 @@ export const s = {
     color: hover ? "var(--accent-text)" : "var(--text-primary)",
   }),
   rowNumber: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+  authorName: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } satisfies CSSProperties,
+  tableScroll: { overflowX: "auto" } satisfies CSSProperties,
   authorCell: {
+    minWidth: 0,
     display: "flex",
     alignItems: "center",
     gap: 8,
@@ -93,6 +97,7 @@ export const s = {
   headRow: {
     display: "grid",
     gridTemplateColumns: GRID,
+    minWidth: TABLE_MIN_WIDTH,
     gap: 14,
     padding: "10px 20px",
     borderBottom: "1px solid var(--border)",
