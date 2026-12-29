@@ -91,6 +91,14 @@ export function formatUsd(n: number | null | undefined): string {
   return `$${n.toFixed(2)}`;
 }
 
+/** `45s`, `6m 12s`, `1h 05m`. */
+export function formatDuration(ms: number): string {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const min = Math.floor(sec / 60);
+  if (min >= 60) return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m`;
+  return min > 0 ? `${min}m ${String(sec % 60).padStart(2, "0")}s` : `${sec}s`;
+}
+
 /** Sum of all four token counters; null when the CLI gave none. */
 export function totalTokens(tokens: MasonTokens | null | undefined): number | null {
   if (!tokens) return null;

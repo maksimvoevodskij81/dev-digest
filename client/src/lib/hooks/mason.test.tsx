@@ -153,7 +153,7 @@ describe("global QueryCache.onError", () => {
 });
 
 describe("ticket actions", () => {
-  it("polls fast while a started ticket has no row, and slow again after", async () => {
+  it("polls fast while a started ticket has no row, and every 5 s after", async () => {
     get.mockResolvedValue(board);
     const { qc, wrapper } = setup();
     qc.setQueryData(masonKeys.runs, { writesEnabled: true, jobs: [{ key: "NEW-1", state: "running" }] });
@@ -162,9 +162,49 @@ describe("ticket actions", () => {
     get.mockResolvedValue({ tickets: [{ key: "NEW-1" }], skipped: [] });
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(get).toHaveBeenCalledTimes(2);
-    await act(() => vi.advanceTimersByTimeAsync(20_000));
-    // the row is there: back to the 30 s poll
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    // the row is there: no more 2 s poll
     expect(get).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    // Mason still works: every 5 s
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
+  it("polls every 5 s while a ticket works", async () => {
+    get.mockResolvedValue({ tickets: [{ key: "ABC-1", workingSince: "2026-12-29T10:00:00Z" }], skipped: [] });
+    const { wrapper } = setup();
+    renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    get.mockResolvedValue({ tickets: [{ key: "ABC-1" }], skipped: [] });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(get).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // nothing works any more: back to the 30 s poll
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("polls every 5 s from the start of a run, before the step shows up", async () => {
+    get.mockResolvedValue({ tickets: [{ key: "ABC-1" }], skipped: [] });
+    const { wrapper, qc } = setup();
+    qc.setQueryData(masonKeys.runs, { writesEnabled: true, jobs: [{ key: "ABC-1", state: "running" }] });
+    renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["ABC-1", 2],
+    ["ABC-2", 1],
+  ])("while ABC-1 works, the page of %s reads %i times in 5 s", async (key, reads) => {
+    get.mockResolvedValue({ key });
+    const { wrapper, qc } = setup();
+    qc.setQueryData(masonKeys.board, { tickets: [{ key: "ABC-1", workingSince: "2026-12-29T10:00:00Z" }], skipped: [] });
+    renderHook(() => useMasonTicket(key), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    // only the ticket that works is read faster
+    expect(get).toHaveBeenCalledTimes(reads);
   });
 
   it("remembers a reset ticket whose run did not start, until the next action", async () => {

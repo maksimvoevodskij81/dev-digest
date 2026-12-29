@@ -33,6 +33,10 @@ export const MasonBoardItem = z.object({
   title: z.string().optional(),
   /** "Start over" is possible now; new engines only. */
   canRestart: z.boolean().optional(),
+  /** Time Mason worked, waiting not counted. While `workingSince` is set, add the time since then. New engines only. */
+  workMs: z.number().optional(),
+  /** Start of the stage that runs now; absent when nothing runs. */
+  workingSince: z.string().optional(),
 });
 export type MasonBoardItem = z.infer<typeof MasonBoardItem>;
 
@@ -56,6 +60,8 @@ export const MasonBoard = z.object({
   skipped: z.array(MasonSkipped),
   /** Absent from an engine that cannot add, archive or restart from here. Its keys are in `skipped` too. */
   closed: z.array(MasonClosedTicket).optional(),
+  /** Every stage in order; new engines only. */
+  stages: z.array(z.string()).optional(),
 });
 export type MasonBoard = z.infer<typeof MasonBoard>;
 
