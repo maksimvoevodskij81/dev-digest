@@ -167,6 +167,19 @@ describe("ticket actions", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("polls every 5 s while a ticket works", async () => {
+    get.mockResolvedValue({ tickets: [{ key: "ABC-1", workingSince: "2026-12-29T10:00:00Z" }], skipped: [] });
+    const { wrapper } = setup();
+    renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    get.mockResolvedValue({ tickets: [{ key: "ABC-1" }], skipped: [] });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(get).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // nothing works any more: back to the 30 s poll
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it("remembers a reset ticket whose run did not start, until the next action", async () => {
     const { wrapper } = setup();
     const done = vi.fn();

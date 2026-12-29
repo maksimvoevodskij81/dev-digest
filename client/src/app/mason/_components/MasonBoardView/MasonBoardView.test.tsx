@@ -71,15 +71,15 @@ describe("MasonBoardView", () => {
   it("lists tickets, badges the ones that need the owner and filters", () => {
     setup();
     // header cells and one row per ticket (+ header row)
-    expect(screen.getAllByRole("columnheader").length).toBe(5);
+    expect(screen.getAllByRole("columnheader").length).toBe(6);
     expect(screen.getAllByRole("row")).toHaveLength(4);
     // each row says its status in words; a parked one also says why
     expect(within(screen.getByRole("row", { name: /PARK-1/ })).getByText("Parked")).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /PARK-1/ })).getByText("waiting for answer")).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /OPEN-1/ })).getByText("Needs you")).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /IDLE-1/ })).getByText("Working")).toBeInTheDocument();
-    // a missing cost shows a dash; link goes to the ticket page
-    expect(within(screen.getByRole("row", { name: /OPEN-1/ })).getAllByText("-").length).toBe(1);
+    // a missing time (old engine) and cost show a dash; link goes to the ticket page
+    expect(within(screen.getByRole("row", { name: /OPEN-1/ })).getAllByText("-").length).toBe(2);
     expect(screen.getByRole("link", { name: "IDLE-1" })).toHaveAttribute("href", "/mason/tickets/IDLE-1");
     // filter "Needs you" hides the idle ticket
     const btn = screen.getByRole("button", { name: "Needs you" });
@@ -87,6 +87,30 @@ describe("MasonBoardView", () => {
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("link", { name: "IDLE-1" })).toBeNull();
     expect(screen.getByRole("link", { name: "PARK-1" })).toBeInTheDocument();
+  });
+
+  it("says whether Mason works on a ticket now, and which step it is", () => {
+    const stages = ["intake", "plan", "gate", "done"];
+    h.board = {
+      ...base,
+      data: {
+        tickets: [
+          item({ key: "RUN-1", stage: "plan", workMs: 60_000, workingSince: new Date().toISOString() }),
+          item({ key: "STOP-1", stage: "plan", workMs: 60_000 }),
+          item({ key: "CI-1", stage: "gate", workMs: 120_000 }),
+        ],
+        skipped: [],
+        stages,
+      },
+      refresh: h.refresh,
+    };
+    setup();
+    const row = (key: string) => within(screen.getByRole("row", { name: new RegExp(key) }));
+    expect(row("RUN-1").getByText("Working")).toBeInTheDocument();
+    expect(row("RUN-1").getByText("step 2 of 4")).toBeInTheDocument();
+    expect(row("STOP-1").getByText("Not running")).toBeInTheDocument();
+    expect(row("STOP-1").getByText("1m 00s")).toBeInTheDocument();
+    expect(row("CI-1").getByText("Waiting for CI")).toBeInTheDocument();
   });
 
   it("shows the empty states without an error", () => {

@@ -8,6 +8,7 @@ import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
 import { TicketActions } from "@/components/mason-ticket-actions";
+import { WorkTime } from "@/components/mason-progress";
 import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
 import { StageTrail } from "./_components/StageTrail";
@@ -25,6 +26,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
   const ticket = q.data;
   // `explain` has no Jira title, the board has
   const board = useMasonBoard().data;
+  const row = board?.tickets.find((x) => x.key === ticketKey);
   const jiraTitle = [...(board?.tickets ?? []), ...(board?.closed ?? [])].find((x) => x.key === ticketKey)?.title;
   // A key that fails the pattern never fetches (query stays idle): same as "not found".
   const idle = !ticket && !q.error && q.fetchStatus === "idle";
@@ -72,6 +74,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
             </header>
 
             <StageTrail stages={ticket.stages} current={ticket.stage} />
+            {row?.workMs !== undefined && <p style={s.sub}>{common("progress.workTime")} <WorkTime workMs={row.workMs} workingSince={row.workingSince} /></p>}
 
             {ticket.park && (
               <section aria-labelledby="mt-park" style={s.warnCard}>

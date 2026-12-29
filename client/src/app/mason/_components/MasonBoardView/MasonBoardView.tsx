@@ -8,6 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { focusOnMount, MasonButtonsOffNote, MasonRunPanel, useMasonLabel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
+import { StageBar, WorkTime } from "@/components/mason-progress";
 import { RestartButton, RestartDialog } from "@/components/mason-ticket-actions";
 import { PageContainer, tableCard } from "@/components/page-shell";
 import { TONE } from "@/lib/tone";
@@ -16,7 +17,7 @@ import { filterBoard, formatUsd, needsOwner, sortBoard, splitBoard, totalTokens,
 import { AddTicketModal } from "./_components/AddTicketModal";
 import { s } from "./styles";
 
-const STATUS_TONE = { parked: "warn", needsYou: "warn", working: "accent", done: "ok" } as const;
+const STATUS_TONE = { parked: "warn", needsYou: "warn", working: "accent", notRunning: "neutral", waitingCi: "neutral", done: "ok" } as const;
 
 export function MasonBoardView() {
   const stage = useMasonLabel("stage");
@@ -166,8 +167,8 @@ export function MasonBoardView() {
           <table style={s.table} aria-label={t("table.label")}>
             <thead>
               <tr>
-                {(["key", "status", "stage", "openItems", "cost"] as const).map((k) => (
-                  <th key={k} scope="col" style={s.th}>{t(`table.${k}`)}</th>
+                {(["key", "status", "stage", "time", "openItems", "cost"] as const).map((k) => (
+                  <th key={k} scope="col" style={s.th} title={k === "time" ? t("table.timeTitle") : undefined}>{t(`table.${k}`)}</th>
                 ))}
                 {canWrite && <th scope="col" style={{ ...s.th, textAlign: "right" }}>{t("table.actions")}</th>}
               </tr>
@@ -181,6 +182,7 @@ export function MasonBoardView() {
                   </td>
                   <td style={s.td}><Badge {...TONE.neutral} dot>{t("table.archived")}</Badge></td>
                   <td style={s.td}>{t("table.stoppedAt", { stage: stage(item.stage) })}</td>
+                  <td style={s.td}>-</td>
                   <td style={s.td}>-</td>
                   <td style={s.td}>-</td>
                   {canWrite && (
@@ -205,7 +207,7 @@ export function MasonBoardView() {
               ))}
               {tickets.map((item) => {
                 const total = totalTokens(item.tokens);
-                const status = item.park !== null ? "parked" : needsOwner(item) ? "needsYou" : item.stage === "done" ? "done" : "working";
+                const status = item.park !== null ? "parked" : needsOwner(item) ? "needsYou" : item.stage === "done" ? "done" : board.data?.stages && !item.workingSince && !running(item.key) ? (item.stage === "gate" ? "waitingCi" : "notRunning") : "working";
                 return (
                   <tr key={item.key}>
                     <td style={s.td}>
@@ -217,7 +219,8 @@ export function MasonBoardView() {
                       <Badge {...TONE[STATUS_TONE[status]]} dot>{t(`table.${status}`)}</Badge>
                       {item.park !== null && <div style={s.why}>{item.park}</div>}
                     </td>
-                    <td style={s.td}>{stage(item.stage)}</td>
+                    <td style={s.td}><StageBar stages={board.data?.stages} current={item.stage} working={!!item.workingSince} /></td>
+                    <td style={s.td}><WorkTime workMs={item.workMs} workingSince={item.workingSince} /></td>
                     <td style={s.td}>{item.openItems}</td>
                     <td
                       style={s.td}

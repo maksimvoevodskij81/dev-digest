@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
-import { filterBoard, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
+import { filterBoard, formatDuration, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
 
 const tok = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 function item(key: string, openItems = 0, park: string | null = null): MasonBoardItem {
@@ -123,5 +123,18 @@ describe("parseTicketKey", () => {
     expect(out.closed.map((c) => c.key)).toEqual(["A-2", "A-1"]);
     // not a "folder without a ticket" too
     expect(out.skipped.map((k) => k.key)).toEqual(["B-1"]);
+  });
+});
+
+describe("formatDuration", () => {
+  it.each([
+    [-5, "0s"],
+    [59_999, "59s"],
+    [60_000, "1m 00s"],
+    [3_599_000, "59m 59s"],
+    [3_600_000, "1h 00m"],
+    [90_000_000, "25h 00m"],
+  ])("%i ms is %s", (ms, text) => {
+    expect(formatDuration(ms)).toBe(text);
   });
 });
