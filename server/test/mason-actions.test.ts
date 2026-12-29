@@ -4,7 +4,7 @@ import { MockMasonCli } from '../src/adapters/mocks.js';
 import { MasonActions } from '../src/modules/mason/actions.js';
 import { MasonService } from '../src/modules/mason/service.js';
 import { MasonCliError } from '../src/platform/mason-errors.js';
-import type { AppError } from '../src/platform/errors.js';
+import { NotFoundError, type AppError } from '../src/platform/errors.js';
 import type { Container } from '../src/platform/container.js';
 
 const closes = { code: 'RUN_CLOSES_TICKET', say: 'may close' };
@@ -197,5 +197,60 @@ describe('MasonActions.prDecision', () => {
     s.cli.onWrite = () => {};
     // the ticket can be tried again
     expect(await codeOf(s.go())).toBe('ok');
+  });
+});
+
+describe('MasonActions.ticketAction', () => {
+  const make = (place: string | null | Error = null, enabled = true) => {
+    const peek = { 'ABC-1': place instanceof Error ? place : { key: 'ABC-1', title: 'T', type: 'Bug', status: 'To Do', board: place } };
+    const cli = new MockMasonCli({ peek });
+    const container = { config: {}, masonCli: cli, db: {} } as unknown as Container;
+    const actions = new MasonActions(container, new MasonService(container), { writesEnabled: async () => enabled });
+    return { cli, go: (action: 'start' | 'archive' | 'restore' | 'restart') => actions.ticketAction('ws', 'ABC-1', { action }) };
+  };
+
+  it.each([
+    ['start', ['run ABC-1'], true],
+    ['archive', ['close ABC-1'], false],
+    ['restore', ['reopen ABC-1'], false],
+    ['restart', ['restart ABC-1', 'run ABC-1'], true],
+  ] as const)('%s sends exactly its commands', async (action, writes, runs) => {
+    const s = make();
+    const res = await s.go(action);
+    // only start and start over go on with a paid run
+    expect(s.cli.writes).toEqual(writes);
+    expect(res.job !== null).toBe(runs);
+  });
+
+  it.each([
+    ['active', 'MASON_REFUSED'],
+    ['closed', 'MASON_REFUSED'],
+    ['done', 'MASON_REFUSED'],
+    ['old-flow', 'MASON_REFUSED'],
+    [new NotFoundError('Jira has no such ticket'), 'not_found'],
+  ])('does not start a ticket that is %s', async (place, code) => {
+    const s = make(place);
+    // `run` itself would take the key, so nothing may reach it
+    expect(await codeOf(s.go('start'))).toBe(code);
+    expect(s.cli.writes).toEqual([]);
+  });
+
+  it('a refused restart starts no run, and a run that cannot start is told', async () => {
+    const s = make();
+    s.cli.onWrite = () => { throw new MasonCliError('MASON_REFUSED', 'has code'); };
+    expect(await codeOf(s.go('restart'))).toBe('MASON_REFUSED');
+    expect(s.cli.writes).toEqual(['restart ABC-1']);
+    s.cli.onWrite = (cmd) => { if (cmd.startsWith('run')) throw new Error('no'); };
+    // the reset is done, so this is an answer and not an error
+    expect(await s.go('restart')).toEqual({ job: null, notStarted: 'run_error' });
+  });
+
+  it('needs the switch, and refuses a second action while the ticket runs', async () => {
+    const off = make(null, false);
+    expect(await codeOf(off.go('archive'))).toBe('MASON_WRITES_DISABLED');
+    expect(off.cli.writes).toEqual([]);
+    const s = make();
+    await s.go('start');
+    expect(await codeOf(s.go('archive'))).toBe('MASON_BUSY');
   });
 });

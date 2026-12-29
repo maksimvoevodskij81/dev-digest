@@ -14,9 +14,11 @@ import {
   type MasonDecisionResult,
   type MasonEpicBoard,
   type MasonInbox,
+  type MasonPeek,
   type MasonPrDecisionBody,
   type MasonRuns,
   type MasonTicket,
+  type MasonTicketAction,
 } from "@devdigest/shared/contracts/mason.js";
 
 export const MASON_POLL_MS = 30_000;
@@ -27,8 +29,10 @@ export const masonKeys = {
   board: ["mason", "board"] as const,
   ticket: (key: string) => ["mason", "ticket", key] as const,
   epic: (key: string) => ["mason", "epic", key] as const,
+  peek: (key: string) => ["mason-peek", key] as const,
   inbox: ["mason", "inbox"] as const,
   runs: ["mason-runs"] as const,
+  notStarted: ["mason-not-started"] as const,
 };
 
 /** A failing CLI is not polled; the page has a Retry button. */
@@ -45,10 +49,17 @@ const POLL_OPTIONS = {
 } as const;
 
 export function useMasonBoard() {
+  const qc = useQueryClient();
   const q = useQuery({
     queryKey: masonKeys.board,
     queryFn: () => api.get<MasonBoard>("/mason/board"),
     ...POLL_OPTIONS,
+    // A ticket that was just started gets its row as soon as Mason has written it.
+    refetchInterval: (query: Query<MasonBoard>) => {
+      const jobs = qc.getQueryData<MasonRuns>(masonKeys.runs)?.jobs ?? [];
+      const waiting = jobs.some((j) => j.state === "running" && !query.state.data?.tickets.some((x) => x.key === j.key));
+      return waiting && query.state.status !== "error" ? RUN_POLL_MS : pollInterval(query);
+    },
   });
   // cancelRefetch: false keeps the running request instead of starting a second one.
   return { ...q, refresh: () => q.refetch({ cancelRefetch: false }) };
@@ -154,7 +165,42 @@ export function useCancelMasonRun() {
   });
 }
 
-/** Turns the Approve and Reject buttons on or off. */
+/** The Jira ticket behind a key, before it is started. One Jira read, never polled. */
+export function useMasonPeek(key: string | null) {
+  return useQuery({
+    queryKey: masonKeys.peek(key ?? ""),
+    queryFn: () => api.get<MasonPeek>(`/mason/tickets/${key}/peek`),
+    enabled: key !== null,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    meta: { silentError: true },
+  });
+}
+
+/** Start, archive, restore or start over. Start and start over then run the ticket. Never retried. */
+export function useMasonTicketAction(onDone?: () => void) {
+  const qc = useQueryClient();
+  const refresh = useRefreshMason();
+  return useMutation({
+    mutationFn: ({ key, action }: { key: string } & MasonTicketAction) =>
+      api.post<MasonDecisionResult>(`/mason/tickets/${key}/action`, { action }),
+    onMutate: () => void qc.setQueryData(masonKeys.notStarted, null),
+    // Here and not in `mutate`: a reset ticket can leave the page before the answer comes.
+    onSuccess: (r, { key }) => {
+      if (r.notStarted) qc.setQueryData(masonKeys.notStarted, key);
+      onDone?.();
+    },
+    onSettled: refresh,
+  });
+}
+
+/** The ticket whose Start over did reset it but could not run it, until the next action. It has no page of its own. */
+export function useMasonNotStarted(): string | null {
+  return useQuery<string | null>({ queryKey: masonKeys.notStarted, queryFn: () => null, enabled: false, initialData: null }).data;
+}
+
+/** Turns every button that writes on or off. */
 export function useMasonWritesSwitch() {
   const qc = useQueryClient();
   const settings = useUpdateSettings();

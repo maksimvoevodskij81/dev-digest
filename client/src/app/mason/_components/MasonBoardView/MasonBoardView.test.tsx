@@ -1,17 +1,36 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import masonBoard from "../../../../../messages/en/masonBoard.json";
 import masonCommon from "../../../../../messages/en/masonCommon.json";
 import { ApiError } from "@/lib/api";
 
-const h = vi.hoisted(() => ({ board: {} as Record<string, unknown>, refresh: vi.fn() }));
+const h = vi.hoisted(() => ({
+  board: {} as Record<string, unknown>,
+  refresh: vi.fn(),
+  runs: {} as Record<string, unknown>,
+  peek: {} as Record<string, unknown>,
+  post: vi.fn(),
+  notStarted: null as string | null,
+}));
 
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/lib/hooks/mason", () => ({ useMasonBoard: () => h.board }));
+vi.mock("@/lib/hooks/mason", async () => {
+  const { useMutation } = await import("@tanstack/react-query");
+  return {
+    useMasonBoard: () => h.board,
+    useMasonRuns: () => ({ data: h.runs }),
+    useMasonPeek: (key: string | null) => (key ? h.peek : { isFetching: false, isError: false }),
+    useMasonTicketAction: (onDone?: () => void) => useMutation({ mutationFn: h.post, onSuccess: () => onDone?.() }),
+    useMasonNotStarted: () => h.notStarted,
+    useCancelMasonRun: () => ({ mutate: vi.fn(), isPending: false }),
+    useRefreshWhenRunEnds: () => {},
+  };
+});
 
 import { MasonBoardView } from "./MasonBoardView";
 
@@ -31,13 +50,19 @@ const base = { isLoading: false, isError: false, isFetching: false, dataUpdatedA
 function setup() {
   render(
     <NextIntlClientProvider locale="en" messages={{ masonBoard, masonCommon }}>
-      <MasonBoardView />
+      <QueryClientProvider client={new QueryClient()}>
+        <MasonBoardView />
+      </QueryClientProvider>
     </NextIntlClientProvider>,
   );
 }
 
 beforeEach(() => {
   h.refresh = vi.fn();
+  h.runs = { writesEnabled: true, jobs: [] };
+  h.notStarted = null;
+  h.peek = { isFetching: false, isError: false, data: { key: "NEW-1", title: "Add a field", type: "Story", status: "To Do", board: null } };
+  h.post = vi.fn(async () => ({ job: null, notStarted: null }));
   h.board = { ...base, data: { tickets: TICKETS, skipped: [] }, refresh: h.refresh };
 });
 afterEach(cleanup);
@@ -180,5 +205,114 @@ describe("MasonBoardView", () => {
     fireEvent.keyDown(archive, { key: "Home" });
     // expected: Home goes back to Active
     expect(screen.getByRole("tab", { name: "Active (1)" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("MasonBoardView ticket buttons", () => {
+  const closed = { key: "OLD-7", title: "An old idea", stage: "refine", note: "x", at: "2026-12-20T10:00:00Z", canRestart: true };
+  const withBoard = (over: object = {}) => {
+    h.board = { ...base, data: { tickets: [item({ key: "IDLE-1", title: "A title" })], skipped: [], closed: [closed], ...over }, refresh: h.refresh };
+  };
+  const type = async (text: string) => {
+    fireEvent.change(screen.getByLabelText("Jira key or link"), { target: { value: text } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+  };
+
+  it("archives at once, then offers Undo with the focus on it", async () => {
+    withBoard();
+    setup();
+    expect(screen.getByText("A title")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Archive IDLE-1" }));
+    // no question first: the step can be taken back
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(h.post.mock.calls[0]![0]).toEqual({ key: "IDLE-1", action: "archive" });
+    expect(undo).toHaveFocus();
+    fireEvent.click(undo);
+    await screen.findByText("IDLE-1 is back on the board.");
+    // Undo is gone, so the focus moves to the message, not to the top of the page
+    expect(screen.getByText("IDLE-1 is back on the board.").parentElement).toHaveFocus();
+    expect(h.post.mock.calls[1]![0]).toEqual({ key: "IDLE-1", action: "restore" });
+  });
+
+  it("restores from the archive, and asks before it starts over", async () => {
+    withBoard();
+    setup();
+    fireEvent.click(screen.getByRole("tab", { name: "Archive (1)" }));
+    expect(screen.getByRole("button", { name: "Restore OLD-7" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start OLD-7 over" }));
+    // the first click only asks: the run costs money
+    expect(h.post).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start over" }));
+    // back on Active, where the new run shows
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Active (1)" })).toHaveAttribute("aria-selected", "true"));
+    expect(h.post.mock.calls[0]![0]).toEqual({ key: "OLD-7", action: "restart" });
+  });
+
+  it("starts a new ticket only after its title is shown", async () => {
+    withBoard();
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Add ticket" }));
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start).toBeDisabled();
+    await type("https://acme.example.net/browse/NEW-1");
+    expect(screen.getByText("Add a field")).toBeInTheDocument();
+    fireEvent.click(start);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(h.post.mock.calls[0]![0]).toEqual({ key: "NEW-1", action: "start" });
+  });
+
+  it("does not start a ticket that is on the board, or one Jira does not have", async () => {
+    withBoard();
+    h.peek = { isFetching: false, isError: false, data: { key: "OLD-7", title: "An old idea", type: "Bug", status: "To Do", board: "closed" } };
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Add ticket" }));
+    await type("OLD-7");
+    expect(screen.getByText(/is in the archive\. You can restore it there/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    h.peek = { isFetching: false, isError: true, error: new ApiError("x", 404, "not_found") };
+    await type("NEW-404");
+    expect(screen.getByText(/Jira has no ticket NEW-404/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  });
+
+  it("shows a started ticket before it has a row", () => {
+    withBoard();
+    h.runs = { writesEnabled: true, jobs: [{ jobId: "1", key: "NEW-1", state: "running", exitCode: null, tail: "", startedAt: "" }, { jobId: "2", key: "IDLE-1", state: "running", exitCode: null, tail: "", startedAt: "" }] };
+    setup();
+    expect(screen.getByText("NEW-1 is running")).toBeInTheDocument();
+    // a ticket with a row is not repeated, and cannot be archived while it runs
+    expect(screen.queryByText("IDLE-1 is running")).toBeNull();
+    expect(screen.getByRole("button", { name: "Archive IDLE-1" })).toBeDisabled();
+  });
+
+  it.each([
+    ["the buttons are off", () => { withBoard(); h.runs = { writesEnabled: false, jobs: [] }; }],
+    ["the engine is old", () => withBoard({ closed: undefined })],
+  ])("has no ticket buttons when %s", (_name, make) => {
+    make();
+    setup();
+    expect(screen.queryByRole("button", { name: "Add ticket" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Archive IDLE-1/ })).toBeNull();
+  });
+
+  it("drops the archive message when the same ticket starts over, and says when a run could not start", async () => {
+    withBoard({ closed: [{ ...closed, key: "IDLE-1" }] });
+    h.notStarted = "GONE-1";
+    setup();
+    expect(screen.getByText(/GONE-1 is reset, but the run could not start/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Archive IDLE-1" }));
+    await screen.findByRole("button", { name: "Undo" });
+    fireEvent.click(screen.getByRole("tab", { name: /Archive/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start IDLE-1 over" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Start over" }));
+    // "in the archive" with Undo would be false now
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+  });
+
+  it("does not bring back the finished run of an archived ticket", () => {
+    withBoard();
+    h.runs = { writesEnabled: true, jobs: [{ jobId: "1", key: "OLD-7", state: "finished", exitCode: 0, tail: "waits", startedAt: "" }] };
+    setup();
+    expect(screen.queryByText("OLD-7: run finished")).toBeNull();
   });
 });

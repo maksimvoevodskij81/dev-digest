@@ -11,7 +11,8 @@ const h = vi.hoisted(() => ({ q: {} as Record<string, unknown>, refresh: vi.fn()
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q }));
+vi.mock("@/components/mason-ticket-actions", () => ({ TicketActions: () => null }));
+vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q, useMasonBoard: () => ({ data: { tickets: [{ key: "ABC-1", title: "The Jira title" }], skipped: [] } }) }));
 vi.mock("@/components/mason-decision", async () => ({ MasonButtonsOffNote: () => null, MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel }));
 
 import { MasonTicketView } from "./MasonTicketView";
@@ -57,6 +58,8 @@ afterEach(cleanup);
 describe("MasonTicketView", () => {
   it("renders every field as plain text and has no state-changing button", () => {
     setup();
+    // the Jira title comes from the board
+    expect(screen.getByText("The Jira title")).toBeInTheDocument();
     // header, stage trail with the current stage marked by text and aria-current
     expect(screen.getByRole("heading", { name: "Ticket ABC-1" })).toBeInTheDocument();
     const trail = within(screen.getByRole("region", { name: "Stages" })).getAllByRole("listitem");

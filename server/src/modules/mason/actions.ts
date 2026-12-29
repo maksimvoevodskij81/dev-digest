@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { MasonDecision, MasonDecisionResult, MasonPrDecisionBody, MasonRunHandle, MasonRunJob, MasonRuns, MasonTicket } from '@devdigest/shared/contracts/mason.js';
+import type { MasonDecision, MasonDecisionResult, MasonPrDecisionBody, MasonRunHandle, MasonRunJob, MasonRuns, MasonTicket, MasonTicketAction } from '@devdigest/shared/contracts/mason.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, ValidationError } from '../../platform/errors.js';
 import { MasonCliError } from '../../platform/mason-errors.js';
@@ -22,7 +22,7 @@ interface Job {
 
 const closesTicket = (ticket: MasonTicket) => ticket.traps.some((trap) => trap.code === 'RUN_CLOSES_TICKET');
 
-/** The only writes of the cockpit: decide one open item, then run its ticket. At most one of them per ticket. */
+/** The only writes of the cockpit: decide one open item, or add, archive, restore or restart a ticket. At most one of them per ticket. */
 export class MasonActions {
   /** Tickets with a decision or a run in progress. */
   private readonly busy = new Set<string>();
@@ -69,6 +69,24 @@ export class MasonActions {
       if (b.action === 'recheck') return { job: null, notStarted: null };
       if (out.pending === true) return { job: null, notStarted: 'merge_pending' };
       return this.runAfter(key, false, log);
+    });
+  }
+
+  /** Add, archive, restore or start over. `start` and `restart` go on with a paid run. */
+  async ticketAction(workspaceId: string, key: string, { action }: MasonTicketAction, log?: AuditLog): Promise<MasonDecisionResult> {
+    await this.requireWrites(workspaceId);
+    return this.exclusive(key, async () => {
+      if (action === 'start') {
+        // `run` takes any key: it would go on with a ticket that is there already, and keep one that Jira does not have
+        const { board } = await this.service.peek(key);
+        if (board !== null) throw new MasonCliError('MASON_REFUSED', `Mason knows ${key} already (${board})`);
+        return { job: await this.start(key, log), notStarted: null };
+      }
+      const cmd = ({ archive: 'close', restore: 'reopen', restart: 'restart' } as const)[action];
+      await this.audited(log, { key, action }, () => this.container.masonCli.ticketCommand(cmd, key));
+      if (action !== 'restart') return { job: null, notStarted: null };
+      const job = await this.start(key, log).catch(() => null);
+      return { job, notStarted: job ? null : 'run_error' };
     });
   }
 

@@ -1,4 +1,4 @@
-import { MASON_KEY_RE, type MasonBoard, type MasonBoardItem, type MasonSkipped, type MasonTokens } from "@devdigest/shared/contracts/mason";
+import { MASON_KEY_RE, type MasonBoard, type MasonBoardItem, type MasonClosedTicket, type MasonSkipped, type MasonTokens } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
 
 export type MasonFilter = "all" | "needs";
@@ -59,6 +59,8 @@ export interface SplitBoard {
   active: MasonBoardItem[];
   /** Tickets in stage `done`. */
   archive: MasonBoardItem[];
+  /** Tickets the owner archived, the last one first. */
+  closed: MasonClosedTicket[];
   /** Skipped folders with any reason except `old-flow` (warning on Active). */
   skipped: MasonSkipped[];
   /** Skipped folders with reason `old-flow` (collapsed list on Archive). */
@@ -66,13 +68,21 @@ export interface SplitBoard {
 }
 
 /** Splits the board into the Active and Archive tabs (AC-2, AC-45). Does not mutate the input. */
-export function splitBoard(board: Pick<MasonBoard, "tickets" | "skipped">): SplitBoard {
+export function splitBoard(board: Pick<MasonBoard, "tickets" | "skipped" | "closed">): SplitBoard {
+  const closed = [...(board.closed ?? [])].sort((a, b) => (a.at < b.at ? 1 : -1));
   return {
     active: board.tickets.filter((t) => t.stage !== "done"),
     archive: board.tickets.filter((t) => t.stage === "done"),
-    skipped: board.skipped.filter((k) => k.reason !== OLD_FLOW_REASON),
+    closed,
+    skipped: board.skipped.filter((k) => k.reason !== OLD_FLOW_REASON && !closed.some((c) => c.key === k.key)),
     oldFlow: board.skipped.filter((k) => k.reason === OLD_FLOW_REASON),
   };
+}
+
+/** The key in what the owner pasted: a key in any case, or a Jira link. Null when there is none. */
+export function parseTicketKey(text: string): string | null {
+  const m = /(?:^|\/browse\/|[?&]selectedIssue=)([a-z]+-\d+)(?=$|[/?&#])/i.exec(text.trim());
+  return m ? m[1]!.toUpperCase() : null;
 }
 
 /** `$0.50`; `-` when unknown. */

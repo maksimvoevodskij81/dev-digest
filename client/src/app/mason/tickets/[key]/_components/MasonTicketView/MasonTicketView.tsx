@@ -7,7 +7,8 @@ import { AppShell } from "@/components/app-shell";
 import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
-import { useMasonTicket } from "@/lib/hooks/mason";
+import { TicketActions } from "@/components/mason-ticket-actions";
+import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
 import { StageTrail } from "./_components/StageTrail";
 import { ChildrenTable } from "./_components/ChildrenTable";
@@ -22,6 +23,9 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
   const common = useTranslations("masonCommon");
   const q = useMasonTicket(ticketKey);
   const ticket = q.data;
+  // `explain` has no Jira title, the board has
+  const board = useMasonBoard().data;
+  const jiraTitle = [...(board?.tickets ?? []), ...(board?.closed ?? [])].find((x) => x.key === ticketKey)?.title;
   // A key that fails the pattern never fetches (query stays idle): same as "not found".
   const idle = !ticket && !q.error && q.fetchStatus === "idle";
   const notFound = idle || (q.error instanceof ApiError && q.error.status === 404);
@@ -52,6 +56,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
                   <h1 style={s.h1}>{t("title", { key: ticket.key })}</h1>
                   {ticket.open.length > 0 && <Badge color="var(--warn)" bg="var(--warn-bg)" dot>{t("header.needsYou")}</Badge>}
                 </div>
+                {jiraTitle && <p style={s.jiraTitle}>{jiraTitle}</p>}
                 {ticket.children.length > 0 && (
                   <p style={s.sub}>
                     {ticket.children.length === 1
@@ -60,7 +65,10 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
                   </p>
                 )}
               </div>
-              <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
+              <div style={s.actions}>
+                <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
+                <TicketActions ticketKey={ticket.key} />
+              </div>
             </header>
 
             <StageTrail stages={ticket.stages} current={ticket.stage} />

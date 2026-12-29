@@ -354,6 +354,27 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect(lines(argsFile)).toEqual(['approve', 'ABC-1-2', 'approve', 'ABC-1-2', '--reject', 'run', 'ABC-1']);
     });
 
+    it('close, reopen and restart: exact argv, refusal and busy engine', async () => {
+      const { cli, argsFile } = fake.logging('fe', 'ok');
+      for (const c of ['close', 'reopen', 'restart'] as const) await make(cli).ticketCommand(c, 'ABC-1');
+      // the engine wants a reason for close; the page does not ask for one
+      expect(lines(argsFile)).toEqual(['close', 'ABC-1', '--note', 'archived in DevDigest', 'reopen', 'ABC-1', 'restart', 'ABC-1']);
+      expect(await thrown(() => make(cli).ticketCommand('close', '--help'))).toBeInstanceOf(ValidationError);
+      const no = await thrown(() => make(fake.script('no', 'echo "restart refused: ABC-1 has code" >&2; exit 2')).ticketCommand('restart', 'ABC-1'));
+      // the engine's words reach the page
+      expect([no.code, no.message]).toEqual(['MASON_REFUSED', 'restart refused: ABC-1 has code']);
+      expect((await thrown(() => make(fake.script('busy', 'exit 3')).ticketCommand('close', 'ABC-1'))).code).toBe('MASON_BUSY');
+      expect((await thrown(() => make(cli, {}, { FLOW_DRY_RUN: '1' }).ticketCommand('close', 'ABC-1'))).code).toBe('MASON_WRITES_DISABLED');
+    });
+
+    it('peek: an unknown ticket is not found, another refusal keeps its words', async () => {
+      const answer = (json: string, code = 2) => make(fake.script(`p${json.length}`, `echo '${json}'; exit ${code}`)).read({ cmd: 'peek', key: 'ABC-1' });
+      expect(await answer('{"ok":true,"key":"ABC-1"}', 0)).toEqual({ ok: true, key: 'ABC-1' });
+      expect(await thrown(() => answer('{"ok":false,"code":"NOT_FOUND","message":"no"}'))).toBeInstanceOf(NotFoundError);
+      const off = await thrown(() => answer('{"ok":false,"code":"NO_JIRA","message":"Jira is not connected"}'));
+      expect([off.code, off.message]).toEqual(['MASON_REFUSED', 'Jira is not connected']);
+    });
+
     describe('prDecision', () => {
       const sha = 'a'.repeat(40);
       const merge = { key: 'ABC-1', action: 'merge', child: 'c1', sha, acceptRisk: false } as const;

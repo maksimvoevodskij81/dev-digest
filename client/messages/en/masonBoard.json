@@ -18,11 +18,14 @@
     "status": "Status",
     "parked": "Parked",
     "working": "Working",
-    "done": "Done"
+    "done": "Done",
+    "actions": "Actions",
+    "archived": "Archived",
+    "stoppedAt": "Stopped at: {stage}"
   },
   "empty": {
     "title": "No active tickets",
-    "body": "No Mason ticket is running."
+    "body": "Add a Jira ticket and Mason starts to work on it."
   },
   "emptyFilter": {
     "title": "No ticket needs you",
@@ -39,7 +42,7 @@
   },
   "emptyArchive": {
     "title": "Nothing in the archive",
-    "body": "No ticket is done yet."
+    "body": "Finished and archived tickets come here."
   },
   "oldFlow": {
     "summary": "{count} old-flow folders",
@@ -47,5 +50,32 @@
   },
   "epics": {
     "label": "Epic boards"
+  },
+  "add": {
+    "button": "Add ticket",
+    "title": "Add a ticket",
+    "label": "Jira key or link",
+    "placeholder": "ABC-123",
+    "noKey": "This is not a Jira key or link yet. Example: ABC-123.",
+    "looking": "Reading the ticket in Jira",
+    "notFound": "Jira has no ticket {key}, or Mason may not see it.",
+    "failed": "Not done: {message}",
+    "cost": "Mason works alone until the PR is open. The run costs money, writes to Jira and opens a PR on GitHub.",
+    "start": "Start",
+    "cancel": "Cancel",
+    "open": "Open it",
+    "place": {
+      "active": "Mason works on this ticket already.",
+      "closed": "This ticket is in the archive. You can restore it there.",
+      "done": "Mason finished this ticket already.",
+      "old-flow": "This ticket was done with the old tool. Mason cannot start it."
+    }
+  },
+  "moved": {
+    "archive": "{key} is in the archive. Files, the PR and Jira stay as they are.",
+    "restore": "{key} is back on the board.",
+    "undo": "Undo",
+    "restartNotStarted": "{key} is reset, but the run could not start. Use Add ticket to start it.",
+    "failed": "{key}: not done. {message}"
   }
 }

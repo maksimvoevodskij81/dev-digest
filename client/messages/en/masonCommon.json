@@ -101,7 +101,7 @@
     }
   },
   "writes": {
-    "label": "Allow buttons here (approve, reject, merge)"
+    "label": "Allow buttons here (approve, reject, merge, add, archive, start over)"
   },
   "prDecision": {
     "title": "PR #{number} is green. What next?",
@@ -183,5 +183,19 @@
     "ready_to_push": "ready",
     "pr": "PR opened",
     "gate": "CI and merge"
+  },
+  "ticketActions": {
+    "archive": "Archive",
+    "archiveLabel": "Archive {key}",
+    "restore": "Restore",
+    "restoreLabel": "Restore {key}",
+    "restart": "Start over",
+    "restartLabel": "Start {key} over",
+    "restartTitle": "Start {key} over?",
+    "restartBody": "Mason forgets this attempt and works on the ticket from zero. The run costs money and can open a PR. The old files are kept in a copy.",
+    "restartConfirm": "Start over",
+    "cancel": "Cancel",
+    "isArchived": "In the archive. Mason does not work on it.",
+    "failed": "Not done: {message}"
   }
 }

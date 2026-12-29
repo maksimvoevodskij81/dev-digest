@@ -4,9 +4,10 @@ import { act, renderHook, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const get = vi.fn();
+const post = vi.fn();
 vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
-  api: { get: (...a: unknown[]) => get(...a) },
+  api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },
 }));
 const notifyError = vi.fn();
 vi.mock("../toast", () => ({
@@ -19,7 +20,7 @@ vi.mock("../repo-context", () => ({
 
 import { ApiError } from "../api";
 import { Providers } from "../providers";
-import { masonKeys, useMasonBoard, useMasonEpicBoard, useMasonInboxCount, useMasonTicket } from "./mason";
+import { masonKeys, useMasonBoard, useMasonEpicBoard, useMasonInboxCount, useMasonNotStarted, useMasonTicket, useMasonTicketAction } from "./mason";
 
 const board = { tickets: [], skipped: [] };
 
@@ -148,5 +149,39 @@ describe("global QueryCache.onError", () => {
     // expected: the request failed with a 5xx, yet no toast
     expect(get).toHaveBeenCalledTimes(1);
     expect(notifyError).not.toHaveBeenCalled();
+  });
+});
+
+describe("ticket actions", () => {
+  it("polls fast while a started ticket has no row, and slow again after", async () => {
+    get.mockResolvedValue(board);
+    const { qc, wrapper } = setup();
+    qc.setQueryData(masonKeys.runs, { writesEnabled: true, jobs: [{ key: "NEW-1", state: "running" }] });
+    renderHook(() => useMasonBoard(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    get.mockResolvedValue({ tickets: [{ key: "NEW-1" }], skipped: [] });
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(get).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    // the row is there: back to the 30 s poll
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("remembers a reset ticket whose run did not start, until the next action", async () => {
+    const { wrapper } = setup();
+    const done = vi.fn();
+    const { result } = renderHook(() => ({ action: useMasonTicketAction(done), notStarted: useMasonNotStarted() }), { wrapper });
+    const go = (action: "restart" | "start") =>
+      act(async () => {
+        result.current.action.mutate({ key: "ABC-1", action });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    post.mockResolvedValue({ job: null, notStarted: "run_error" });
+    await go("restart");
+    expect(result.current.notStarted).toBe("ABC-1");
+    expect(done).toHaveBeenCalledTimes(1);
+    post.mockResolvedValue({ job: {}, notStarted: null });
+    await go("start");
+    expect(result.current.notStarted).toBeNull();
   });
 });

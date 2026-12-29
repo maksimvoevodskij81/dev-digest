@@ -3,6 +3,7 @@ import {
   MasonEpicBoard,
   MasonInbox,
   MasonInboxList,
+  MasonPeek,
   MasonTicket,
   type MasonReadCommand,
 } from '@devdigest/shared/contracts/mason.js';
@@ -82,6 +83,18 @@ export class MasonService {
     const parsed = MasonEpicBoard.safeParse(raw);
     if (!parsed.success) {
       throw new MasonCliError('MASON_BAD_OUTPUT', 'Mason board output has an unexpected shape', {
+        excerpt: redactText(zodIssueExcerpt(parsed.error), 300),
+      });
+    }
+    return redactDto(parsed.data);
+  }
+
+  /** The Jira ticket before it is started. Read past the cache: the owner decides on it. */
+  async peek(key: string): Promise<MasonPeek> {
+    if (!isValidKey(key)) throw new ValidationError('Invalid ticket key');
+    const parsed = MasonPeek.safeParse(await this.container.masonCli.read({ cmd: 'peek', key }));
+    if (!parsed.success) {
+      throw new MasonCliError('MASON_BAD_OUTPUT', 'Mason peek output has an unexpected shape', {
         excerpt: redactText(zodIssueExcerpt(parsed.error), 300),
       });
     }
