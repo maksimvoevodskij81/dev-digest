@@ -178,7 +178,7 @@ describe("ticket actions", () => {
       });
     post.mockResolvedValue({ job: null, notStarted: "run_error" });
     await go("restart");
-    expect(result.current.notStarted).toBe("ABC-1");
+    expect(result.current.notStarted).toEqual({ key: "ABC-1", action: "restart" });
     expect(done).toHaveBeenCalledTimes(1);
     post.mockResolvedValue({ job: {}, notStarted: null });
     await go("start");

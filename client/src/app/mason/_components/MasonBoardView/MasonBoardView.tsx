@@ -8,7 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { focusOnMount, MasonButtonsOffNote, MasonRunPanel, useMasonLabel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
-import { RestartButton } from "@/components/mason-ticket-actions";
+import { RestartButton, RestartDialog } from "@/components/mason-ticket-actions";
 import { PageContainer, tableCard } from "@/components/page-shell";
 import { TONE } from "@/lib/tone";
 import { useMasonBoard, useMasonNotStarted, useMasonRuns, useMasonTicketAction } from "@/lib/hooks/mason";
@@ -39,7 +39,8 @@ export function MasonBoardView() {
   const canWrite = canManage && !!runs?.writesEnabled;
   const running = (key: string) => !!runs?.jobs.some((j) => j.key === key && j.state === "running");
   const [adding, setAdding] = React.useState(false);
-  const resetOnly = useMasonNotStarted();
+  const [restarting, setRestarting] = React.useState<string | null>(null);
+  const notStarted = useMasonNotStarted();
   const move = useMasonTicketAction();
   const moved = move.isSuccess ? move.variables : null;
   const loaded = !board.isLoading && !board.isError && board.data;
@@ -56,7 +57,18 @@ export function MasonBoardView() {
           </>
         }
       >
-        {adding && <AddTicketModal onClose={() => setAdding(false)} />}
+        {adding && (
+          <AddTicketModal
+            closed={board.data?.closed ?? []}
+            onClose={() => setAdding(false)}
+            onStarted={() => setTab("active")}
+            onStartOver={(key) => {
+              setAdding(false);
+              setRestarting(key);
+            }}
+          />
+        )}
+        {restarting && <RestartDialog ticketKey={restarting} onClose={() => setRestarting(null)} onDone={() => setTab("active")} />}
         {canManage && <MasonButtonsOffNote />}
         {moved && (
           <div key={`${moved.key}-${moved.action}`} role="status" style={s.moved} {...(moved.action === "restore" && { tabIndex: -1, ref: focusOnMount })}>
@@ -70,7 +82,11 @@ export function MasonBoardView() {
           </div>
         )}
         {move.isError && <div role="alert" style={s.failed}>{t("moved.failed", { key: move.variables.key, message: move.error.message })}</div>}
-        {resetOnly && <div role="alert" style={s.failed}>{t("moved.restartNotStarted", { key: resetOnly })}</div>}
+        {notStarted && (
+          <div role="alert" style={s.failed}>
+            {t(notStarted.action === "restart" ? "moved.restartNotStarted" : "moved.continueNotStarted", { key: notStarted.key })}
+          </div>
+        )}
         {/* A ticket that was just started has no row yet. */}
         {loaded && <MasonRunPanel hide={[...board.data.tickets, ...(board.data.closed ?? [])].map((x) => x.key)} />}
         <div style={s.toolbar}>

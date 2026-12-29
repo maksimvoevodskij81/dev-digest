@@ -3,8 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import type { MasonClosedTicket } from "@devdigest/shared/contracts/mason";
 import { Button, Modal, Skeleton } from "@devdigest/ui";
-import { focusOnMount } from "@/components/mason-decision";
+import { focusOnMount, useMasonLabel } from "@/components/mason-decision";
 import { ApiError } from "@/lib/api";
 import { useMasonPeek, useMasonTicketAction } from "@/lib/hooks/mason";
 import { parseTicketKey } from "@/lib/mason";
@@ -12,9 +13,18 @@ import { s } from "./styles";
 
 const LOOKUP_DELAY_MS = 400;
 
+interface Props {
+  closed: MasonClosedTicket[];
+  onClose: () => void;
+  onStarted: () => void;
+  /** The parent asks the question: a dialog inside this form would share its Enter and Esc. */
+  onStartOver: (key: string) => void;
+}
+
 /** Paste a key or a link, see the Jira title, then start. The title is the check: a wrong key would cost a real run. */
-export function AddTicketModal({ onClose }: { onClose: () => void }) {
+export function AddTicketModal({ closed, onClose, onStarted, onStartOver }: Props) {
   const t = useTranslations("masonBoard.add");
+  const stage = useMasonLabel("stage");
   const [text, setText] = React.useState("");
   const [asked, setAsked] = React.useState<string | null>(null);
   const key = parseTicketKey(text);
@@ -28,12 +38,20 @@ export function AddTicketModal({ onClose }: { onClose: () => void }) {
   const found = key !== null && key === asked && !peek.isFetching && !peek.isError ? peek.data : undefined;
   const missing = key === asked && !peek.isFetching && peek.isError;
   const place = found?.board ?? null;
-  const canStart = found !== undefined && place === null;
+  const inArchive = place === "closed";
+  const archived = inArchive ? closed.find((x) => x.key === key) : undefined;
+  const canStart = found !== undefined && (place === null || inArchive);
   const close = start.isPending ? undefined : onClose;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (canStart && !start.isPending) start.mutate({ key: found.key, action: "start" }, { onSuccess: onClose });
+    if (!canStart || start.isPending) return;
+    start.mutate({ key: found.key, action: inArchive ? "continue" : "start" }, {
+      onSuccess: () => {
+        onClose();
+        onStarted();
+      },
+    });
   };
 
   return (
@@ -45,7 +63,10 @@ export function AddTicketModal({ onClose }: { onClose: () => void }) {
         footer={
           <div style={s.footer}>
             <Button type="button" onClick={onClose} disabled={start.isPending}>{t("cancel")}</Button>
-            <Button type="submit" kind="primary" disabled={!canStart} loading={start.isPending}>{t("start")}</Button>
+            {archived?.canRestart && (
+              <Button type="button" icon="RefreshCw" onClick={() => onStartOver(archived.key)} disabled={start.isPending}>{t("startOver")}</Button>
+            )}
+            <Button type="submit" kind="primary" disabled={!canStart} loading={start.isPending}>{t(inArchive ? "continue" : "start")}</Button>
           </div>
         }
       >
@@ -80,6 +101,12 @@ export function AddTicketModal({ onClose }: { onClose: () => void }) {
                   <span style={s.hint}>
                     {t.has(`place.${place}`) ? t(`place.${place}`) : t("place.active")}{" "}
                     {place !== "old-flow" && <Link href={`/mason/tickets/${found.key}`} style={s.link}>{t("open")}</Link>}
+                  </span>
+                )}
+                {archived && (
+                  <span style={s.hint}>
+                    {t("stoppedAt", { stage: stage(archived.stage), date: new Date(archived.at).toLocaleDateString("en-US", { dateStyle: "medium" }) })}{" "}
+                    {t(archived.canRestart ? "choose" : "noStartOver")}
                   </span>
                 )}
               </div>

@@ -203,21 +203,23 @@ describe('MasonActions.prDecision', () => {
 describe('MasonActions.ticketAction', () => {
   const make = (place: string | null | Error = null, enabled = true) => {
     const peek = { 'ABC-1': place instanceof Error ? place : { key: 'ABC-1', title: 'T', type: 'Bug', status: 'To Do', board: place } };
-    const cli = new MockMasonCli({ peek });
+    const explain: Record<string, unknown> = { 'ABC-1': ticket({ open: [] }) };
+    const cli = new MockMasonCli({ peek, explain });
     const container = { config: {}, masonCli: cli, db: {} } as unknown as Container;
     const actions = new MasonActions(container, new MasonService(container), { writesEnabled: async () => enabled });
-    return { cli, go: (action: 'start' | 'archive' | 'restore' | 'restart') => actions.ticketAction('ws', 'ABC-1', { action }) };
+    return { cli, explain, go: (action: 'start' | 'archive' | 'restore' | 'continue' | 'restart') => actions.ticketAction('ws', 'ABC-1', { action }) };
   };
 
   it.each([
     ['start', ['run ABC-1'], true],
     ['archive', ['close ABC-1'], false],
     ['restore', ['reopen ABC-1'], false],
+    ['continue', ['reopen ABC-1', 'run ABC-1'], true],
     ['restart', ['restart ABC-1', 'run ABC-1'], true],
   ] as const)('%s sends exactly its commands', async (action, writes, runs) => {
     const s = make();
     const res = await s.go(action);
-    // only start and start over go on with a paid run
+    // only start, continue and start over go on with a paid run
     expect(s.cli.writes).toEqual(writes);
     expect(res.job !== null).toBe(runs);
   });
@@ -243,6 +245,14 @@ describe('MasonActions.ticketAction', () => {
     s.cli.onWrite = (cmd) => { if (cmd.startsWith('run')) throw new Error('no'); };
     // the reset is done, so this is an answer and not an error
     expect(await s.go('restart')).toEqual({ job: null, notStarted: 'run_error' });
+  });
+
+  it('continue does not run a ticket that the run may close', async () => {
+    const s = make('closed');
+    s.explain['ABC-1'] = ticket({ open: [], traps: [closes] });
+    // restored, but the paid run waits for a person
+    expect(await s.go('continue')).toEqual({ job: null, notStarted: 'closes_ticket' });
+    expect(s.cli.writes).toEqual(['reopen ABC-1']);
   });
 
   it('needs the switch, and refuses a second action while the ticket runs', async () => {

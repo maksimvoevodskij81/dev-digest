@@ -178,7 +178,7 @@ export function useMasonPeek(key: string | null) {
   });
 }
 
-/** Start, archive, restore or start over. Start and start over then run the ticket. Never retried. */
+/** Start, archive, restore, continue or start over. Start, continue and start over then run the ticket. Never retried. */
 export function useMasonTicketAction(onDone?: () => void) {
   const qc = useQueryClient();
   const refresh = useRefreshMason();
@@ -187,17 +187,19 @@ export function useMasonTicketAction(onDone?: () => void) {
       api.post<MasonDecisionResult>(`/mason/tickets/${key}/action`, { action }),
     onMutate: () => void qc.setQueryData(masonKeys.notStarted, null),
     // Here and not in `mutate`: a reset ticket can leave the page before the answer comes.
-    onSuccess: (r, { key }) => {
-      if (r.notStarted) qc.setQueryData(masonKeys.notStarted, key);
+    onSuccess: (r, { key, action }) => {
+      if (r.notStarted) qc.setQueryData(masonKeys.notStarted, { key, action });
       onDone?.();
     },
     onSettled: refresh,
   });
 }
 
-/** The ticket whose Start over did reset it but could not run it, until the next action. It has no page of its own. */
-export function useMasonNotStarted(): string | null {
-  return useQuery<string | null>({ queryKey: masonKeys.notStarted, queryFn: () => null, enabled: false, initialData: null }).data;
+type NotStarted = { key: string } & MasonTicketAction;
+
+/** The ticket that Start over or Continue did move but could not run, until the next action. */
+export function useMasonNotStarted(): NotStarted | null {
+  return useQuery<NotStarted | null>({ queryKey: masonKeys.notStarted, queryFn: () => null, enabled: false, initialData: null }).data;
 }
 
 /** Turns every button that writes on or off. */
