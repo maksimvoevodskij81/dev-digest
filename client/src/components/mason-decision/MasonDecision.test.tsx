@@ -130,7 +130,7 @@ describe("PrDecisionPanel", () => {
     expect(text.indexOf("Mason recommends: Request changes")).toBeLessThan(text.indexOf("One small gap."));
     expect(text.indexOf("One small gap.")).toBeLessThan(text.indexOf("Merge"));
     // expected: one translation of the whole advice, with what Mason would ask for
-    expect([...translated]).toContain("Mason recommends: Finish\nOne small gap.\nMason would do: Add the missing test");
+    expect([...translated]).toContain("Mason recommends: Request changes\nOne small gap.\nMason would do: Add the missing test");
     // expected: a link to the PR, and no plain Approve or Reject for this kind
     expect(screen.getByRole("link", { name: "Open PR #12 on GitHub" }).getAttribute("href")).toBe("https://example.test/pr/12");
     expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
