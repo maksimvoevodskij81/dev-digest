@@ -197,5 +197,9 @@
     "cancel": "Cancel",
     "isArchived": "In the archive. Mason does not work on it.",
     "failed": "Not done: {message}"
+  },
+  "progress": {
+    "step": "step {n} of {total}",
+    "workTime": "Mason worked:"
   }
 }

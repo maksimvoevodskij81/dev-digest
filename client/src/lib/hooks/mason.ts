@@ -1,5 +1,5 @@
 /* hooks/mason.ts — Mason cockpit queries (board, ticket, epic board, inbox, runs) and the decide / cancel actions.
-   Each read polls every 30 s, stops polling in the error state, keeps one request in flight
+   Each read polls every 30 s (board and ticket every 5 s while Mason works), stops polling in the error state, keeps one request in flight
    and never toasts (the page shows MasonErrorState instead). */
 "use client";
 
@@ -23,6 +23,8 @@ import {
 
 export const MASON_POLL_MS = 30_000;
 const RUN_POLL_MS = 2_000;
+/** While Mason works on a ticket, so a new step shows soon. The server reads the CLI at most every 10 s. */
+const WORK_POLL_MS = 5_000;
 
 /** Own root `["mason", ...]`: Part A `["reviews", ...]` invalidation never touches these. */
 export const masonKeys = {
@@ -58,7 +60,11 @@ export function useMasonBoard() {
     refetchInterval: (query: Query<MasonBoard>) => {
       const jobs = qc.getQueryData<MasonRuns>(masonKeys.runs)?.jobs ?? [];
       const waiting = jobs.some((j) => j.state === "running" && !query.state.data?.tickets.some((x) => x.key === j.key));
-      return waiting && query.state.status !== "error" ? RUN_POLL_MS : pollInterval(query);
+      if (query.state.status === "error") return false;
+      if (waiting) return RUN_POLL_MS;
+      // a run that has just begun has no `workingSince` yet
+      const works = jobs.some((j) => j.state === "running") || query.state.data?.tickets.some((x) => x.workingSince);
+      return works ? WORK_POLL_MS : MASON_POLL_MS;
     },
   });
   // cancelRefetch: false keeps the running request instead of starting a second one.
@@ -66,11 +72,18 @@ export function useMasonBoard() {
 }
 
 export function useMasonTicket(key: string) {
+  const qc = useQueryClient();
   const q = useQuery({
     queryKey: masonKeys.ticket(key),
     queryFn: () => api.get<MasonTicket>(`/mason/tickets/${key}`),
     enabled: MASON_KEY_RE.test(key),
     ...POLL_OPTIONS,
+    refetchInterval: (query: Query<MasonTicket>) => {
+      const works =
+        qc.getQueryData<MasonRuns>(masonKeys.runs)?.jobs.some((j) => j.key === key && j.state === "running") ||
+        qc.getQueryData<MasonBoard>(masonKeys.board)?.tickets.some((x) => x.key === key && x.workingSince);
+      return works && query.state.status !== "error" ? WORK_POLL_MS : pollInterval(query);
+    },
   });
   return { ...q, refresh: () => q.refetch({ cancelRefetch: false }) };
 }
