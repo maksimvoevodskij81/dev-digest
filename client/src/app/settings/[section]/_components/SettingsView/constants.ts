@@ -5,3 +5,4 @@ export const DEFAULT_SECTION = "api-keys";
 export const SECTION_API_KEYS = "api-keys";
 export const SECTION_MODELS = "models";
 export const SECTION_WORK_PROFILE = "work-profile";
+export const SECTION_TRANSLATE = "translate";

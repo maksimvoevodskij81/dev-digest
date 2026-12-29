@@ -7,6 +7,8 @@ export const ARCHIVE_NOTE = 'archived in DevDigest';
 export const DECIDE_TIMEOUT_MS = 60_000;
 /** `recheck` asks a model about the code. Must stay above the engine's own limit (`reviewTimeoutMs`, 15 min): a killed answer is paid and lost. */
 export const RECHECK_TIMEOUT_MS = 16 * 60_000;
+/** `translate` asks a model. Above the engine's own limit (90 s). */
+export const TRANSLATE_TIMEOUT_MS = 100_000;
 /** End of a run's output kept for the page. */
 export const RUN_TAIL_MAX = 2_000;
 /** Longest a read may wait for a free CLI slot before it fails with MASON_BUSY. */

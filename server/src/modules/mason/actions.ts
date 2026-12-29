@@ -32,7 +32,7 @@ export class MasonActions {
   constructor(
     private readonly container: Container,
     private readonly service: MasonService,
-    private readonly repo: Pick<MasonRepository, 'writesEnabled'> = new MasonRepository(container.db),
+    private readonly repo: Pick<MasonRepository, 'writesEnabled' | 'translateEnabled'> = new MasonRepository(container.db),
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -52,6 +52,12 @@ export class MasonActions {
       );
       return this.runAfter(key, d.confirmClose, log);
     });
+  }
+
+  /** Reads and changes no ticket. Only its own switch counts: a new text costs one small model call. */
+  async translate(workspaceId: string, text: string): Promise<{ text: string }> {
+    if (!(await this.repo.translateEnabled(workspaceId))) throw new ValidationError('Translate is off in Settings');
+    return { text: await this.container.masonCli.translate(text) };
   }
 
   /** Merge, finish or recheck of a green PR. The page names the child and sha it showed; Mason checks them again. */

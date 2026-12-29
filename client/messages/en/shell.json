@@ -44,5 +44,10 @@
     "viewOnGitHub": "View on GitHub",
     "postedToGitHub": "Posts to GitHub immediately",
     "outdatedTitle": "{count} comment(s) on older revisions"
+  },
+  "translate": {
+    "label": "Translate",
+    "loading": "Translating…",
+    "failed": "Not translated: {message} Click the icon to try again."
   }
 }

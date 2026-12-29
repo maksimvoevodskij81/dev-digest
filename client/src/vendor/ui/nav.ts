@@ -64,6 +64,7 @@ export const SETTINGS_SECTIONS = [
   { key: "api-keys", label: "API Keys" },
   { key: "models", label: "Feature Models" },
   { key: "work-profile", label: "Work Profile" },
+  { key: "translate", label: "Translate" },
 ] as const;
 
 /** Keyboard shortcut registry. Wiring is finalized by A6. */

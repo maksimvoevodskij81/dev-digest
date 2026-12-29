@@ -110,6 +110,8 @@ export const SettingsKnown = z.object({
   external_review_sources: ExternalReviewSources.default(DEFAULT_EXTERNAL_REVIEW_SOURCES),
   /** Every button of the Mason cockpit that writes: decisions, PR choices, add, archive, restore, start over. */
   mason_writes_enabled: z.boolean().default(false),
+  /** The small Translate icon next to Mason's texts. Off: no trace of it on any page. */
+  translate_enabled: z.boolean().default(false),
 });
 export type SettingsKnown = z.infer<typeof SettingsKnown>;
 

@@ -1,8 +1,10 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import masonCommon from "../../../messages/en/masonCommon.json";
 import { ItemText } from "./ItemText";
+
+vi.mock("@/components/translate", () => ({ Translate: () => null }));
 
 const show = (title: string) => render(<NextIntlClientProvider locale="en" messages={{ masonCommon }}><ItemText title={title} /></NextIntlClientProvider>);
 afterEach(cleanup);

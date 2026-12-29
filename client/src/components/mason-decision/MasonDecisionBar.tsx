@@ -6,6 +6,7 @@ import { Button } from "@devdigest/ui";
 import type { MasonInboxItem } from "@devdigest/shared/contracts/mason";
 import { useDecideMason, useMasonRuns, useMasonTicket } from "@/lib/hooks/mason";
 import { notify } from "@/lib/toast";
+import { Translate } from "@/components/translate";
 import { choiceCommand, focusOnMount } from "./helpers";
 import { PrDecisionPanel } from "./PrDecisionPanel";
 import { s } from "./styles";
@@ -44,7 +45,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
 
   return (
     <div style={s.bar}>
-      {isPr && <div>{item.title}</div>}
+      {isPr && <div>{item.title}<Translate text={item.title} /></div>}
       {actions.length > 0 && runs?.writesEnabled && (
         <>
           {ticket?.traps.map((trap, i) => (

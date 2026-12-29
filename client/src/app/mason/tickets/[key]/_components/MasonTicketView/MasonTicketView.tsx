@@ -8,6 +8,7 @@ import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
 import { TicketActions } from "@/components/mason-ticket-actions";
+import { Translate } from "@/components/translate";
 import { WorkTime } from "@/components/mason-progress";
 import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
@@ -66,6 +67,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
                       : t("header.tasks", { count: ticket.children.length })}
                   </p>
                 )}
+                {jiraTitle && <Translate text={[jiraTitle, ...ticket.children.map((c) => c.title)].join("\n")} />}
               </div>
               <div style={s.actions}>
                 <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
@@ -80,6 +82,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
               <section aria-labelledby="mt-park" style={s.warnCard}>
                 <h2 id="mt-park" style={s.h2}>{t("park.title")}</h2>
                 <p style={{ margin: 0 }}>{ticket.park}</p>
+                <Translate text={ticket.park} />
               </section>
             )}
 

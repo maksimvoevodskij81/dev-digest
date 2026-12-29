@@ -32,6 +32,7 @@ import {
   RUN_ENV_NAMES,
   RUN_TAIL_MAX,
   STDOUT_HINT,
+  TRANSLATE_TIMEOUT_MS,
 } from './constants.js';
 
 export interface ProcessMasonCliOptions {
@@ -202,6 +203,18 @@ export class ProcessMasonCli implements MasonCli {
     throw this.failure(res);
   }
 
+  async translate(text: string): Promise<string> {
+    const env = await this.prepare();
+    // on stdin: an argument is visible to every program on the computer
+    const res = await this.run(['translate', '--json'], env, { timeoutMs: TRANSLATE_TIMEOUT_MS, input: text });
+    const out = parseObject(res.stdout);
+    if (res.code === 0 && typeof out?.text === 'string') return out.text;
+    if (typeof out?.message === 'string') throw new MasonCliError('MASON_REFUSED', redactText(tildeHome(out.message), ERROR_TEXT_MAX));
+    // an engine without `translate` prints its general usage line
+    if (/^usage: flow-engine /m.test(res.stderr)) throw new MasonCliError('MASON_UNSUPPORTED_SCHEMA', 'flow-engine has no translate command, update it');
+    throw this.failure(res);
+  }
+
   async startRun(key: string): Promise<MasonRunHandle> {
     if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
     this.refuseDryRun();
@@ -305,7 +318,7 @@ export class ProcessMasonCli implements MasonCli {
   private run(
     args: string[],
     env: NodeJS.ProcessEnv,
-    opts: { timeoutMs: number | null; onSpawn?: (pid: number) => void },
+    opts: { timeoutMs: number | null; onSpawn?: (pid: number) => void; input?: string },
   ): Promise<RunResult> {
     const { timeoutMs } = opts;
     return new Promise((resolve, reject) => {
@@ -314,13 +327,16 @@ export class ProcessMasonCli implements MasonCli {
         child = spawn(this.cliPath, args, {
           shell: false,
           detached: true,
-          stdio: ['ignore', 'pipe', 'pipe'],
+          stdio: 'pipe',
           env,
         });
       } catch (e) {
         reject(this.spawnError(e));
         return;
       }
+      // a child that ends before it reads its input closes the pipe: its exit code tells the reason
+      child.stdin.on('error', () => {});
+      child.stdin.end(opts.input);
       const pid = child.pid;
       if (pid !== undefined) {
         liveGroups.add(pid);
