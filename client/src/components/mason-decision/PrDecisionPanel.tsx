@@ -59,13 +59,13 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
   );
 
   return (
-    <section aria-label={t("title")} style={s.bar}>
+    <section aria-label={t("title")} style={{ ...s.job, gap: 10 }}>
       <div>
         <strong>{known ? t("recommended", { action: t(`action.${decision.recommend as Action}`) }) : t("unknownRecommend")}</strong>
         <div style={s.note}>{decision.why}</div>
       </div>
       {/^https?:\/\//.test(decision.url) && (
-        <a href={decision.url} target="_blank" rel="noopener noreferrer" style={s.note}>{t("pr", { number: decision.number })}</a>
+        <a href={decision.url} target="_blank" rel="noopener noreferrer" style={{ ...s.note, textDecoration: "underline" }}>{t("pr", { number: decision.number })}</a>
       )}
       <div style={s.note}>{risky ? t("openRisks") : t("noOpenRisks")}</div>
       {risky && <ul style={s.list}>{decision.open.map((r, i) => <li key={i}>{r}</li>)}</ul>}
