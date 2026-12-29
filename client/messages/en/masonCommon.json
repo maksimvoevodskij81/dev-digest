@@ -197,5 +197,6 @@
     "cancel": "Cancel",
     "isArchived": "In the archive. Mason does not work on it.",
     "failed": "Not done: {message}"
-  }
+  },
+  "fullText": "Full text from Mason"
 }

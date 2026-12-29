@@ -11,7 +11,7 @@ vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/lib/hooks/mason", () => ({ useMasonWritesSwitch: () => h.save, useMasonInbox: () => h.q, useMasonRuns: () => ({ data: { writesEnabled: false, jobs: [] } }) }));
-vi.mock("@/components/mason-decision", async () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel }));
+vi.mock("@/components/mason-decision", async () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel, ItemText: (await import("@/components/mason-decision/ItemText")).ItemText }));
 
 import { MasonInboxView } from "./MasonInboxView";
 
