@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button, EmptyState, ErrorState, Skeleton, SelectInput } from "@devdigest/ui";
 import { AppShell } from "../../../../components/app-shell";
+import { PageContainer } from "../../../../components/page-shell";
 import { CiRunDrawer } from "../../../../components/ci-run-drawer";
 import { CiRunsTable } from "../../../../components/ci-runs-table";
 import { useAgents } from "../../../../lib/hooks/agents";
@@ -32,12 +33,7 @@ export function CiRunsView() {
 
   return (
     <AppShell crumb={[{ label: t("title") }]}>
-      <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ flex: 1 }}>
-            <h1 style={{ margin: 0, fontSize: 20 }}>{t("title")}</h1>
-            <p style={{ margin: 0, color: "var(--text-secondary)" }}>{t("subtitle")}</p>
-          </div>
+      <PageContainer title={t("title")} subtitle={t("subtitle")} actions={<>
           <label>
             <span style={srOnly}>{t("filters.repo")}</span>
             <SelectInput
@@ -59,8 +55,7 @@ export function CiRunsView() {
           <Button kind="secondary" size="sm" icon="RefreshCw" loading={refresh.isPending} onClick={() => refresh.mutate()}>
             {refresh.isPending ? t("refreshing") : t("refresh")}
           </Button>
-        </div>
-
+        </>}>
         {refresh.isError && <div role="alert">{t("refreshError")} {refresh.error.message}</div>}
         {refresh.data && (
           <div role="status">
@@ -98,7 +93,7 @@ export function CiRunsView() {
             {t("loadMore")}
           </Button>
         )}
-      </div>
+      </PageContainer>
       {open && <CiRunDrawer run={open} onClose={() => setOpenId(null)} />}
     </AppShell>
   );

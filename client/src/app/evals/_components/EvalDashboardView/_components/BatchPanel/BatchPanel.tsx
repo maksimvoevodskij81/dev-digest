@@ -4,9 +4,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Badge } from "@devdigest/ui";
 import { useCurrentEvalBatch } from "../../../../../../lib/hooks/eval";
 import { formatCasesPassed, formatPct, RunCostText } from "../../../../../../components/eval-metrics";
-import { runStatuses, statusChanges } from "../../helpers";
+import { tableCard } from "../../../../../../components/page-shell";
+import { TONE } from "../../../../../../lib/tone";
+import { STATUS_TONE, runStatuses, statusChanges } from "../../helpers";
 import { s as ds, srOnly } from "../../styles";
 
 export function BatchPanel() {
@@ -37,6 +40,7 @@ export function BatchPanel() {
       </h2>
       <div role="status" aria-live="polite" style={srOnly}>{announcement}</div>
       {batch.status === "interrupted" && <div style={ds.skips}>{t("batch.interrupted")}</div>}
+      <div style={tableCard}>
       <table style={ds.table}>
         <thead>
           <tr>
@@ -55,7 +59,7 @@ export function BatchPanel() {
                   {t(`runAll.result.${it.outcome}`)}
                   {it.outcome !== "queued" && (it.message || it.reason) ? `: ${it.message ?? reasonText(it.reason)}` : ""}
                 </td>
-                <td style={ds.td}>{run ? t(`runs.status.${run.status}`) : "-"}</td>
+                <td style={ds.td}>{run ? <Badge {...TONE[STATUS_TONE[run.status] ?? "neutral"]}>{t(`runs.status.${run.status}`)}</Badge> : "-"}</td>
                 <td style={ds.td}>
                   {run
                     ? `${formatPct(run.metrics.recall)} · ${formatCasesPassed(run.metrics.cases_passed, run.metrics.cases_total)}`
@@ -67,6 +71,7 @@ export function BatchPanel() {
           })}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

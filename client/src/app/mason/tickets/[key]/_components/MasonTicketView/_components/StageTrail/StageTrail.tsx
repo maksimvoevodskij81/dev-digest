@@ -1,12 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useMasonLabel } from "@/components/mason-decision";
 import { s } from "../../styles";
 
 /* Stages before the current one are done, after it are still ahead. A current stage that is
    not in the list (unknown to this UI) marks nothing as done. */
 export function StageTrail({ stages, current }: { stages: string[]; current: string }) {
   const t = useTranslations("masonTicket.stages");
+  const label = useMasonLabel("stage");
   const at = stages.indexOf(current);
   return (
     <section aria-label={t("title")}>
@@ -17,7 +19,7 @@ export function StageTrail({ stages, current }: { stages: string[]; current: str
           return (
             <li key={stage} aria-current={now ? "step" : undefined} style={{ ...s.stage, ...(done && s.stageDone), ...(now && s.stageNow) }}>
               {done && <span aria-hidden="true">✓ </span>}
-              {t.has(`label.${stage}`) ? t(`label.${stage}`) : stage.replaceAll("_", " ")}
+              {label(stage)}
               {(done || now) && <span style={s.srOnly}>{` (${t(done ? "done" : "current")})`}</span>}
             </li>
           );

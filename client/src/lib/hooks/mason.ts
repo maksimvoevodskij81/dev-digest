@@ -161,3 +161,16 @@ export function useMasonWritesSwitch() {
   return (on: boolean) =>
     settings.mutate({ mason_writes_enabled: on }, { onSuccess: () => qc.invalidateQueries({ queryKey: masonKeys.runs }) });
 }
+
+/** Open decisions for the menu badge, on every page: a slow poll, and no retry on each page change where Mason is not installed. */
+export function useMasonInboxCount(): number | undefined {
+  return useQuery({
+    queryKey: masonKeys.inbox,
+    queryFn: () => api.get<MasonInbox>("/mason/inbox"),
+    ...POLL_OPTIONS,
+    refetchInterval: (q) => (q.state.status === "error" ? false : 5 * 60_000),
+    staleTime: 60_000,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+  }).data?.items.length;
+}

@@ -29,7 +29,7 @@ export const NAV: NavGroup[] = [
     section: "GLOBAL",
     items: [
       { key: "multi-agent", label: "Multi-Agent Review", icon: "Users", href: "/repos/:repoId/multi-agent" },
-      { key: "ci-runs", label: "CI Runs", icon: "Workflow", href: "/ci-runs" },
+      { key: "ci-runs", label: "CI Runs", icon: "Activity", href: "/ci-runs" },
       { key: "agent-performance", label: "Agent Performance", icon: "BarChart", href: "/agent-performance" },
     ],
   },
@@ -37,7 +37,7 @@ export const NAV: NavGroup[] = [
     section: "MASON",
     items: [
       { key: "mason-tickets", label: "Tickets", icon: "Workflow", href: "/mason" },
-      { key: "mason-inbox", label: "Inbox", icon: "Workflow", href: "/mason/inbox" },
+      { key: "mason-inbox", label: "Inbox", icon: "MessageSquare", href: "/mason/inbox" },
     ],
   },
   {

@@ -5,6 +5,7 @@
 import { useTranslations } from "next-intl";
 import type { EvalDashboardSkillRow } from "@devdigest/shared/contracts/eval-pipeline";
 import { formatDelta } from "../../../../../../components/eval-metrics";
+import { tableCard } from "../../../../../../components/page-shell";
 import { formatDate } from "../../helpers";
 import { s } from "../../styles";
 
@@ -14,6 +15,7 @@ export function SkillsSection({ skills }: { skills: readonly EvalDashboardSkillR
   return (
     <section aria-labelledby="skills-section-title">
       <h2 id="skills-section-title" style={s.h2}>{t("dashboard.skills.title")}</h2>
+      <div style={tableCard}>
       <table style={s.table}>
         <thead>
           <tr>
@@ -53,6 +55,7 @@ export function SkillsSection({ skills }: { skills: readonly EvalDashboardSkillR
           })}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

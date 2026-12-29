@@ -46,15 +46,15 @@ describe("MasonBoardView", () => {
   it("lists tickets, badges the ones that need the owner and filters", () => {
     setup();
     // header cells and one row per ticket (+ header row)
-    expect(screen.getAllByRole("columnheader").length).toBe(7);
+    expect(screen.getAllByRole("columnheader").length).toBe(5);
     expect(screen.getAllByRole("row")).toHaveLength(4);
-    // badge text on the parked and the open-items rows only
-    const badges = screen.getAllByText("Needs you", { selector: "span" });
-    expect(badges).toHaveLength(2);
-    expect(within(screen.getByRole("row", { name: /PARK-1/ })).getByText("Needs you", { selector: "span" })).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /IDLE-1/ })).queryByText("Needs you", { selector: "span" })).toBeNull();
-    // missing tokens and cost show a dash; link goes to the ticket page
-    expect(within(screen.getByRole("row", { name: /OPEN-1/ })).getAllByText("-").length).toBeGreaterThanOrEqual(3);
+    // each row says its status in words; a parked one also says why
+    expect(within(screen.getByRole("row", { name: /PARK-1/ })).getByText("Parked")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /PARK-1/ })).getByText("waiting for answer")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /OPEN-1/ })).getByText("Needs you")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /IDLE-1/ })).getByText("Working")).toBeInTheDocument();
+    // a missing cost shows a dash; link goes to the ticket page
+    expect(within(screen.getByRole("row", { name: /OPEN-1/ })).getAllByText("-").length).toBe(1);
     expect(screen.getByRole("link", { name: "IDLE-1" })).toHaveAttribute("href", "/mason/tickets/IDLE-1");
     // filter "Needs you" hides the idle ticket
     const btn = screen.getByRole("button", { name: "Needs you" });
@@ -85,7 +85,7 @@ describe("MasonBoardView", () => {
     h.board = { ...base, data: { tickets: TICKETS, skipped: [{ key: "OLD-1", reason: "old-flow folder" }] }, refresh: h.refresh };
     setup();
     // count, key and reason are visible; board rows remain
-    expect(screen.getByText("1 skipped")).toBeInTheDocument();
+    expect(screen.getByText("1 folder without a ticket")).toBeInTheDocument();
     expect(screen.getByText(/OLD-1.*old-flow folder/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "IDLE-1" })).toBeInTheDocument();
   });
@@ -144,7 +144,7 @@ describe("MasonBoardView", () => {
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "TA-706" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "DONE-1" })).toBeNull();
-    expect(screen.getByText("1 skipped")).toBeInTheDocument();
+    expect(screen.getByText("1 folder without a ticket")).toBeInTheDocument();
     expect(screen.getByText(/NOSTATE-1.*no state\.json/)).toBeInTheDocument();
     expect(screen.queryByText(/OLD-1/)).toBeNull();
     expect(screen.queryByText(/old-flow folders/)).toBeNull();
@@ -154,7 +154,7 @@ describe("MasonBoardView", () => {
     expect(screen.getByRole("tab", { name: "Archive (3)" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("link", { name: "DONE-1" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "TA-706" })).toBeNull();
-    expect(screen.queryByText("1 skipped")).toBeNull();
+    expect(screen.queryByText("1 folder without a ticket")).toBeNull();
     const summary = screen.getByText("2 old-flow folders");
     expect(summary.closest("details")).not.toHaveAttribute("open");
     expect(within(summary.closest("details") as HTMLElement).getByText("OLD-2", { exact: false })).toBeInTheDocument();

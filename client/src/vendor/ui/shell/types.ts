@@ -34,6 +34,8 @@ export interface ShellContext {
   onRemoveRepo?: (id: string) => void;
   onRefresh?: () => void;
   prCount?: number;
+  /** Mason decisions that wait for the owner; undefined hides the badge. */
+  masonCount?: number;
 }
 
 export interface Crumb {

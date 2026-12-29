@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { EmptyState } from "@devdigest/ui";
 import type { AgentPerf } from "@devdigest/shared";
 import { AppShell } from "../../../../components/app-shell";
+import { PageContainer } from "../../../../components/page-shell";
 import { CostBars, PeriodPicker, PerfGate, perfStyles as s, usePeriod } from "../../../../components/agent-performance";
 import { formatCost } from "../../../../components/ci-runs-table";
 import { NO_DATA } from "../../../../components/run-cost-badge/format";
@@ -54,11 +55,7 @@ export function AgentPerformanceView() {
 
   return (
     <AppShell crumb={[{ label: t("title") }]}>
-      <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 20 }}>{t("title")}</h1>
-          <p style={{ margin: 0, color: "var(--text-secondary)" }}>{t("subtitle")}</p>
-        </div>
+      <PageContainer title={t("title")} subtitle={t("subtitle")}>
         <PeriodPicker value={period} onChange={setPeriod} />
         <PerfGate period={period} query={query}>
           {(data) =>
@@ -77,7 +74,7 @@ export function AgentPerformanceView() {
             )
           }
         </PerfGate>
-      </div>
+      </PageContainer>
     </AppShell>
   );
 }

@@ -16,13 +16,7 @@
   "stages": {
     "title": "Stages",
     "current": "now",
-    "done": "done",
-    "label": {
-      "guard": "safety check",
-      "ready_to_push": "ready",
-      "pr": "PR opened",
-      "gate": "CI and merge"
-    }
+    "done": "done"
   },
   "park": {
     "title": "Park reason"

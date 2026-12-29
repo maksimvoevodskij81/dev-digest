@@ -2,22 +2,30 @@
 
 import { useTranslations } from "next-intl";
 import type { MasonTicket } from "@devdigest/shared/contracts/mason";
-import { MasonDecisionBar } from "@/components/mason-decision";
+import { MasonButtonsOffNote, MasonDecisionBar, useMasonLabel } from "@/components/mason-decision";
 import { s } from "../../styles";
 
 export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: MasonTicket["open"] }) {
   const t = useTranslations("masonTicket.open");
+  const kind = useMasonLabel("kind");
   return (
     <section aria-labelledby="mt-open">
       <h2 id="mt-open" style={s.h2}>{t("title", { count: items.length })}</h2>
       {items.length === 0 ? (
         <p style={s.muted}>{t("empty")}</p>
       ) : (
+        <>
+        <MasonButtonsOffNote />
         <ul style={{ ...s.list, paddingLeft: 0, listStyle: "none", gap: 12 }}>
           {items.map((it) => (
             <li key={it.id} style={s.item}>
               {/* the PR panel has its own title */}
-              {!it.decision && <div style={s.itemTitle}>{it.title}</div>}
+              {!it.decision && (
+                <div>
+                  <div style={s.itemTitle}>{kind(it.kind)}</div>
+                  <div style={s.sub}>{it.title}</div>
+                </div>
+              )}
               {it.files.length > 0 && <div style={s.meta}>{t("files")}: {it.files.join(", ")}</div>}
               <MasonDecisionBar ticketKey={ticketKey} item={it} />
               <details>
@@ -34,6 +42,7 @@ export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: 
             </li>
           ))}
         </ul>
+        </>
       )}
     </section>
   );

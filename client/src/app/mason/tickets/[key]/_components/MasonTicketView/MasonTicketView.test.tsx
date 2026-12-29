@@ -12,7 +12,7 @@ vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q }));
-vi.mock("@/components/mason-decision", () => ({ MasonDecisionBar: () => null, MasonRunPanel: () => null }));
+vi.mock("@/components/mason-decision", async () => ({ MasonButtonsOffNote: () => null, MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel }));
 
 import { MasonTicketView } from "./MasonTicketView";
 

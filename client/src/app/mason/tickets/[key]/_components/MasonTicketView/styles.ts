@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 export const s = {
-  page: { padding: "24px 32px 44px", maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 } satisfies CSSProperties,
+  page: { padding: "24px 32px 44px", maxWidth: 1200, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 } satisfies CSSProperties,
   h1: { margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em" } satisfies CSSProperties,
   sub: { margin: "4px 0 0", fontSize: 14, color: "var(--text-secondary)", overflowWrap: "anywhere" } satisfies CSSProperties,
   header: { display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap", justifyContent: "space-between" } satisfies CSSProperties,

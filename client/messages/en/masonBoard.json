@@ -1,6 +1,6 @@
 {
-  "title": "Mason",
-  "subtitle": "Tickets in the Mason flow, read only.",
+  "title": "Mason tickets",
+  "subtitle": "What Mason works on. Tickets that wait for you come first.",
   "inboxLink": "Open the inbox",
   "filter": {
     "label": "Filter tickets",
@@ -10,14 +10,15 @@
   "table": {
     "label": "Mason tickets",
     "key": "Ticket",
-    "kind": "Kind",
-    "stage": "Stage",
-    "park": "Parked",
-    "openItems": "Open items",
-    "tokens": "Tokens",
+    "stage": "Step",
+    "openItems": "Open questions",
     "cost": "Cost (at API prices)",
     "needsYou": "Needs you",
-    "tokensTitle": "In {input}, out {output}"
+    "tokensTitle": "{total} tokens (in {input}, out {output})",
+    "status": "Status",
+    "parked": "Parked",
+    "working": "Working",
+    "done": "Done"
   },
   "empty": {
     "title": "No active tickets",
@@ -28,7 +29,7 @@
     "body": "Every ticket is running without you."
   },
   "skipped": {
-    "summary": "{count} skipped",
+    "summary": "{count, plural, one {# folder} other {# folders}} without a ticket",
     "item": "{key}: {reason}"
   },
   "tabs": {

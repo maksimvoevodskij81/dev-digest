@@ -35,7 +35,8 @@
       "version": "Version",
       "date": "Date",
       "casesPassed": "Cases passed",
-      "recallTrend": "Recall trend"
+      "recallTrend": "Recall trend",
+      "title": "Agents"
     },
     "neverRun": "never run",
     "runAllAgents": "Run all agents",

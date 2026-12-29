@@ -3,6 +3,9 @@
 import { useTranslations } from "next-intl";
 import type { CiRunDetail } from "@devdigest/shared/contracts/ci-export";
 import { safeHttpsUrl } from "../../lib/github-urls";
+import { Badge } from "@devdigest/ui";
+import { TONE } from "../../lib/tone";
+import { tableCard } from "../page-shell";
 import { formatCost, formatDuration, shortSha } from "./helpers";
 
 export interface CiRunsTableProps {
@@ -13,8 +16,9 @@ export interface CiRunsTableProps {
 
 /** Contract status (`CiRunStatus`) -> message key under `runs.status`. */
 const STATUS_KEYS = { succeeded: "succeeded", no_findings: "noFindings", failed: "failed", running: "running" } as const;
-const th = { textAlign: "left", padding: "8px 12px", fontWeight: 500 } as const;
-const td = { padding: "8px 12px" } as const;
+const VERDICT_TONE: Record<string, keyof typeof TONE> = { approve: "ok", request_changes: "crit" };
+const th = { textAlign: "left", padding: "10px 12px", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", whiteSpace: "nowrap" } as const;
+const td = { padding: "10px 12px" } as const;
 
 export function CiRunsTable({ runs, onOpen }: CiRunsTableProps) {
   const t = useTranslations("ci.runs");
@@ -23,6 +27,7 @@ export function CiRunsTable({ runs, onOpen }: CiRunsTableProps) {
   const cols = ["repo", "pr", "agent", "verdict", "findings", "cost", "duration", "sha", "actions"] as const;
 
   return (
+    <div style={tableCard}>
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
       <thead>
         <tr>
@@ -48,7 +53,7 @@ export function CiRunsTable({ runs, onOpen }: CiRunsTableProps) {
               </td>
               <td style={td}>{r.agent ?? "—"}</td>
               <td style={td}>
-                {r.verdict ?? "—"}
+                {r.verdict ? <Badge {...TONE[VERDICT_TONE[r.verdict.toLowerCase()] ?? "neutral"]}>{r.verdict.toLowerCase().replaceAll("_", " ")}</Badge> : "—"}
                 {r.status && <span style={{ marginLeft: 6, color: "var(--text-secondary)" }}>({status(r.status)})</span>}
               </td>
               <td style={td}>{r.findings_count ?? "—"}</td>
@@ -57,7 +62,7 @@ export function CiRunsTable({ runs, onOpen }: CiRunsTableProps) {
               <td className="mono" style={td}>{shortSha(r.commit_sha)}</td>
               <td style={td}>
                 {url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-text)", textDecoration: "underline" }} onClick={(e) => e.stopPropagation()}>
                     {t("openActions")}
                   </a>
                 ) : (
@@ -69,5 +74,6 @@ export function CiRunsTable({ runs, onOpen }: CiRunsTableProps) {
         })}
       </tbody>
     </table>
+    </div>
   );
 }
