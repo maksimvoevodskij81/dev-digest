@@ -60,9 +60,9 @@ describe("MasonTicketView", () => {
     // header, stage trail with the current stage marked by text and aria-current
     expect(screen.getByRole("heading", { name: "Ticket ABC-1" })).toBeInTheDocument();
     const trail = within(screen.getByRole("region", { name: "Stages" })).getAllByRole("listitem");
-    // only "build" is the current step and carries the "now" badge
+    // only "build" is the current step, also named for screen readers
     expect(trail.map((li) => li.getAttribute("aria-current"))).toEqual([null, null, "step", null]);
-    expect(within(trail[2]!).getByText("now")).toBeInTheDocument();
+    expect(trail[2]).toHaveTextContent("build (now)");
     // stages before it read as done (for screen readers too), the one after it does not
     expect(trail[0]).toHaveTextContent("refine (done)");
     expect(trail[1]).toHaveTextContent("plan (done)");
@@ -71,19 +71,18 @@ describe("MasonTicketView", () => {
     expect(screen.getByText("waiting for owner")).toBeInTheDocument();
     // children table incl. PR number and "-" when no PR
     const rows = screen.getAllByRole("row");
-    expect(within(rows[1]!).getByText("42")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("#42")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("c1")).toBeInTheDocument();
     // open item, decided, tokens, trap
     expect(screen.getByText(/src\/a\.ts/)).toBeInTheDocument();
     expect(screen.getByText(/yes \| no/)).toBeInTheDocument();
-    expect(screen.getByText("d-7")).toBeInTheDocument();
+    expect(screen.getByText(/d-7/)).toBeInTheDocument();
     expect(screen.getByText("Cache write: 444")).toBeInTheDocument();
     expect(screen.getByText("Fix: do the fix")).toBeInTheDocument();
     // untrusted text stays text: no img element
     expect(document.querySelector("img")).toBeNull();
-    expect(screen.getAllByText(XSS).length).toBe(2);
-    expect(screen.getByText(`What it says: ${XSS}`)).toBeInTheDocument();
-    // next step: paid label, command in <code>, why
+    expect(screen.getAllByText(XSS).length).toBe(3);
+        // next step: paid label, command in <code>, why
     expect(screen.getByText("Paid step")).toBeInTheDocument();
     expect(screen.getByText("flow-engine build 'ABC-1'").tagName).toBe("CODE");
     expect(screen.getByText("Builds the child")).toBeInTheDocument();

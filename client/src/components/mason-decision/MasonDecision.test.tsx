@@ -114,6 +114,7 @@ const prBar = (d: object | null = decision()) => {
   h.open = [{ id: "ABC-1-5", kind: "pr_decision", child: "c1", title: "PR ready", createdAt: "x", files: [], choices: ["approve", "reject"], depth: "short", decision: d ?? undefined }];
   return show(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-5", title: "PR ready", choices: ["approve", "reject"] }} />);
 };
+const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
 const sent = () => (h.pr.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
 
 describe("PrDecisionPanel", () => {
@@ -127,11 +128,22 @@ describe("PrDecisionPanel", () => {
     // expected: a link to the PR, and no plain Approve or Reject for this kind
     expect(screen.getByRole("link", { name: "Open PR #12 on GitHub" }).getAttribute("href")).toBe("https://example.test/pr/12");
     expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
-    // expected: only the recommended button is primary (the kit gives it another background than the others)
-    const style = (name: string) => screen.getByRole("button", { name }).style.background;
-    expect(style("Finish")).not.toBe(style("Merge"));
-    expect(style("Finish")).not.toBe(style("Recheck"));
-    expect(style("Merge")).toBe(style("Recheck"));
+    // expected: the recommended choice is picked, and only its button is on the page
+    expect(screen.getAllByRole("radio").map((x) => (x as HTMLInputElement).checked)).toEqual([false, true, false]);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Send to Mason"]);
+  });
+
+  it("an unknown recommendation picks nothing, and changing the choice cancels an open merge confirm", () => {
+    prBar(decision({ recommend: "wait" }));
+    // expected: no button until the owner chooses
+    expect(screen.queryByRole("button")).toBeNull();
+    pick(/^Merge/);
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    pick(/^Recheck/);
+    pick(/^Merge/);
+    // expected: back at the first step, nothing sent
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(sent()).toEqual([]);
   });
 
   it("lists open risks, keeps fixed ones in a closed block", () => {
@@ -173,26 +185,26 @@ describe("PrDecisionPanel", () => {
 
   it("prefills the field of the recommended action only, and Finish is off while empty", () => {
     prBar(decision({ recommend: "recheck", ask: "Is the cache safe?" }));
-    const recheck = screen.getByLabelText("Recheck: one question about this PR") as HTMLInputElement;
-    const finish = screen.getByLabelText("Finish: what must change on this PR?") as HTMLInputElement;
-    // expected: Recheck is prefilled with Mason's question, Finish is empty and cannot be sent
-    expect(recheck.value).toBe("Is the cache safe?");
+    // expected: Recheck is picked and prefilled with Mason's question
+    expect((screen.getByLabelText("Your question about this PR") as HTMLTextAreaElement).value).toBe("Is the cache safe?");
+    fireEvent.click(screen.getByRole("button", { name: "Ask Mason" }));
+    expect(sent()).toEqual([{ action: "recheck", child: "c1", sha: SHA, text: "Is the cache safe?" }]);
+    pick(/^Finish/);
+    const finish = screen.getByLabelText("What must change?") as HTMLTextAreaElement;
+    // expected: Finish is empty, cannot be sent, and takes at most 500 characters
     expect(finish.value).toBe("");
-    expect((screen.getByRole("button", { name: "Finish" }) as HTMLButtonElement).disabled).toBe(true);
-    // expected: at most 500 characters
+    expect((screen.getByRole("button", { name: "Send to Mason" }) as HTMLButtonElement).disabled).toBe(true);
     expect(finish.maxLength).toBe(500);
-    fireEvent.change(finish, { target: { value: "  Add a test  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
-    // expected: the trimmed phrase goes with child and sha
-    expect(sent()).toEqual([{ action: "finish", child: "c1", sha: SHA, text: "Add a test" }]);
-    fireEvent.click(screen.getByRole("button", { name: "Recheck" }));
-    expect(sent()[1]).toEqual({ action: "recheck", child: "c1", sha: SHA, text: "Is the cache safe?" });
+    fireEvent.change(finish, { target: { value: "  Add\na test  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to Mason" }));
+    // expected: one trimmed line goes with child and sha
+    expect(sent()[1]).toEqual({ action: "finish", child: "c1", sha: SHA, text: "Add a test" });
   });
 
   it("does not send a text that begins with a dash", () => {
     prBar(decision({ recommend: "finish", ask: "--accept-risk" }));
     // expected: the button is off and a hint says why
-    expect((screen.getByRole("button", { name: "Finish" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Send to Mason" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Start with a word, not with a dash.")).toBeTruthy();
   });
 
@@ -201,7 +213,8 @@ describe("PrDecisionPanel", () => {
     prBar(decision({ recheck: [{ question: "Is it safe?", answer: "Yes, locked.", refs: ["src/a.ts:10"] }] }));
     // expected: a status line, and every button is off so there is no double submit
     expect(screen.getByRole("status").textContent).toContain("can take a few minutes");
-    for (const name of ["Merge", "Finish", "Recheck"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement).disabled).toBe(true);
+    for (const radio of screen.getAllByRole("radio")) expect(radio).toBeDisabled();
     // expected: the earlier answer and its refs are listed
     expect(screen.getByText("Yes, locked.")).toBeTruthy();
     expect(screen.getByText(/src\/a\.ts:10/)).toBeTruthy();

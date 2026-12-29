@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { Badge } from "@devdigest/ui";
 import type { MasonTicket } from "@devdigest/shared/contracts/mason";
 import { s } from "../../styles";
 
@@ -12,6 +13,7 @@ export function ChildrenTable({ children }: { children: MasonTicket["children"] 
       {children.length === 0 ? (
         <p style={s.muted}>{t("empty")}</p>
       ) : (
+        <div style={{ ...s.card, padding: "4px 8px", overflowX: "auto" }}>
         <table style={s.table}>
           <thead>
             <tr>
@@ -26,13 +28,14 @@ export function ChildrenTable({ children }: { children: MasonTicket["children"] 
                 <td style={s.td}>{c.id}</td>
                 <td style={s.td}>{c.repo}</td>
                 <td style={s.td}>{c.title}</td>
-                <td style={s.td}>{c.status}</td>
-                <td style={s.td}>{c.pr ?? t("none")}</td>
+                <td style={s.td}><Badge>{c.status.replaceAll("_", " ")}</Badge></td>
+                <td style={s.td}>{c.pr === null ? t("none") : `#${c.pr}`}</td>
                 <td style={s.td}>{c.dependsOn.length > 0 ? c.dependsOn.join(", ") : t("none")}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );

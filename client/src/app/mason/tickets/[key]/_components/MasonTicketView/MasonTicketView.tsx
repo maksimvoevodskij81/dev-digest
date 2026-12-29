@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Skeleton } from "@devdigest/ui";
+import { Badge, Skeleton } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
 import { MasonRunPanel } from "@/components/mason-decision";
 import { MasonErrorState } from "@/components/mason-error-state";
@@ -29,7 +29,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
   return (
     <AppShell crumb={[{ label: t("crumb"), href: "/mason" }, { label: ticketKey }]}>
       <div style={s.page}>
-        <Link href="/mason">{common("backToBoard")}</Link>
+        <Link href="/mason" style={s.muted}>{common("backToBoard")}</Link>
 
         {notFound && (
           <div role="alert">
@@ -46,12 +46,19 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
 
         {ticket && !q.isError && (
           <>
-            <header style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <h1 style={s.h1}>{t("title", { key: ticket.key })}</h1>
-              <div style={s.meta}>
-                <span>{t("header.kind")}: {ticket.kind}</span>
-                {ticket.route && <span>{t("header.route")}: {ticket.route}</span>}
-                <span>{t("header.stage")}: <span style={s.stagePill}>{ticket.stage}</span></span>
+            <header style={s.header}>
+              <div style={{ minWidth: 0 }}>
+                <div style={s.row}>
+                  <h1 style={s.h1}>{t("title", { key: ticket.key })}</h1>
+                  {ticket.open.length > 0 && <Badge color="var(--warn)" bg="var(--warn-bg)" dot>{t("header.needsYou")}</Badge>}
+                </div>
+                {ticket.children.length > 0 && (
+                  <p style={s.sub}>
+                    {ticket.children.length === 1
+                      ? `${ticket.children[0]!.title} · ${ticket.children[0]!.repo}`
+                      : t("header.tasks", { count: ticket.children.length })}
+                  </p>
+                )}
               </div>
               <MasonRefreshBar onRefresh={() => void q.refresh()} isFetching={q.isFetching} dataUpdatedAt={q.dataUpdatedAt} />
             </header>
@@ -59,41 +66,33 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
             <StageTrail stages={ticket.stages} current={ticket.stage} />
 
             {ticket.park && (
-              <section aria-labelledby="mt-park">
+              <section aria-labelledby="mt-park" style={s.warnCard}>
                 <h2 id="mt-park" style={s.h2}>{t("park.title")}</h2>
                 <p style={{ margin: 0 }}>{ticket.park}</p>
               </section>
             )}
 
-            <ChildrenTable children={ticket.children} />
+            <TrapsList traps={ticket.traps} />
             <MasonRunPanel ticketKey={ticket.key} />
             <OpenItemsList ticketKey={ticket.key} items={ticket.open} />
+            <ChildrenTable children={ticket.children} />
 
-            <section aria-labelledby="mt-decided">
-              <h2 id="mt-decided" style={s.h2}>{t("decided.title")}</h2>
-              {ticket.decidedNotHandled.length === 0 ? (
-                <p style={s.muted}>{t("decided.empty")}</p>
-              ) : (
-                <ul style={s.list}>
-                  {ticket.decidedNotHandled.map((id) => (
-                    <li key={id}>{id}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section aria-labelledby="mt-tokens">
-              <h2 id="mt-tokens" style={s.h2}>{t("tokens.title")}</h2>
-              <ul style={s.list}>
-                <li>{t("tokens.input")}: {ticket.tokens.input}</li>
-                <li>{t("tokens.output")}: {ticket.tokens.output}</li>
-                <li>{t("tokens.cacheRead")}: {ticket.tokens.cacheRead}</li>
-                <li>{t("tokens.cacheWrite")}: {ticket.tokens.cacheWrite}</li>
-              </ul>
-            </section>
-
-            <TrapsList traps={ticket.traps} />
-            <NextStep next={ticket.next} />
+            <details style={s.card}>
+              <summary style={s.summary}>{t("details")}</summary>
+              <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingTop: 12 }}>
+                <div style={s.meta}>
+                  <span>{t("header.kind")}: {ticket.kind}</span>
+                  {ticket.route && <span>{t("header.route")}: {ticket.route}</span>}
+                  <span>{t("header.stage")}: {ticket.stage}</span>
+                  <span>{t("tokens.input")}: {ticket.tokens.input}</span>
+                  <span>{t("tokens.output")}: {ticket.tokens.output}</span>
+                  <span>{t("tokens.cacheRead")}: {ticket.tokens.cacheRead}</span>
+                  <span>{t("tokens.cacheWrite")}: {ticket.tokens.cacheWrite}</span>
+                </div>
+                {ticket.decidedNotHandled.length > 0 && <div style={s.meta}>{t("decided.title")}: {ticket.decidedNotHandled.join(", ")}</div>}
+                <NextStep next={ticket.next} />
+              </div>
+            </details>
           </>
         )}
       </div>

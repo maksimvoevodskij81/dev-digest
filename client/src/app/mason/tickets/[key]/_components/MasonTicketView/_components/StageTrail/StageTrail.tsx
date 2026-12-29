@@ -9,25 +9,16 @@ export function StageTrail({ stages, current }: { stages: string[]; current: str
   const t = useTranslations("masonTicket.stages");
   const at = stages.indexOf(current);
   return (
-    <section aria-labelledby="mt-stages">
-      <h2 id="mt-stages" style={s.h2}>{t("title")}</h2>
+    <section aria-label={t("title")}>
       <ol style={s.trail}>
         {stages.map((stage, i) => {
-          if (i === at) {
-            return (
-              <li key={stage} aria-current="step" style={s.stageNow}>
-                <span aria-hidden="true">▶</span>
-                {stage}
-                <span style={s.nowBadge}>{t("current")}</span>
-              </li>
-            );
-          }
           const done = at >= 0 && i < at;
+          const now = i === at;
           return (
-            <li key={stage} style={done ? s.stageDone : s.stageAhead}>
-              <span aria-hidden="true" style={done ? s.doneMark : s.aheadMark}>{done ? "✓" : "○"}</span>
-              {stage}
-              {done ? <span style={s.srOnly}>{` (${t("done")})`}</span> : null}
+            <li key={stage} aria-current={now ? "step" : undefined} style={{ ...s.stage, ...(done && s.stageDone), ...(now && s.stageNow) }}>
+              {done && <span aria-hidden="true">✓ </span>}
+              {t.has(`label.${stage}`) ? t(`label.${stage}`) : stage.replaceAll("_", " ")}
+              {(done || now) && <span style={s.srOnly}>{` (${t(done ? "done" : "current")})`}</span>}
             </li>
           );
         })}

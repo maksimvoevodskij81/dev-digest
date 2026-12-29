@@ -9,28 +9,28 @@ export function OpenItemsList({ ticketKey, items }: { ticketKey: string; items: 
   const t = useTranslations("masonTicket.open");
   return (
     <section aria-labelledby="mt-open">
-      <h2 id="mt-open" style={s.h2}>{t("title")}</h2>
+      <h2 id="mt-open" style={s.h2}>{t("title", { count: items.length })}</h2>
       {items.length === 0 ? (
         <p style={s.muted}>{t("empty")}</p>
       ) : (
         <ul style={{ ...s.list, paddingLeft: 0, listStyle: "none", gap: 12 }}>
           {items.map((it) => (
-            <li key={it.id}>
-              <div style={s.current}>{it.title}</div>
-              <div style={s.meta}>
-                <span>{t("id")}: {it.id}</span>
-                <span>{t("kind")}: {it.kind}</span>
-                <span>{t("child")}: {it.child ?? t("none")}</span>
-                <span>{t("createdAt")}: {it.createdAt}</span>
-                <span>{t("depth")}: {it.depth}</span>
-              </div>
-              <div style={s.meta}>
-                <span>{t("files")}: {it.files.length > 0 ? it.files.join(", ") : t("none")}</span>
-              </div>
-              <div style={s.meta}>
-                <span>{t("choices")}: {it.choices.length > 0 ? it.choices.join(" | ") : t("none")}</span>
-              </div>
+            <li key={it.id} style={s.item}>
+              {/* the PR panel has its own title */}
+              {!it.decision && <div style={s.itemTitle}>{it.title}</div>}
+              {it.files.length > 0 && <div style={s.meta}>{t("files")}: {it.files.join(", ")}</div>}
               <MasonDecisionBar ticketKey={ticketKey} item={it} />
+              <details>
+                <summary style={s.summary}>{t("more")}</summary>
+                <div style={{ ...s.meta, paddingTop: 6 }}>
+                  <span>{t("id")}: {it.id}</span>
+                  <span>{t("kind")}: {it.kind}</span>
+                  <span>{t("child")}: {it.child ?? t("none")}</span>
+                  <span>{t("createdAt")}: {it.createdAt}</span>
+                  <span>{t("depth")}: {it.depth}</span>
+                  <span>{t("choices")}: {it.choices.length > 0 ? it.choices.join(" | ") : t("none")}</span>
+                </div>
+              </details>
             </li>
           ))}
         </ul>
