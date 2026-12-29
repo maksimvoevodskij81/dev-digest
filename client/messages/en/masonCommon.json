@@ -109,7 +109,7 @@
     "unknownRecommend": "Mason has no recommendation.",
     "action": {
       "merge": "Merge",
-      "finish": "Finish",
+      "finish": "Request changes",
       "recheck": "Recheck"
     },
     "pr": "Open PR #{number} on GitHub",
@@ -137,7 +137,7 @@
     "badge": "Recommended",
     "hint": {
       "merge": "Take this exact commit into main.",
-      "finish": "Mason changes one thing in this PR.",
+      "finish": "Not ready yet: Mason changes the code in this PR, then you decide again.",
       "recheck": "Mason answers a question. No code changes."
     },
     "mergeText": "Merges PR #{number} at {sha}. Mason checks that CI is still green first."
