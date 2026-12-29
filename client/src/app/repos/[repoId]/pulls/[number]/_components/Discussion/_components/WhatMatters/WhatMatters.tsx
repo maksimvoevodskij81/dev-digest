@@ -5,6 +5,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
+import { Translate } from "@/components/translate";
 import type { DiscussionSummary, SummaryItem, SummaryRef } from "@devdigest/shared/contracts/pr-discussion.js";
 import { useDiscussionSummary, useGenerateDiscussionSummary } from "@/lib/hooks/external-findings";
 import { safeCommentUrl } from "@/lib/external-findings";
@@ -37,6 +38,7 @@ function Item({ item }: { item: SummaryItem }) {
         {t(`code.${item.code_check}`)}
         {item.code_note && ` ${item.code_note}`}
       </div>
+      <Translate text={[item.title, item.detail, item.code_note].filter(Boolean).join("\n")} />
       {item.sources.map((r) => (
         <div key={r.id} style={s.row}>
           <Source r={r} />
@@ -59,6 +61,7 @@ function SetAside({ list }: { list: DiscussionSummary["no_action"] }) {
       {list.map(({ ref, reason }) => (
         <li key={ref.id} style={s.hint}>
           <Source r={ref} /> {reason}
+          <Translate text={reason} />
         </li>
       ))}
     </ul>
