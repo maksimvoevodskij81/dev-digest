@@ -55,6 +55,15 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
     decision.ask && t("askText", { ask: decision.ask }),
     risky && [riskLine, ...decision.open.map((r) => `- ${r}`)].join("\n"),
   ].filter(Boolean).join("\n");
+  const request = t("message", { number, key: ticketKey, url: decision.url });
+  const copyRequest = async () => {
+    try {
+      await navigator.clipboard.writeText(request);
+      notify.success(t("requestCopied"));
+    } catch {
+      setSharing(true); // the browser blocks the clipboard: the window lets the owner copy by hand
+    }
+  };
   const dash = (v: string) => v.trim().startsWith("-");
   const kind = (a: string) => (primary === a ? "primary" : "secondary");
 
@@ -167,7 +176,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
                 {t("action.send-review")}
               </Button>
             )}
-            {step === "waiting" && <Button icon="Copy" onClick={() => setSharing(true)}>{t("copyMessage")}</Button>}
+            {step === "waiting" && <Button icon="Copy" onClick={copyRequest}>{t("copyRequest")}</Button>}
             <Button
               kind={kind("merge")}
               icon={step === "merge" ? undefined : "Lock"}
@@ -191,7 +200,7 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
       {pending("recheck") && <div role="status" style={s.note}>{t("rechecking")}</div>}
       {send.isError && <div role="alert" style={s.warn}>{t("failed", { message: send.error.message })}</div>}
 
-      {sharing && <ReviewMessageModal text={t("message", { number, key: ticketKey, url: decision.url })} onClose={() => setSharing(false)} />}
+      {sharing && <ReviewMessageModal text={request} onClose={() => setSharing(false)} />}
 
       {canWrite && confirming && (
         <ConfirmDeleteModal
