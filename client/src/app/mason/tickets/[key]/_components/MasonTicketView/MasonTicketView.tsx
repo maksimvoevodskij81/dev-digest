@@ -18,6 +18,7 @@ import { ChildrenTable } from "./_components/ChildrenTable";
 import { OpenItemsList } from "./_components/OpenItemsList";
 import { TrapsList } from "./_components/TrapsList";
 import { NextStep } from "./_components/NextStep";
+import { TestSection } from "./_components/TestSection";
 import { s } from "./styles";
 
 /* Ticket page. All Mason text (titles, say, why, files) is rendered as plain React text. */
@@ -93,6 +94,20 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
             <MasonRunPanel ticketKey={ticket.key} />
             <OpenItemsList ticketKey={ticket.key} items={ticket.open} />
             <ChildrenTable children={ticket.children} />
+            {ticket.children.map((c, i) =>
+              c.test && (
+                <TestSection
+                  key={c.id}
+                  ticketKey={ticket.key}
+                  child={c}
+                  test={c.test}
+                  named={ticket.children.length > 1}
+                  working={working}
+                  // the open items say why there are no buttons; without them the first section does
+                  offNote={ticket.open.length === 0 && i === ticket.children.findIndex((x) => x.test)}
+                />
+              ),
+            )}
 
             <details style={s.card}>
               <summary style={s.summary}>{t("details")}</summary>

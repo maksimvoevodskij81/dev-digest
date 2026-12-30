@@ -29,6 +29,25 @@ describe('mason routes (no DB)', () => {
   });
 
   it.each([
+    ['a child that is no child id', { child: '--dry-run' }],
+    ['no child', {}],
+    ['a note that starts with a dash', { child: 'c1', note: '--dry-run' }],
+    ['a note that starts with a dash after a space', { child: 'c1', note: '  -x' }],
+    ['a note with two lines', { child: 'c1', note: 'one\ntwo' }],
+    ['a note that is too long', { child: 'c1', note: 'a'.repeat(501) }],
+  ])('POST /mason/tickets/:key/test with %s -> 422', async (_name, payload) => {
+    const app = await buildApp({ config });
+    try {
+      const res = await app.inject({ method: 'POST', url: '/mason/tickets/ABC-1/test', payload });
+      // refused by the schema, before any service access
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error.code).toBe('validation_error');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each([
     ['POST', '/mason/board'],
     ['POST', '/mason/tickets/ABC-1'],
     ['PUT', '/mason/inbox'],

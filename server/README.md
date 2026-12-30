@@ -135,7 +135,8 @@ Results are cached in memory for 10 s.
 | `POST /mason/tickets/:key/pr-decision` | the choice on a green PR: `merge`, `finish` or `recheck` for the child and commit the page showed. `merge` and `finish` then `run KEY` (paid) |
 | `GET /mason/tickets/:key/peek` | `MasonPeek` from `peek KEY --json`: the Jira title, type and status, and where the ticket is on the board; unknown in Jira -> 404 |
 | `POST /mason/tickets/:key/action` | `start` = `run KEY` (refused when the ticket is on the board), `archive` = `close`, `restore` = `reopen`, `continue` = `reopen` (and `resume` when it is parked), then `run KEY`, `restart` = `restart KEY`, then `run KEY`. `start`, `continue` and `restart` are paid |
-| `POST /mason/tickets/:key/cancel` | kills the run started here |
+| `POST /mason/tickets/:key/test` | `test KEY cN --json [--note ...]` as a background job: API checks of a merged child on the test environment (paid). The result comes with `explain` |
+| `POST /mason/tickets/:key/cancel` | kills the run or test started here |
 
 `decide`, `pr-decision` and `action` answer 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
 Mason inbox page, off by default), and always when the server was started with `FLOW_DRY_RUN=1`. `cancel` works with the switch off. Before a decision the server reads the ticket again and refuses an item that is

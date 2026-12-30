@@ -154,6 +154,23 @@ describe('mason contract', () => {
     expect(ok({ action: 'merge', child: 'c1', sha: 'abc', acceptRisk: false })).toBe(false);
   });
 
+  it('reads the test of a child, with new values and fields, and leaves it out for an old engine', () => {
+    const step = { request: 'PUT /tag-links', expected: '200', status: 200, ms: 12, answer: '{}', ok: true, extra: 1 };
+    const test = {
+      available: true,
+      last: {
+        at: '2026-12-30T10:00:00Z', sha: 'a'.repeat(40), verdict: 'later', costUsd: 0.2,
+        cases: [{ title: 'A link is saved', control: true, verdict: 'skipped', steps: [step] }],
+        cannotTest: [{ ac: 'AC-2', why: 'It needs a browser.' }],
+      },
+    };
+    const [first, second] = explain().children;
+    const t = MasonTicket.parse({ ...explain(), children: [{ ...first, test }, second] });
+    expect(t.children[0]!.test?.last?.cases[0]?.steps[0]?.status).toBe(200);
+    expect(t.children[0]!.test?.last?.cases[0]?.verdict).toBe('skipped');
+    expect(t.children[1]).not.toHaveProperty('test');
+  });
+
   it('MASON_KEY_RE accepts ABC-123 and rejects unsafe values', () => {
     // Expect: only a clean KEY passes; trailing newline and shell text fail.
     expect(MASON_KEY_RE.test('ABC-123')).toBe(true);

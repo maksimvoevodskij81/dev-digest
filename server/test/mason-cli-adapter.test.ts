@@ -468,6 +468,36 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       expect((await run.done).tail).toBe('/s|p||');
     });
 
+    it('test: exact argv with the note as one entry, and an empty tail on success', async () => {
+      const { cli, argsFile } = fake.logging('fe', '{"verdict":"pass"}');
+      const adapter = make(cli);
+      const run = await adapter.startTest('ABC-1', { child: 'c1', note: 'try "twice"; rm -rf x' });
+      // the result is read with `explain`, not from the output
+      expect(await run.done).toEqual({ exitCode: 0, tail: '' });
+      await (await adapter.startTest('ABC-1', { child: 'c2' })).done;
+      expect(lines(argsFile)).toEqual([
+        'test', 'ABC-1', 'c1', '--json', '--note', 'try "twice"; rm -rf x',
+        'test', 'ABC-1', 'c2', '--json',
+      ]);
+    });
+
+    it('test: a refusal keeps only the sentence of Mason, another failure its output', async () => {
+      const refusal = `echo '{"ok":false,"code":"TEST_NOT_DEPLOYED","message":"The deploy check is still running."}'; exit 2`;
+      const refused = await (await make(fake.script('fe', refusal)).startTest('ABC-1', { child: 'c1' })).done;
+      expect(refused).toEqual({ exitCode: 2, tail: 'The deploy check is still running.' });
+      const crashed = await (await make(fake.script('crash', 'echo "boom" >&2; exit 1')).startTest('ABC-1', { child: 'c1' })).done;
+      expect(crashed).toEqual({ exitCode: 1, tail: 'boom' });
+    });
+
+    it('test: refuses a flag, and a server started for a dry run, before spawning', async () => {
+      const { cli, argsFile } = fake.logging('fe');
+      expect(await thrown(() => make(cli).startTest('ABC-1', { child: 'c1', note: '--dry-run' }))).toBeInstanceOf(ValidationError);
+      expect(await thrown(() => make(cli).startTest('ABC-1', { child: '--json' }))).toBeInstanceOf(ValidationError);
+      expect(await thrown(() => make(cli).startTest('--dry-run', { child: 'c1' }))).toBeInstanceOf(ValidationError);
+      expect((await thrown(() => make(cli, {}, { FLOW_DRY_RUN: '1' }).startTest('ABC-1', { child: 'c1' }))).code).toBe('MASON_WRITES_DISABLED');
+      expect(lines(argsFile)).toEqual([]);
+    });
+
     it('refuses a flag or a bad key before spawning', async () => {
       const { cli, argsFile } = fake.logging('fe');
       // `--all-push` matches the id pattern but is a flag that approves everything.

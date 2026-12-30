@@ -174,6 +174,16 @@ describe("MasonRunPanel", () => {
     expect(screen.queryByText(/XYZ-9/)).toBeNull();
   });
 
+  it("calls a test job a test, not a run of the ticket", () => {
+    h.runs = { writesEnabled: true, jobs: [job({ kind: "test", state: "failed", exitCode: 2, tail: "The deploy check is still running." }), job({ jobId: "k", key: "XYZ-9", kind: "test", state: "finished", exitCode: 0, tail: "" })] };
+    show(<MasonRunPanel />);
+    expect(screen.getByText("ABC-1: the test stopped with an error")).toBeTruthy();
+    // the sentence of Mason as it is
+    expect(screen.getByText("The deploy check is still running.")).toBeTruthy();
+    expect(screen.getByText("XYZ-9: test finished")).toBeTruthy();
+    expect(screen.queryByText(/run finished|run failed/)).toBeNull();
+  });
+
   it("says in words how a finished run ended, and keeps other output as it is", () => {
     h.runs = { writesEnabled: true, jobs: [job({ state: "finished", exitCode: 0, tail: "ABC-1: stop_inbox" }), job({ jobId: "k", key: "XYZ-9", state: "finished", exitCode: 0, tail: "XYZ-9: wait" })] };
     show(<MasonRunPanel />);

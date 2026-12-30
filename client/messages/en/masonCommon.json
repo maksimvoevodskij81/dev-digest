@@ -125,10 +125,16 @@
     "ending": {
       "stop_inbox": "Mason stopped and waits for your answer below.",
       "done": "Mason finished this ticket."
+    },
+    "testState": {
+      "running": "{key}: test is running",
+      "finished": "{key}: test finished",
+      "failed": "{key}: the test stopped with an error",
+      "cancelled": "{key}: test stopped"
     }
   },
   "writes": {
-    "label": "Allow buttons here (approve, reject, merge, add, archive, start over)"
+    "label": "Allow buttons here (approve, reject, merge, add, archive, start over, test)"
   },
   "prDecision": {
     "title": "PR #{number}",

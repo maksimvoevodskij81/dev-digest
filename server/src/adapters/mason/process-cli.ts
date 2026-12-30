@@ -6,6 +6,7 @@ import {
   MASON_ITEM_ID_RE,
   MASON_KEY_RE,
   MasonPrDecisionBody,
+  MasonTestBody,
   type MasonCli,
   type MasonPrDecisionCommand,
   type MasonReadCommand,
@@ -220,6 +221,24 @@ export class ProcessMasonCli implements MasonCli {
 
   async startRun(key: string): Promise<MasonRunHandle> {
     if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
+    return this.background(['run', key], (r) => `${r.stdout}\n${r.stderr}`);
+  }
+
+  async startTest(key: string, body: MasonTestBody): Promise<MasonRunHandle> {
+    // The same rules as the route, again: this is the last stop before spawn.
+    const parsed = MasonTestBody.safeParse(body);
+    if (!parsed.success || !MASON_KEY_RE.test(key)) throw new ValidationError('Invalid test request');
+    const { child, note } = parsed.data;
+    return this.background(['test', key, child, '--json', ...(note ? ['--note', note] : [])], (r) => {
+      // the result is read with `explain`; a refusal is `{ok:false, message}` on stdout
+      if (r.code === 0) return '';
+      const out = parseObject(r.stdout);
+      return out?.ok === false && typeof out.message === 'string' ? out.message : `${r.stdout}\n${r.stderr}`;
+    });
+  }
+
+  /** A long command without a time limit; `ending` picks the text the page keeps. */
+  private async background(args: string[], ending: (r: RunResult) => string): Promise<MasonRunHandle> {
     this.refuseDryRun();
     const env = await this.prepare();
     for (const name of RUN_ENV_NAMES) {
@@ -227,8 +246,8 @@ export class ProcessMasonCli implements MasonCli {
     }
     let pid: number | undefined;
     const tail = (text: string) => redactText(tildeHome(text), Infinity).trim().slice(-RUN_TAIL_MAX);
-    const done = this.run(['run', key], env, { timeoutMs: null, onSpawn: (p) => (pid = p) }).then(
-      (r) => ({ exitCode: r.code, tail: tail(`${r.stdout}\n${r.stderr}`) }),
+    const done = this.run(args, env, { timeoutMs: null, onSpawn: (p) => (pid = p) }).then(
+      (r) => ({ exitCode: r.code, tail: tail(ending(r)) }),
       (e: unknown) => ({ exitCode: null, tail: tail(e instanceof Error ? e.message : 'run failed') }),
     );
     return {
