@@ -13,7 +13,7 @@ import { RestartButton, RestartDialog } from "@/components/mason-ticket-actions"
 import { PageContainer, tableCard } from "@/components/page-shell";
 import { TONE } from "@/lib/tone";
 import { useMasonBoard, useMasonNotStarted, useMasonRuns, useMasonTicketAction } from "@/lib/hooks/mason";
-import { filterBoard, formatUsd, needsOwner, sortBoard, splitBoard, totalTokens, type MasonFilter } from "@/lib/mason";
+import { filterBoard, formatUsage, needsOwner, sortBoard, splitBoard, totalTokens, type MasonFilter } from "@/lib/mason";
 import { AddTicketModal } from "./_components/AddTicketModal";
 import { s } from "./styles";
 
@@ -224,9 +224,9 @@ export function MasonBoardView() {
                     <td style={s.td}>{item.reviewBy ? 0 : item.openItems}</td>
                     <td
                       style={s.td}
-                      title={item.tokens && total !== null ? t("table.tokensTitle", { total: total.toLocaleString("en-US"), input: item.tokens.input, output: item.tokens.output }) : undefined}
+                      title={item.tokens && total !== null ? t("table.tokensTitle", { cost: `$${(item.costUsd ?? 0).toFixed(2)}`, total: total.toLocaleString("en-US"), input: item.tokens.input, output: item.tokens.output }) : undefined}
                     >
-                      {formatUsd(item.costUsd)}
+                      {formatUsage(item.costUsd)}
                     </td>
                     {canWrite && (
                       <td style={s.td}>

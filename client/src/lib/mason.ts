@@ -88,10 +88,10 @@ export function parseTicketKey(text: string): string | null {
   return m ? m[1]!.toUpperCase() : null;
 }
 
-/** `$0.50`; `-` when unknown. */
-export function formatUsd(n: number | null | undefined): string {
+/** What the work of Mason would cost at API prices, a measure and no bill: `≈ $19`, `≈ $0.50`; `-` when unknown. */
+export function formatUsage(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return "-";
-  return `$${n.toFixed(2)}`;
+  return `≈ $${n.toFixed(n < 10 ? 2 : 0)}`;
 }
 
 /** `45s`, `6m 12s`, `1h 05m`. */

@@ -68,7 +68,7 @@ describe("EpicBoardView", () => {
     withData(b);
     setup();
     expect(screen.getByText(/Plan approved, version 2/)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 6 merged/)).toHaveTextContent("Cost: $14.70, not counting ABC-106 (unknown)");
+    expect(screen.getByText(/1 of 6 merged/)).toHaveTextContent("Usage (not a bill): ≈ $15, not counting ABC-106 (unknown)");
     expect(screen.getByRole("link", { name: "Open ABC-100 in Jira" })).toHaveAttribute("href", "https://acme.example.net/browse/ABC-100");
   });
 

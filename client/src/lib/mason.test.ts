@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
-import { filterBoard, formatDuration, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
+import { filterBoard, formatDuration, formatUsage, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
 
 const tok = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 function item(key: string, openItems = 0, park: string | null = null): MasonBoardItem {
@@ -36,8 +36,10 @@ describe("mason helpers", () => {
 
   it("formats money and tokens, with a dash for unknown", () => {
     // two decimals, dash for null
-    expect(formatUsd(0.5)).toBe("$0.50");
-    expect(formatUsd(null)).toBe("-");
+    expect(formatUsage(0.5)).toBe("≈ $0.50");
+    // from ten dollars on cents say nothing
+    expect(formatUsage(19.12)).toBe("≈ $19");
+    expect(formatUsage(null)).toBe("-");
     // sum of the four counters, null stays null
     expect(totalTokens(tok)).toBe(10);
     expect(totalTokens(null)).toBeNull();
