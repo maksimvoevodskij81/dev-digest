@@ -34,7 +34,7 @@ import type {
   SecretsProvider,
   SecretKey,
 } from '@devdigest/shared';
-import type { MasonCli, MasonPrDecisionCommand, MasonReadCommand, MasonRunHandle } from '@devdigest/shared/contracts/mason.js';
+import type { MasonCli, MasonPrDecisionCommand, MasonReadCommand, MasonRunHandle, MasonTestBody } from '@devdigest/shared/contracts/mason.js';
 import type { WebFetchClient } from '@devdigest/shared/contracts/web-fetch.js';
 import type {
   GitHubActionsClient,
@@ -524,6 +524,12 @@ export class MockMasonCli implements MasonCli {
 
   async startRun(key: string): Promise<MasonRunHandle> {
     await this.write(`run ${key}`);
+    const done = new Promise<{ exitCode: number | null; tail: string }>((resolve) => (this.finishRun = resolve));
+    return { done, cancel: () => this.finishRun({ exitCode: null, tail: '' }) };
+  }
+
+  async startTest(key: string, { child, note }: MasonTestBody): Promise<MasonRunHandle> {
+    await this.write(`test ${key} ${child}${note ? ` --note ${note}` : ''}`);
     const done = new Promise<{ exitCode: number | null; tail: string }>((resolve) => (this.finishRun = resolve));
     return { done, cancel: () => this.finishRun({ exitCode: null, tail: '' }) };
   }

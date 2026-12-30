@@ -17,6 +17,7 @@ import {
   type MasonPeek,
   type MasonPrDecisionBody,
   type MasonRuns,
+  type MasonTestBody,
   type MasonTicket,
   type MasonTicketAction,
   type MasonTranslation,
@@ -167,6 +168,15 @@ export function usePrDecisionMason(
       if (r.notStarted) onNotStarted(r.notStarted);
     },
     // Also after a refusal: an old sha means the page must read the new decision.
+    onSettled: refresh,
+  });
+}
+
+/** API checks of one child on the test environment. The result comes with the ticket when the job ends. Never retried. */
+export function useTestMason(ticketKey: string) {
+  const refresh = useRefreshMason();
+  return useMutation({
+    mutationFn: (b: MasonTestBody) => api.post<MasonDecisionResult>(`/mason/tickets/${ticketKey}/test`, b),
     onSettled: refresh,
   });
 }

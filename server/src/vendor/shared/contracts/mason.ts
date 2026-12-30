@@ -90,6 +90,48 @@ const MasonTrap = z.object({
 
 const MasonNextStep = z.object({ command: z.string(), paid: z.boolean(), why: z.string() });
 
+/** One request of a test case. Bodies and answers come redacted and cut by the engine. */
+const MasonTestStep = z.object({
+  request: z.string(),
+  body: z.string().optional(),
+  expected: z.string(),
+  status: z.number().optional(),
+  ms: z.number().optional(),
+  answer: z.string().optional(),
+  ok: z.boolean(),
+});
+
+/** `test` of a child: API checks on the test environment after the merge. New engines only. `verdict` is a plain string: a new value must not break the page. */
+export const MasonTest = z.object({
+  /** The repo is set up and the PR is merged. The engine learns about the deploy only when the test starts. */
+  available: z.boolean(),
+  why: z.string().optional(),
+  last: z
+    .object({
+      at: z.string(),
+      sha: z.string(),
+      /** pass | fail | partial */
+      verdict: z.string(),
+      note: z.string().optional(),
+      question: z.string().optional(),
+      costUsd: z.number(),
+      cases: z.array(
+        z.object({
+          title: z.string(),
+          ac: z.string().optional(),
+          control: z.boolean(),
+          /** pass | fail | not_run */
+          verdict: z.string(),
+          why: z.string().optional(),
+          steps: z.array(MasonTestStep),
+        }),
+      ),
+      cannotTest: z.array(z.object({ ac: z.string().optional(), why: z.string() })),
+    })
+    .optional(),
+});
+export type MasonTest = z.infer<typeof MasonTest>;
+
 const MasonChild = z.object({
   id: z.string(),
   repo: z.string(),
@@ -97,6 +139,7 @@ const MasonChild = z.object({
   status: z.string(),
   pr: z.number().nullable(),
   dependsOn: z.array(z.string()),
+  test: MasonTest.optional(),
 });
 
 /** `explain` of a green PR (`pr_decision` item), new engines only. `recommend` is a plain string: a new value must not break the page. */
@@ -316,6 +359,10 @@ export const MasonPrDecisionBody = z.discriminatedUnion('action', [
 ]);
 export type MasonPrDecisionBody = z.infer<typeof MasonPrDecisionBody>;
 
+/** POST /mason/tickets/:key/test: `test <KEY> <cN>`. The note follows the same rules as the PR texts. */
+export const MasonTestBody = z.object({ child: PrTarget.child, note: PrText.optional() });
+export type MasonTestBody = z.infer<typeof MasonTestBody>;
+
 /** GET /mason/tickets/:key/peek: the Jira ticket, before it is started. `board` = where it already is (active, closed, done, old-flow). */
 export const MasonPeek = z.object({ key: z.string(), title: z.string(), type: z.string(), status: z.string(), board: z.string().nullable() });
 export type MasonPeek = z.infer<typeof MasonPeek>;
@@ -324,7 +371,7 @@ export type MasonPeek = z.infer<typeof MasonPeek>;
 export const MasonTicketAction = z.object({ action: z.enum(['start', 'archive', 'restore', 'continue', 'restart']) });
 export type MasonTicketAction = z.infer<typeof MasonTicketAction>;
 
-/** The last `run <KEY>` started here for a ticket. Kept in memory only. */
+/** The last `run <KEY>` or `test <KEY>` started here for a ticket. Kept in memory only. */
 export const MasonRunJob = z.object({
   jobId: z.string(),
   key: z.string(),
@@ -333,6 +380,10 @@ export const MasonRunJob = z.object({
   /** End of the output, redacted. */
   tail: z.string(),
   startedAt: z.string(),
+  /** Absent for a run. */
+  kind: z.literal('test').optional(),
+  /** The child a test checks. */
+  child: z.string().optional(),
 });
 export type MasonRunJob = z.infer<typeof MasonRunJob>;
 
@@ -410,6 +461,8 @@ export interface MasonCli {
   ticketCommand(cmd: 'close' | 'reopen' | 'resume' | 'restart', key: string): Promise<void>;
   /** `run <key>`. Can take long and cost money. */
   startRun(key: string): Promise<MasonRunHandle>;
+  /** `test <key> <cN> --json`: background like a run. `tail` is empty on success and Mason's sentence on a refusal. */
+  startTest(key: string, body: MasonTestBody): Promise<MasonRunHandle>;
   /** `translate --json`: a text explained in Russian. A new text costs one small model call. */
   translate(text: string): Promise<string>;
 }

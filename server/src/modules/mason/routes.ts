@@ -11,6 +11,7 @@ import {
   MasonPeek,
   MasonPrDecisionBody,
   MasonRuns,
+  MasonTestBody,
   MasonTicket,
   MasonTicketAction,
   MasonTranslateBody,
@@ -34,7 +35,8 @@ const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
  *   POST /mason/tickets/:key/pr-decision -> merge, finish or recheck a green PR; merge and finish then start `run` (paid)
  *   GET /mason/tickets/:key/peek -> MasonPeek (the Jira ticket, before it is started)
  *   POST /mason/tickets/:key/action -> start, archive, restore, continue or restart a ticket; start, continue and restart then `run` (paid)
- *   POST /mason/tickets/:key/cancel -> stop that run
+ *   POST /mason/tickets/:key/test -> start `test` of one child (paid): requests to the test environment
+ *   POST /mason/tickets/:key/cancel -> stop that run or test
  *   POST /mason/translate -> MasonTranslation: a text explained in Russian; needs the setting `translate_enabled` (paid once per text)
  */
 export default async function masonRoutes(appBase: FastifyInstance) {
@@ -109,6 +111,15 @@ export default async function masonRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       return actions.ticketAction(workspaceId, req.params.key, req.body, app.log);
+    },
+  );
+
+  app.post(
+    '/mason/tickets/:key/test',
+    { schema: { params: KeyParams, body: MasonTestBody, response: { 200: MasonDecisionResult } }, config: RATE_LIMIT },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return actions.test(workspaceId, req.params.key, req.body, app.log);
     },
   );
 

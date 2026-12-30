@@ -21,12 +21,13 @@ export function MasonRunPanel({ ticketKey, hide = [] }: { ticketKey?: string; hi
   return (
     <section aria-label={t("title")} style={s.bar}>
       {jobs.map((j) => {
-        const ending = j.state === "finished" ? ENDINGS.find((e) => j.tail.trimEnd().endsWith(`: ${e}`)) : undefined;
+        const test = j.kind === "test";
+        const ending = !test && j.state === "finished" ? ENDINGS.find((e) => j.tail.trimEnd().endsWith(`: ${e}`)) : undefined;
         const raw = j.tail && <pre style={s.tail}>{j.tail}</pre>;
         return (
           <div key={j.jobId} style={s.job}>
             <div style={s.row}>
-              <strong role="status">{t(`state.${j.state}`, { key: j.key })}</strong>
+              <strong role="status">{t(`${test ? "testState" : "state"}.${j.state}`, { key: j.key })}</strong>
               {j.exitCode !== null && j.exitCode !== 0 && <span style={s.note}>{t("exit", { code: j.exitCode })}</span>}
               {j.state === "running" && (
                 <Button size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(j.key)}>

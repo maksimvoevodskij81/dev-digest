@@ -86,6 +86,35 @@ d('mason routes (Testcontainers pg)', () => {
     }
   });
 
+  it('POST test: off, then started with the note, busy, cancelled', async () => {
+    const cli = new MockMasonCli();
+    const app = await appWith(cli);
+    const test = (payload: object) => app.inject({ method: 'POST', url: '/mason/tickets/ABC-1/test', payload });
+    try {
+      const off = await test({ child: 'c1' });
+      expect(off.json().error.code).toBe('MASON_WRITES_DISABLED');
+      expect(cli.writes).toEqual([]);
+      await app.inject({ method: 'PUT', url: '/settings', payload: { mason_writes_enabled: true } });
+      const started = await test({ child: 'c1', note: '  the second click ' });
+      expect(started.statusCode).toBe(200);
+      expect(started.json().job).toMatchObject({ key: 'ABC-1', kind: 'test', child: 'c1', state: 'running' });
+      expect(cli.writes).toEqual(['test ABC-1 c1 --note the second click']);
+      // one job per ticket
+      const second = await test({ child: 'c2' });
+      expect(second.statusCode).toBe(409);
+      expect(second.json().error.code).toBe('MASON_BUSY');
+      const runs = await app.inject({ method: 'GET', url: '/mason/runs' });
+      expect(runs.json().jobs).toMatchObject([{ kind: 'test', state: 'running' }]);
+      const cancelled = await app.inject({ method: 'POST', url: '/mason/tickets/ABC-1/cancel' });
+      expect(cancelled.json().jobs).toMatchObject([{ kind: 'test', state: 'cancelled' }]);
+      await new Promise((r) => setTimeout(r, 0));
+      expect((await test({ child: 'c2' })).statusCode).toBe(200);
+      expect(cli.writes).toEqual(['test ABC-1 c1 --note the second click', 'test ABC-1 c2']);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('MASON_NOT_INSTALLED -> 503 with only cliPath in details', async () => {
     const cli = new MockMasonCli({
       status: new MasonCliError('MASON_NOT_INSTALLED', 'not found', { cliPath: '/x/flow-engine' }),

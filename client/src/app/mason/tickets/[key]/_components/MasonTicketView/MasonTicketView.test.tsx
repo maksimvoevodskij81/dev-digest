@@ -12,7 +12,7 @@ vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/components/mason-ticket-actions", () => ({ TicketActions: () => null }));
-vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q, useMasonBoard: () => ({ data: { tickets: [{ key: "ABC-1", title: "The Jira title" }], skipped: [] } }) }));
+vi.mock("@/lib/hooks/mason", () => ({ useMasonTicket: () => h.q, useMasonRuns: () => ({ data: { writesEnabled: true, jobs: [] } }), useTestMason: () => ({ mutate: vi.fn(), isPending: false, isError: false }), useMasonBoard: () => ({ data: { tickets: [{ key: "ABC-1", title: "The Jira title" }], skipped: [] } }) }));
 vi.mock("@/components/mason-decision", async () => ({ MasonButtonsOffNote: () => null, MasonDecisionBar: () => null, MasonRunPanel: () => null, useMasonLabel: (await import("@/components/mason-decision/useMasonLabel")).useMasonLabel, ItemText: (await import("@/components/mason-decision/ItemText")).ItemText }));
 
 import { MasonTicketView } from "./MasonTicketView";
@@ -95,6 +95,19 @@ describe("MasonTicketView", () => {
     expect(screen.queryByRole("button", { name: /approve|run|reject/i })).toBeNull();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Refresh", "Copy command"]);
     expect(screen.getByRole("link", { name: "Back to the board" })).toHaveAttribute("href", "/mason");
+  });
+
+  it("adds a Test section only for a child that has `test`", () => {
+    setup();
+    // an engine without `test` changes nothing
+    expect(screen.queryByRole("region", { name: /^Test/ })).toBeNull();
+    cleanup();
+    h.q = { ...base, data: { ...TICKET, children: [{ ...TICKET.children[0]!, test: { available: true } }, TICKET.children[1]!] } };
+    setup();
+    // two children: the title says which one is tested
+    const section = screen.getByRole("region", { name: "Test: org/api (c1)" });
+    expect(within(section).getByRole("button", { name: "Test on TST" })).toBeInTheDocument();
+    expect(screen.getAllByRole("region", { name: /^Test/ })).toHaveLength(1);
   });
 
   it("says calmly that Mason works, and keeps the other warnings", () => {

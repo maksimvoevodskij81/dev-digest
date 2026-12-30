@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { MasonDecision, MasonDecisionResult, MasonPrDecisionBody, MasonRunHandle, MasonRunJob, MasonRuns, MasonTicket, MasonTicketAction } from '@devdigest/shared/contracts/mason.js';
+import type { MasonDecision, MasonDecisionResult, MasonPrDecisionBody, MasonRunHandle, MasonRunJob, MasonRuns, MasonTestBody, MasonTicket, MasonTicketAction } from '@devdigest/shared/contracts/mason.js';
 import type { Container } from '../../platform/container.js';
 import { AppError, ValidationError } from '../../platform/errors.js';
 import { MasonCliError } from '../../platform/mason-errors.js';
@@ -25,7 +25,7 @@ const choiceOf = (d: MasonDecision) => (d.reject ? 'reject' : d.noDevdigest ? 'a
 
 const closesTicket = (ticket: MasonTicket) => ticket.traps.some((trap) => trap.code === 'RUN_CLOSES_TICKET');
 
-/** The only writes of the cockpit: decide one open item, or add, archive, restore or restart a ticket. At most one of them per ticket. */
+/** The only writes of the cockpit: decide one open item, add, archive, restore or restart a ticket, or test a child. At most one of them per ticket. */
 export class MasonActions {
   /** Tickets with a decision or a run in progress. */
   private readonly busy = new Set<string>();
@@ -79,6 +79,12 @@ export class MasonActions {
       if (out.pending === true) return { job: null, notStarted: 'merge_pending' };
       return this.runAfter(key, false, log);
     });
+  }
+
+  /** Requests to the test environment. Changes no ticket; the result is read with `explain` when the job ends. */
+  async test(workspaceId: string, key: string, body: MasonTestBody, log?: AuditLog): Promise<MasonDecisionResult> {
+    await this.requireWrites(workspaceId);
+    return this.exclusive(key, async () => ({ job: await this.start(key, log, body), notStarted: null }));
   }
 
   /** Add, archive, restore, continue (= restore) or start over. `start`, `continue` and `restart` go on with a paid run. */
@@ -162,10 +168,14 @@ export class MasonActions {
     if (closesTicket(ticket) && !d.confirmClose) throw new ValidationError('This run may close the ticket: confirm it first');
   }
 
-  private async start(key: string, log?: AuditLog): Promise<MasonRunJob> {
-    const handle = await this.audited(log, { key, action: 'run' }, () => this.container.masonCli.startRun(key));
+  /** A run, or with `test` the checks of that child. */
+  private async start(key: string, log?: AuditLog, test?: MasonTestBody): Promise<MasonRunJob> {
+    const action = test ? 'test' : 'run';
+    const handle = await this.audited(log, { key, action }, () =>
+      test ? this.container.masonCli.startTest(key, test) : this.container.masonCli.startRun(key),
+    );
     const job: Job = {
-      view: { jobId: randomUUID(), key, state: 'running', exitCode: null, tail: '', startedAt: new Date(this.now()).toISOString() },
+      view: { jobId: randomUUID(), key, state: 'running', exitCode: null, tail: '', startedAt: new Date(this.now()).toISOString(), ...(test && { kind: 'test' as const, child: test.child }) },
       handle,
       endedAt: null,
     };
@@ -176,7 +186,7 @@ export class MasonActions {
       job.endedAt = this.now();
       this.busy.delete(key);
       this.service.forget();
-      log?.info({ key, action: 'run', state: job.view.state, exitCode }, 'mason: write command ended');
+      log?.info({ key, action, state: job.view.state, exitCode }, 'mason: write command ended');
     });
     return { ...job.view };
   }
@@ -185,7 +195,8 @@ export class MasonActions {
   private async audited<T>(log: AuditLog | undefined, line: { key: string; item?: string; action: string }, run: () => Promise<T>): Promise<T> {
     try {
       const value = await run();
-      log?.info({ ...line, ok: true, ...(line.action !== 'run' && { exitCode: 0 }) }, 'mason: write command');
+      // a run or a test has only started here: no exit code yet
+      log?.info({ ...line, ok: true, ...(line.action !== 'run' && line.action !== 'test' && { exitCode: 0 }) }, 'mason: write command');
       return value;
     } catch (err) {
       const { exitCode } = ((err as AppError).details ?? {}) as { exitCode?: number };
