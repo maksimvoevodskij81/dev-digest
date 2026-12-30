@@ -9,14 +9,13 @@ import { Button, SectionLabel } from "@devdigest/ui";
 import type { DiscussionComment, DiscussionThread } from "@devdigest/shared/contracts/pr-discussion.js";
 import { usePrDiscussion } from "@/lib/hooks/external-findings";
 import { safeCommentUrl } from "@/lib/external-findings";
+import { CommentBody } from "./_components/CommentBody";
 import { WhatMatters } from "./_components/WhatMatters";
-import { preview, splitThreads } from "./helpers";
+import { splitThreads } from "./helpers";
 import { s } from "./styles";
 
 function CommentText({ c, label }: { c: DiscussionComment; label?: string }) {
   const t = useTranslations("externalFindings");
-  const [open, setOpen] = React.useState(false);
-  const { text, hidden } = preview(c);
   const url = safeCommentUrl(c.html_url);
   return (
     <div>
@@ -31,13 +30,7 @@ function CommentText({ c, label }: { c: DiscussionComment; label?: string }) {
           </a>
         )}
       </div>
-      {/* Foreign text: plain text only, never markdown or HTML. */}
-      <div style={s.text}>{open ? c.body : text}</div>
-      {hidden > 0 && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={s.more}>
-          {open ? t("discussion.showLess") : t("discussion.showRest", { count: hidden })}
-        </button>
-      )}
+      <CommentBody body={c.body} is_person={c.is_person} />
     </div>
   );
 }

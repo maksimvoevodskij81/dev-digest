@@ -63,13 +63,4 @@ export const s = {
     overflowWrap: "anywhere",
   } satisfies CSSProperties,
   link: { fontSize: 12, color: "var(--accent, var(--text-secondary))" } satisfies CSSProperties,
-  more: {
-    padding: 0,
-    border: "none",
-    background: "none",
-    font: "inherit",
-    fontSize: 12,
-    cursor: "pointer",
-    color: "var(--accent, var(--text-secondary))",
-  } satisfies CSSProperties,
 };

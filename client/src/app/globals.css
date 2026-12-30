@@ -44,10 +44,27 @@
   background: var(--bg-hover);
   overflow-x: auto;
 }
+/* The primitive styles inline code with a style attribute, so a block needs !important. */
 .dd-md pre code {
-  padding: 0;
-  background: transparent;
+  padding: 0 !important;
+  background: transparent !important;
 }
+.dd-md table {
+  display: block;
+  overflow-x: auto;
+  margin: 0 0 10px;
+  border-collapse: collapse;
+}
+.dd-md th,
+.dd-md td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.dd-md th { color: var(--text-primary); font-weight: 600; }
+/* GitHub keeps single line breaks in comments, plain Markdown joins the lines. */
+.dd-comment .dd-md p { white-space: pre-line; }
 .dd-md blockquote {
   margin: 0 0 10px;
   padding-left: 10px;
