@@ -134,6 +134,9 @@ describe('mason contract', () => {
     // Expect: an item without `decision` (old engine) and one with it both pass.
     expect(MasonTicket.safeParse({ ...explain(), open: [open] }).success).toBe(true);
     expect(MasonTicket.safeParse({ ...explain(), open: [{ ...open, decision }] }).success).toBe(true);
+    // Expect: the optional improvements of a newer engine reach the page.
+    const suggest = [{ problem: 'p', now: 'n', after: 'a', ref: 'src/a.ts:1', request: 'r' }];
+    expect(MasonTicket.parse({ ...explain(), open: [{ ...open, decision: { ...decision, suggest } }] }).open[0]!.decision!.suggest).toEqual(suggest);
     // Expect: a decision with a missing field is not accepted half way.
     expect(MasonTicket.safeParse({ ...explain(), open: [{ ...open, decision: { child: 'c1' } }] }).success).toBe(false);
   });

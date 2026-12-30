@@ -127,6 +127,15 @@
     "paid": "This also runs the ticket at once. The run can cost money.",
     "answers": "Answers to your questions",
     "refs": "Places in the code",
+    "suggest": {
+      "title": "Mason can improve this (optional)",
+      "hint": "You can merge without it.",
+      "now": "Now:",
+      "after": "After:",
+      "use": "Use this request",
+      "used": "In your request",
+      "noRoom": "Your request is too long to add this one."
+    },
     "failed": "Not done: {message}",
     "noDash": "Start with a word, not with a dash.",
     "hint": {
