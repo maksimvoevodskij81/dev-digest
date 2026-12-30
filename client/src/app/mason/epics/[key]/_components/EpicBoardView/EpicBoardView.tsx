@@ -8,7 +8,7 @@ import { MasonErrorState } from "@/components/mason-error-state";
 import { MasonRefreshBar } from "@/components/mason-refresh-bar";
 import { ApiError } from "@/lib/api";
 import { useMasonEpicBoard } from "@/lib/hooks/mason";
-import { formatUsd, formatWhen, jiraIssueUrl } from "@/lib/mason";
+import { formatUsage, formatWhen, jiraIssueUrl } from "@/lib/mason";
 import { EpicCard } from "./_components/EpicCard";
 import { s } from "./styles";
 
@@ -59,8 +59,8 @@ export function EpicBoardView({ epicKey }: { epicKey: string }) {
                 {[
                   t("header.merged", { merged: board.totals.merged, total: board.totals.tickets }),
                   board.totals.costUnknown.length > 0
-                    ? t("header.costUnknownFor", { cost: formatUsd(board.totals.costUsd), keys: board.totals.costUnknown.join(", ") })
-                    : t("header.cost", { cost: formatUsd(board.totals.costUsd) }),
+                    ? t("header.costUnknownFor", { cost: formatUsage(board.totals.costUsd), keys: board.totals.costUnknown.join(", ") })
+                    : t("header.cost", { cost: formatUsage(board.totals.costUsd) }),
                   board.epic.stage && t("header.stage", { stage: board.epic.stage }),
                   board.epic.running && t("header.running"),
                   board.childrenAsOf && t("header.ticketsRead", { time: formatWhen(board.childrenAsOf) }),

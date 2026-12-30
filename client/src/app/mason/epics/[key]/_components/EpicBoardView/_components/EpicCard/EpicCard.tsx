@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
 import type { MasonEpicBoard } from "@devdigest/shared/contracts/mason";
 import { safeCommentUrl } from "@/lib/external-findings";
-import { formatUsd, formatWhen, jiraIssueUrl } from "@/lib/mason";
+import { formatUsage, formatWhen, jiraIssueUrl } from "@/lib/mason";
 import { s } from "./styles";
 
 type Card = MasonEpicBoard["cards"][number];
@@ -34,7 +34,7 @@ export function EpicCard({ card, jiraBase }: { card: Card; jiraBase: string | nu
   const why = WHYS.includes(card.why) ? t(`why.${card.why}`) : t("why.unknown", { why: card.why });
   const attention = ATTENTION.includes(card.column);
   // Cost 0 on a ticket that has not started says nothing; an unknown cost always says so.
-  const cost = card.costUsd === null ? t("card.costUnknown") : card.costUsd === 0 && !started ? null : formatUsd(card.costUsd);
+  const cost = card.costUsd === null ? t("card.costUnknown") : card.costUsd === 0 && !started ? null : formatUsage(card.costUsd);
   const facts = [
     card.type,
     card.repos.length ? card.repos.join(", ") : t("card.noRepos"),
