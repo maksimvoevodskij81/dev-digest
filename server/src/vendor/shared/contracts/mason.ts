@@ -111,6 +111,8 @@ export const MasonPrDecision = z.object({
   ask: z.string(),
   open: z.array(z.string()),
   fixed: z.array(z.string()),
+  /** Optional improvements with a ready phrase for "finish"; they never block a merge. New engines only. */
+  suggest: z.array(z.object({ problem: z.string(), now: z.string(), after: z.string(), ref: z.string(), request: z.string() })).optional(),
   recheck: z.array(z.object({ question: z.string(), answer: z.string(), refs: z.array(z.string()) })),
   /** Where the approval of a colleague stands; a merge needs it. `state`: needed | waiting (the owner sent it to review) | changes | approved. New engines only. */
   approval: z.object({ state: z.string(), by: z.array(z.string()), said: z.string().optional() }).optional(),

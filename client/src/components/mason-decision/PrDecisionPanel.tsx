@@ -55,6 +55,11 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
     decision.ask && t("askText", { ask: decision.ask }),
     risky && [riskLine, ...decision.open.map((r) => `- ${r}`)].join("\n"),
   ].filter(Boolean).join("\n");
+  // a request joins the text that is already there, so two can go in one paid run; it sends nothing
+  const withRequest = (request: string) => {
+    const now = text("finish").trim();
+    return now.includes(request) ? now : [now, request].filter(Boolean).join(" ");
+  };
   const dash = (v: string) => v.trim().startsWith("-");
   const kind = (a: string) => (primary === a ? "primary" : "secondary");
 
@@ -153,6 +158,44 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
         )}
         <Translate text={advice} />
       </div>
+
+      {!!decision.suggest?.length && (
+        <section aria-label={t("suggest.title")} style={s.bar}>
+          <div style={s.row}>
+            <strong style={s.label}>{t("suggest.title")}</strong>
+            <span style={s.note}>{t("suggest.hint")}</span>
+          </div>
+          {decision.suggest.map((x, i) => {
+            const used = open === "finish" && text("finish").includes(x.request);
+            const fits = withRequest(x.request).length <= MASON_PR_TEXT_MAX;
+            return (
+              <div key={i} style={s.answer}>
+                <strong id={`${id}-s${i}`}>{x.problem}</strong>
+                <div><span style={s.note}>{t("suggest.now")}</span> {x.now}</div>
+                <div><span style={s.note}>{t("suggest.after")}</span> {x.after}</div>
+                <div style={s.note}>{code(x.ref)}</div>
+                <div style={s.row}>
+                  {canWrite && (
+                    <Button
+                      icon={used ? "Check" : undefined}
+                      disabled={off || used || !fits}
+                      aria-describedby={`${id}-s${i}`}
+                      onClick={() => {
+                        setTyped({ ...typed, finish: withRequest(x.request) });
+                        setOpen("finish");
+                      }}
+                    >
+                      {t(used ? "suggest.used" : "suggest.use")}
+                    </Button>
+                  )}
+                  {canWrite && !used && !fits && <span style={s.note}>{t("suggest.noRoom")}</span>}
+                  <Translate text={[x.problem, `${t("suggest.now")} ${x.now}`, `${t("suggest.after")} ${x.after}`].join("\n")} />
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {canWrite && (
         <div style={s.bar}>

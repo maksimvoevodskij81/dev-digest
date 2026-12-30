@@ -123,6 +123,51 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 const approval = (state: string, over: object = {}) => ({ state, by: ["anna"], ...over });
 const sent = () => (h.pr.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
 
+describe("Mason's optional improvements", () => {
+  const idea = (over: object = {}) => ({ problem: "A second click saves twice.", now: "Two clicks save two rows.", after: "The second click changes nothing.", ref: "src/a.ts:4", request: "Save only once.", ...over });
+  const field = () => screen.getByLabelText("What must change?") as HTMLTextAreaElement;
+  const uses = () => screen.getAllByRole("button", { name: "Use this request" }) as HTMLButtonElement[];
+
+  it("puts both requests in one text, and sends only when the owner says so", () => {
+    prBar(decision({ approval: approval("approved"), suggest: [idea(), idea({ problem: "Old rows stay.", request: "Delete old rows." })] }));
+    fireEvent.click(uses()[0]!);
+    // expected: the window for changes opens with the ready text, nothing is sent
+    expect(field().value).toBe("Save only once.");
+    expect(sent()).toEqual([]);
+    fireEvent.click(uses()[0]!);
+    // expected: the second one joins the first
+    expect(field().value).toBe("Save only once. Delete old rows.");
+    // expected: a used one cannot be added twice
+    expect((screen.getAllByRole("button", { name: "In your request" }) as HTMLButtonElement[]).map((b) => b.disabled)).toEqual([true, true]);
+    // expected: an improvement never closes Merge
+    expect((screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement).disabled).toBe(false);
+    click("Send to Mason");
+    expect(sent()).toEqual([{ action: "finish", child: "c1", sha: SHA, text: "Save only once. Delete old rows." }]);
+  });
+
+  it("keeps what the owner typed, and says when a request does not fit", () => {
+    prBar(decision({ suggest: [idea()] }));
+    click("Request changes");
+    fireEvent.change(field(), { target: { value: "Rename the button." } });
+    fireEvent.click(uses()[0]!);
+    // expected: the own words stay in front
+    expect(field().value).toBe("Rename the button. Save only once.");
+    fireEvent.change(field(), { target: { value: "x".repeat(495) } });
+    // expected: a text over the limit is not made, the page says why
+    expect(uses()[0]!.disabled).toBe(true);
+    expect(screen.getByText(/too long to add/)).toBeTruthy();
+  });
+
+  it("shows no block for an old engine or an empty list", () => {
+    prBar(decision({ suggest: [] }));
+    // expected: nothing to improve, nothing on the page
+    expect(screen.queryByText(/Mason can improve/)).toBeNull();
+    cleanup();
+    prBar();
+    expect(screen.queryByText(/Mason can improve/)).toBeNull();
+  });
+});
+
 describe("while Mason works on the ticket", () => {
   it("says it runs instead of a warning, and takes no decision", () => {
     h.traps = [{ code: "LOCKED", say: "Another flow-engine process is working" }];
