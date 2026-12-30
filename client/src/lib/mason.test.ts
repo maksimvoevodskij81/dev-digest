@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { MasonBoardItem } from "@devdigest/shared/contracts/mason";
 import { ApiError } from "@/lib/api";
-import { filterBoard, formatDuration, formatUsd, formatWhen, jiraIssueUrl, masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
+import { filterBoard, formatDuration, formatUsd, formatWhen, inReview, jiraIssueUrl,masonErrorKind, needsOwner, parseTicketKey, sortBoard, splitBoard, totalTokens } from "./mason";
 
 const tok = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
 function item(key: string, openItems = 0, park: string | null = null): MasonBoardItem {
@@ -9,6 +9,13 @@ function item(key: string, openItems = 0, park: string | null = null): MasonBoar
 }
 
 describe("mason helpers", () => {
+  it("a PR sent to review comes back when a colleague wrote something that may need work", () => {
+    const open = (...verdicts: string[]) => ({ decision: { approval: { state: "waiting", by: [] }, comments: verdicts.map((verdict) => ({ verdict })) } }) as never;
+    expect(inReview(open())).toBe(true);
+    expect(inReview(open("false_positive"))).toBe(true);
+    expect(inReview(open("false_positive", "unclear"))).toBe(false);
+  });
+
   it("needsOwner is true for open items or a park reason", () => {
     // open items or parked -> needs the owner; neither -> does not
     expect(needsOwner(item("A-1", 1))).toBe(true);

@@ -163,6 +163,13 @@
       "used": "In your request",
       "noRoom": "Your request is too long to add this one."
     },
+    "comments": {
+      "title": "What colleagues wrote",
+      "real": "Mason agrees: {why}",
+      "false_positive": "Mason thinks this is not a problem: {why}",
+      "unclear": "Mason is not sure: {why}",
+      "link": "Open on GitHub"
+    },
     "failed": "Not done: {message}",
     "noDash": "Start with a word, not with a dash.",
     "hint": {
