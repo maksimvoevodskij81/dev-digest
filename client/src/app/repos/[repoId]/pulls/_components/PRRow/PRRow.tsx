@@ -36,7 +36,7 @@ export function PRRow({ pr, repoId }: { pr: PrMetaWithCost; repoId: string }) {
       </div>
       <div style={s.authorCell}>
         <Avatar name={pr.author} size={18} />
-        {pr.author}
+        <span style={s.authorName} title={pr.author}>{pr.author}</span>
       </div>
       <div>
         <Badge

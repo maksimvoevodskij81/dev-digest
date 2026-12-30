@@ -96,39 +96,41 @@ export default function PullsPage() {
           onRefresh={() => refresh.mutate(repoId)}
           refreshing={refresh.isPending}
         />
-        <div style={s.headRow}>
-          {COLUMN_KEYS.map((key, i) => (
-            <div key={key} style={s.headCell(i === COLUMN_KEYS.length - 1)}>
-              {t(`list.columns.${key}`)}
-            </div>
-          ))}
-        </div>
-
-        {isLoading ? (
-          <div style={s.loadingStack}>
-            {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
-              <Skeleton key={i} height={28} />
+        <div style={s.tableScroll}>
+          <div style={s.headRow}>
+            {COLUMN_KEYS.map((key, i) => (
+              <div key={key} style={s.headCell(i === COLUMN_KEYS.length - 1)}>
+                {t(`list.columns.${key}`)}
+              </div>
             ))}
           </div>
-        ) : isError ? (
-          <ErrorState
-            title={t("list.errorTitle")}
-            body={error instanceof ApiError ? error.message : t("list.errorBody")}
-            onRetry={() => refetch()}
-          />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon="GitPullRequest"
-            title={t("list.emptyTitle")}
-            body={
-              status === "all"
-                ? t("list.emptyAllBody")
-                : t("list.emptyStatusBody", { status })
-            }
-          />
-        ) : (
-          filtered.map((pr) => <PRRow key={pr.number} pr={pr} repoId={repoId} />)
-        )}
+
+          {isLoading ? (
+            <div style={s.loadingStack}>
+              {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
+                <Skeleton key={i} height={28} />
+              ))}
+            </div>
+          ) : isError ? (
+            <ErrorState
+              title={t("list.errorTitle")}
+              body={error instanceof ApiError ? error.message : t("list.errorBody")}
+              onRetry={() => refetch()}
+            />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              icon="GitPullRequest"
+              title={t("list.emptyTitle")}
+              body={
+                status === "all"
+                  ? t("list.emptyAllBody")
+                  : t("list.emptyStatusBody", { status })
+              }
+            />
+          ) : (
+            filtered.map((pr) => <PRRow key={pr.number} pr={pr} repoId={repoId} />)
+          )}
+        </div>
       </div>
     </AppShell>
   );

@@ -22,16 +22,18 @@ const PRICING: Record<string, Price> = {
   'gpt-4o': { in: 2.5, out: 10.0 },
   'gpt-4o-mini': { in: 0.15, out: 0.6 },
   'text-embedding-3-small': { in: 0.02, out: 0 },
-  // Anthropic, first-party API list prices (claude-api reference, cached 2026-11-03).
+  // Anthropic, first-party API list prices (claude-api reference, cached 2026-12-10).
   // Exact ids only - never date-suffixed variants.
   'claude-fable-5-2': { in: 8.0, out: 40.0 },
   'claude-fable-5-1': { in: 10.0, out: 50.0 },
   'claude-fable-5': { in: 10.0, out: 50.0 },
+  'claude-opus-5-6': { in: 4.0, out: 20.0 },
   'claude-opus-5-5': { in: 4.0, out: 20.0 },
   'claude-opus-5': { in: 5.0, out: 25.0 },
   'claude-opus-4-8': { in: 5.0, out: 25.0 },
   'claude-opus-4-7': { in: 5.0, out: 25.0 },
   'claude-opus-4-6': { in: 5.0, out: 25.0 },
+  'claude-sonnet-5-6': { in: 2.0, out: 10.0 },
   'claude-sonnet-5-5': { in: 2.0, out: 10.0 },
   'claude-sonnet-5': { in: 2.0, out: 10.0 },
   'claude-sonnet-4-6': { in: 3.0, out: 15.0 },
