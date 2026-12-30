@@ -10,6 +10,7 @@
     "graph": "graph"
   },
   "callerCount": "{count} callers",
+  "tests": "In tests ({count})",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
   "graph": {
     "empty": "No downstream callers to graph.",
