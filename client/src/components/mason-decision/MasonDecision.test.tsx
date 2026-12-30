@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { MasonRunJob } from "@devdigest/shared/contracts/mason";
 import masonCommon from "../../../messages/en/masonCommon.json";
 
-const h = vi.hoisted(() => ({ open: [] as object[], pr: {} as Record<string, unknown>, prHook: (_: string) => {}, traps: [] as object[], runs: {} as object, decide: {} as Record<string, unknown>, cancel: vi.fn(), error: vi.fn(), notStarted: (_: string) => {} }));
+const h = vi.hoisted(() => ({ open: [] as object[], pr: {} as Record<string, unknown>, prHook: (_: string) => {}, traps: [] as object[], runs: {} as object, decide: {} as Record<string, unknown>, cancel: vi.fn(), error: vi.fn(), success: vi.fn(), notStarted: (_: string) => {} }));
 vi.mock("@/lib/hooks/mason", () => ({
   useMasonTicket: () => ({ data: { traps: h.traps, next: null, open: h.open } }),
   usePrDecisionMason: (_key: string, onNotStarted: (why: string) => void) => {
@@ -19,7 +19,7 @@ vi.mock("@/lib/hooks/mason", () => ({
   useRefreshWhenRunEnds: () => {},
   useCancelMasonRun: () => ({ mutate: h.cancel, isPending: false }),
 }));
-vi.mock("@/lib/toast", () => ({ notify: { error: h.error } }));
+vi.mock("@/lib/toast", () => ({ notify: { error: h.error, success: h.success } }));
 
 import { prStep } from "./helpers";
 import { MasonDecisionBar, MasonRunPanel } from "./index";
@@ -170,6 +170,21 @@ describe("PrDecisionPanel", () => {
     click("Copy");
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith(text);
+    vi.unstubAllGlobals();
+  });
+
+  it("while it waits, one click copies the review request; a blocked clipboard opens the text", async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("blocked"));
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    prBar(decision({ approval: approval("waiting") }));
+    click("Copy review request");
+    // expected: copied at once, said in a message, no window
+    await vi.waitFor(() => expect(h.success).toHaveBeenCalledWith("Review request copied. Paste it in Teams."));
+    expect(writeText).toHaveBeenCalledWith("Hi! Please review PR #12 (ABC-1): https://example.test/pr/12");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    click("Copy review request");
+    // expected: the text can still be taken by hand
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 

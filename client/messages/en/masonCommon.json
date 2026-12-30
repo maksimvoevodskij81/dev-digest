@@ -142,7 +142,7 @@
     },
     "now": {
       "review": "Read the PR, then send it to review. Merge opens after a colleague approves it.",
-      "waiting": "You do not need to do anything now. Merge opens after the approval.",
+      "waiting": "Merge opens after the approval. To remind a colleague, copy the review request and paste it in Teams.",
       "changes": "Tell Mason what to change. After that the PR needs a new approval.",
       "merge": "You can merge now. A window asks you once more."
     },
@@ -160,9 +160,10 @@
     "mergeTitle": "Are you sure you want to merge PR #{number}?",
     "mergeBody": "Commit {sha} goes into main. You cannot undo this here.",
     "message": "Hi! Please review PR #{number} ({key}): {url}",
-    "messageTitle": "Message for your colleague",
+    "messageTitle": "Review request for your colleague",
     "messageHint": "The PR waits for a review now. Copy this text and send it in Teams.",
-    "copyMessage": "Copy message",
+    "copyRequest": "Copy review request",
+    "requestCopied": "Review request copied. Paste it in Teams.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "The browser did not allow it. Select the text and copy it by hand.",
