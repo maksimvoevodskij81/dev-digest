@@ -38,8 +38,9 @@ export function needsOwner(item: Pick<MasonBoardItem, "openItems" | "park" | "re
   return (item.openItems > 0 && !item.reviewBy) || item.park !== null;
 }
 
-/** The owner sent this PR to review: it waits for his colleagues, not for him. */
-export const inReview = (o: MasonTicket["open"][number]): boolean => o.decision?.approval?.state === "waiting";
+/** The owner sent this PR to review: it waits for his colleagues, not for him, until one of them writes something that may need work. */
+export const inReview = (o: MasonTicket["open"][number]): boolean =>
+  o.decision?.approval?.state === "waiting" && !o.decision.comments?.some((c) => c.verdict !== "false_positive");
 
 /** Needs-owner tickets first, then by key. Does not mutate the input. */
 export function sortBoard(tickets: MasonBoardItem[]): MasonBoardItem[] {
