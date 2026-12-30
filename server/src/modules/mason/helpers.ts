@@ -80,8 +80,12 @@ export function mergeInbox(
   tickets: Map<string, MasonTicket>,
 ): MasonInboxItem[] {
   const openOf = (item: MasonInboxListItem) => tickets.get(item.ticket)?.open.find((o) => o.id === item.id);
-  // a PR the owner sent to review waits for his colleagues, not for him
-  const merged = list.filter((item) => openOf(item)?.decision?.approval?.state !== 'waiting').map((item): MasonInboxItem => {
+  // a PR the owner sent to review waits for his colleagues, not for him, until one of them writes something that may need work
+  const needsOwner = (item: MasonInboxListItem) => {
+    const d = openOf(item)?.decision;
+    return d?.approval?.state !== 'waiting' || !!d.comments?.some((c) => c.verdict !== 'false_positive');
+  };
+  const merged = list.filter(needsOwner).map((item): MasonInboxItem => {
     const open = openOf(item);
     return {
       ...item,
