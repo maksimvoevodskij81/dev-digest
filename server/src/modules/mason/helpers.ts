@@ -88,6 +88,7 @@ export function mergeInbox(
       files: open?.files ?? [],
       choices: open?.choices ?? [],
       depth: open?.depth ?? 'short',
+      ...(open?.cause !== undefined && { cause: open.cause }),
     };
   });
   return merged.sort((a, b) => {

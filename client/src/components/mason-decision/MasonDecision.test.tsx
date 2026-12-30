@@ -4,9 +4,9 @@ import { NextIntlClientProvider } from "next-intl";
 import type { MasonRunJob } from "@devdigest/shared/contracts/mason";
 import masonCommon from "../../../messages/en/masonCommon.json";
 
-const h = vi.hoisted(() => ({ open: [] as object[], pr: {} as Record<string, unknown>, prHook: (_: string) => {}, traps: [] as object[], runs: {} as object, decide: {} as Record<string, unknown>, cancel: vi.fn(), error: vi.fn(), success: vi.fn(), notStarted: (_: string) => {} }));
+const h = vi.hoisted(() => ({ decided: [] as string[], byEngine: [] as { id: string }[], open: [] as object[],pr: {} as Record<string, unknown>, prHook: (_: string) => {}, traps: [] as object[], runs: {} as object, decide: {} as Record<string, unknown>, cancel: vi.fn(), error: vi.fn(), success: vi.fn(), notStarted: (_: string) => {} }));
 vi.mock("@/lib/hooks/mason", () => ({
-  useMasonTicket: () => ({ data: { traps: h.traps, next: null, open: h.open } }),
+  useMasonTicket: () => ({ data: { traps: h.traps, next: null, open: h.open, decidedNotHandled: h.decided, engineDecided: h.byEngine } }),
   usePrDecisionMason: (_key: string, onNotStarted: (why: string) => void) => {
     h.prHook = onNotStarted;
     return h.pr;
@@ -21,7 +21,7 @@ vi.mock("@/lib/hooks/mason", () => ({
 }));
 vi.mock("@/lib/toast", () => ({ notify: { error: h.error, success: h.success } }));
 
-import { prStep } from "./helpers";
+import { headingKind, prStep } from "./helpers";
 import { MasonDecisionBar, MasonRunPanel } from "./index";
 
 const translated = vi.hoisted(() => new Set<string>());
@@ -35,6 +35,8 @@ const bar = (choices = ["approve", "reject"]) => show(<MasonDecisionBar ticketKe
 beforeEach(() => {
   h.traps = [];
   h.open = [];
+  h.decided = [];
+  h.byEngine = [];
   h.pr = { mutate: vi.fn(), isPending: false, isError: false };
   h.runs = { writesEnabled: true, jobs: [] };
   h.decide = { mutate: vi.fn(), isPending: false };
@@ -93,11 +95,59 @@ describe("MasonDecisionBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop the ticket: ABC-1-2" }));
     expect((h.decide.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].reject)).toEqual([false, true]);
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Try again", "Stop the ticket"]);
-    expect(screen.getByText(/Stop parks the ticket.*can cost money/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop the ticket: ABC-1-2" })).toHaveAccessibleDescription(/Parks the ticket/);
+    expect(screen.getByText(/can cost money/)).toBeTruthy();
     cleanup();
     // any other kind keeps its words
     bar();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Approve", "Reject"]);
+  });
+
+  const gate = (cause?: string, choices = ["approve", "reject"]) => show(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-2", kind: "gate_red", title: "Gate", choices, cause }} />);
+  const names = () => screen.getAllByRole("button").map((b) => b.textContent);
+  const decisions = () => (h.decide.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => [c[0].reject, c[0].noDevdigest === true]);
+
+  it("a PR that DevDigest did not check: three buttons, going on without it is the main one", () => {
+    gate("devdigest_sync", ["approve", "approve-no-devdigest", "reject"]);
+    expect(names()).toEqual(["Check again", "Go on without DevDigest", "Stop work on this PR"]);
+    const skip = screen.getByRole("button", { name: "Go on without DevDigest: ABC-1-2" });
+    expect(skip).toHaveAccessibleDescription("The GitHub checks and your colleagues decide. Nothing is merged.");
+    expect(screen.getByText(/Your API key pays for it/)).toBeTruthy();
+    for (const b of screen.getAllByRole("button")) fireEvent.click(b);
+    expect(decisions()).toEqual([[false, false], [false, true], [true, false]]);
+    // a button now, so no terminal command for it
+    expect(screen.queryByText(/--no-devdigest/)).toBeNull();
+  });
+
+  it("a red PR has two buttons, a closed one only Got it", () => {
+    gate("ci_red");
+    expect(names()).toEqual(["Check again", "Stop work on this PR"]);
+    expect(screen.getByText("Mason reads the GitHub checks again.")).toBeTruthy();
+    cleanup();
+    gate("pr_closed");
+    expect(names()).toEqual(["Got it"]);
+    fireEvent.click(screen.getByRole("button", { name: "Got it: ABC-1-2" }));
+    expect(decisions()).toEqual([[false, false]]);
+  });
+
+  it("says a PR is red only when a GitHub check is", () => {
+    const of = (cause?: string) => masonCommon.kind[headingKind({ kind: "gate_red", cause }) as keyof typeof masonCommon.kind];
+    expect(["ci_red", "devdigest_down", "devdigest_critical", "head_changed", undefined].map(of)).toEqual([
+      "The PR is red", "DevDigest did not check this PR", "DevDigest found a problem", "Mason needs a decision on this PR", "Mason needs a decision on this PR",
+    ]);
+  });
+
+  it("hides decided-but-not-applied only when the engine decided all of it", () => {
+    h.traps = [{ code: "RUN_TO_APPLY", say: "Decided but not applied yet" }];
+    h.decided = ["ABC-1-1"];
+    h.byEngine = [{ id: "ABC-1-1" }];
+    bar();
+    expect(screen.queryByText(/Decided but not applied/)).toBeNull();
+    cleanup();
+    // one of them a person decided
+    h.decided = ["ABC-1-1", "ABC-1-3"];
+    bar();
+    expect(screen.getByText(/Decided but not applied/)).toBeTruthy();
   });
 
   it("says when the decision is saved but no run was started", () => {

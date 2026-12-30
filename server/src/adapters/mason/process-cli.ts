@@ -160,11 +160,12 @@ export class ProcessMasonCli implements MasonCli {
     return this.interpret(cmd, res);
   }
 
-  async decide(itemId: string, reject: boolean): Promise<void> {
+  async decide(itemId: string, reject: boolean, noDevdigest = false): Promise<void> {
     if (!MASON_ITEM_ID_RE.test(itemId) || itemId.startsWith('-')) throw new ValidationError('Invalid item id');
     this.refuseDryRun();
     const env = await this.prepare();
-    const res = await this.run(['approve', itemId, ...(reject ? ['--reject'] : [])], env, { timeoutMs: this.decideTimeoutMs });
+    const flags = [...(reject ? ['--reject'] : []), ...(noDevdigest ? ['--no-devdigest'] : [])];
+    const res = await this.run(['approve', itemId, ...flags], env, { timeoutMs: this.decideTimeoutMs });
     if (res.code === 0) return;
     if (/^unknown inbox id:/m.test(res.stderr)) {
       throw new MasonCliError('MASON_ITEM_CLOSED', 'This item is already closed');

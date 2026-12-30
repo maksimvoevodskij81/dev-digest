@@ -128,6 +128,8 @@ const MasonOpenItem = z.object({
   files: z.array(z.string()),
   choices: z.array(z.string()),
   depth: z.enum(['deep', 'short']),
+  /** Only for kind `gate_red`, and only from a new engine: why the gate stopped. A plain string: a new value must not break the page. */
+  cause: z.string().optional(),
   /** Only for kind `pr_decision`, and only from a new engine. */
   decision: MasonPrDecision.optional(),
 });
@@ -144,6 +146,8 @@ export const MasonTicket = z.object({
   children: z.array(MasonChild),
   open: z.array(MasonOpenItem),
   decidedNotHandled: z.array(z.string()),
+  /** The items the engine closed as OK itself; absent when there are none, and from an old engine. */
+  engineDecided: z.array(z.object({ id: z.string() })).optional(),
   tokens: MasonTokens,
   traps: z.array(MasonTrap),
   next: MasonNextStep.nullable(),
@@ -270,11 +274,12 @@ export type MasonInboxListItem = z.infer<typeof MasonInboxListItem>;
 export const MasonInboxList = z.object({ items: z.array(MasonInboxListItem) });
 export type MasonInboxList = z.infer<typeof MasonInboxList>;
 
-/** GET /mason/inbox item: the CLI item plus files, choices, depth from `explain`. */
+/** GET /mason/inbox item: the CLI item plus files, choices, depth and cause from `explain`. */
 export const MasonInboxItem = MasonInboxListItem.extend({
   files: z.array(z.string()),
   choices: z.array(z.string()),
   depth: z.enum(['deep', 'short']),
+  cause: z.string().optional(),
 });
 export type MasonInboxItem = z.infer<typeof MasonInboxItem>;
 
@@ -285,6 +290,8 @@ export type MasonInbox = z.infer<typeof MasonInbox>;
 export const MasonDecision = z.object({
   itemId: z.string().regex(MASON_ITEM_ID_RE),
   reject: z.boolean(),
+  /** With `reject: false`: the choice `approve-no-devdigest`, only for an item that lists it. */
+  noDevdigest: z.boolean().optional(),
   /** The title the owner saw: a decision on a text that changed since is refused. */
   title: z.string(),
   /** The owner accepted the trap RUN_CLOSES_TICKET. */
@@ -393,8 +400,8 @@ export interface MasonRunHandle {
 export interface MasonCli {
   /** One read-only command; returns the parsed JSON (unvalidated). */
   read(cmd: MasonReadCommand): Promise<unknown>;
-  /** `approve <id> [--reject]`. Resolves only when the CLI closed the item. */
-  decide(itemId: string, reject: boolean): Promise<void>;
+  /** `approve <id> [--reject | --no-devdigest]`. Resolves only when the CLI closed the item. */
+  decide(itemId: string, reject: boolean, noDevdigest?: boolean): Promise<void>;
   /** `merge` / `finish` / `recheck` of a green PR. Resolves with the engine's `{ok:true, ...}`; a refusal is MASON_REFUSED. */
   prDecision(cmd: MasonPrDecisionCommand): Promise<Record<string, unknown>>;
   /** `close` / `reopen` / `resume` / `restart`. A refusal is MASON_REFUSED with the engine's words. */
