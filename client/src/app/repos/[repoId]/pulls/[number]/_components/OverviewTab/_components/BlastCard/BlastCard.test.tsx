@@ -85,6 +85,22 @@ describe("BlastCard", () => {
     expect(screen.getByText("2 callers")).toBeInTheDocument();
   });
 
+  it("folds the callers from tests, so the product code is seen first", () => {
+    const callers = [
+      { name: "opens", file: "src/Shop.Api/Controllers/CartController.cs", line: 3 },
+      { name: "Opens_Ok", file: "src/Shop.UnitTests/CartControllerTests.cs", line: 9 },
+    ];
+    state.blast = { data: { ...DATA, downstream: [{ ...DATA.downstream[0]!, callers }] }, isLoading: false, isError: false };
+    renderCard();
+    // expected: the test caller is inside a closed fold, the product one is not
+    const fold = screen.getByText("In tests (1)").closest("details") as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(fold).toHaveTextContent("Opens_Ok");
+    expect(fold).not.toHaveTextContent("CartController.cs:3");
+    // expected: the short label keeps the full path in the tooltip
+    expect(screen.getByText("Controllers/CartController.cs:3")).toHaveAttribute("title", "src/Shop.Api/Controllers/CartController.cs:3");
+  });
+
   it("renders endpoints and crons in separate rows", () => {
     state.blast = { data: DATA, isLoading: false, isError: false };
     renderCard();
