@@ -87,7 +87,16 @@
     "gotItLabel": "Got it: {id}",
     "off": "The buttons are off.",
     "turnOn": "Turn them on in the Mason inbox",
-    "more": "More choices, only in the terminal"
+    "more": "More choices, only in the terminal",
+    "stageFailed": {
+      "approve": "Try again",
+      "reject": "Stop the ticket",
+      "approveLabel": "Try again: {id}",
+      "rejectLabel": "Stop the ticket: {id}",
+      "approveConfirm": "Try again, the ticket may close",
+      "rejectConfirm": "Stop, the ticket may close",
+      "paid": "Try again runs the step once more. Stop parks the ticket; to go on later, archive it and add it again on the board. Each click starts a run that can cost money."
+    }
   },
   "run": {
     "title": "Runs started here",
@@ -98,6 +107,10 @@
       "finished": "{key}: run finished",
       "failed": "{key}: run failed",
       "cancelled": "{key}: run stopped"
+    },
+    "ending": {
+      "stop_inbox": "Mason stopped and waits for your answer below.",
+      "done": "Mason finished this ticket."
     }
   },
   "writes": {

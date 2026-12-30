@@ -12,6 +12,9 @@ import { choiceCommand, focusOnMount } from "./helpers";
 import { PrDecisionPanel } from "./PrDecisionPanel";
 import { s } from "./styles";
 
+// Kinds where approve / reject mean something else get their own words: messages under `masonCommon.decision.<value>`.
+const OWN_WORDS: Partial<Record<string, string>> = { stage_failed: "stageFailed." };
+
 /** Approve and Reject for one open item. Other choices are shown as a terminal command only. */
 export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item: Pick<MasonInboxItem, "id" | "kind" | "title" | "choices"> }) {
   const t = useTranslations("masonCommon.decision");
@@ -29,6 +32,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
   // a notice: one button, nothing to refuse
   const notice = item.choices.length === 1 && actions[0] === "approve";
   const blocked = decide.isPending || running || !ticket;
+  const words = OWN_WORDS[item.kind] ?? "";
 
   const decision = ticket?.open.find((o) => o.id === item.id)?.decision;
   if (isPr && decision) {
@@ -53,7 +57,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
             <div key={i} style={s.note}>{t("trap", { say: trap.say })}</div>
           ))}
           {ticket?.next && <div style={s.note}>{ticket.next.why}{ticket.next.paid && ` ${t("nextPaid")}`}</div>}
-          <div style={s.note}>{t("paid")}</div>
+          <div style={s.note}>{t(`${words}paid`)}</div>
           {confirming && (
             <div role="alert" tabIndex={-1} ref={focusOnMount} style={s.warn}>{t("closes", { key: ticketKey })}</div>
           )}
@@ -63,7 +67,7 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
               <>
                 <Button key="cancel" size="sm" onClick={() => setConfirming(null)}>{t("cancel")}</Button>
                 <Button key="confirm" size="sm" kind="danger" disabled={blocked} onClick={() => send(confirming)}>
-                  {t(`${confirming}Confirm`)}
+                  {t(`${words}${confirming}Confirm`)}
                 </Button>
               </>
             ) : (
@@ -74,10 +78,10 @@ export function MasonDecisionBar({ ticketKey, item }: { ticketKey: string; item:
                   kind={a === "approve" ? "primary" : "secondary"}
                   disabled={blocked}
                   loading={decide.isPending && decide.variables?.reject === (a === "reject")}
-                  aria-label={t(notice ? "gotItLabel" : `${a}Label`, { id: item.id })}
+                  aria-label={t(notice ? "gotItLabel" : `${words}${a}Label`, { id: item.id })}
                   onClick={() => (closing ? setConfirming(a) : send(a))}
                 >
-                  {notice ? t("gotIt") : t(a)}
+                  {notice ? t("gotIt") : t(`${words}${a}`)}
                 </Button>
               ))
             )}

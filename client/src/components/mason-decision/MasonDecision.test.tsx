@@ -87,6 +87,19 @@ describe("MasonDecisionBar", () => {
     expect(screen.getByText(/approve ABC-1-2 --reject --note/)).toBeTruthy();
   });
 
+  it("a failed step offers Try again and Stop the ticket, sent as approve and reject", () => {
+    show(<MasonDecisionBar ticketKey="ABC-1" item={{ id: "ABC-1-2", kind: "stage_failed", title: "Stage build failed", choices: ["approve", "reject"] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again: ABC-1-2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop the ticket: ABC-1-2" }));
+    expect((h.decide.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].reject)).toEqual([false, true]);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Try again", "Stop the ticket"]);
+    expect(screen.getByText(/Stop parks the ticket.*can cost money/)).toBeTruthy();
+    cleanup();
+    // any other kind keeps its words
+    bar();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Approve", "Reject"]);
+  });
+
   it("says when the decision is saved but no run was started", () => {
     bar();
     h.notStarted("closes_ticket");
@@ -109,6 +122,17 @@ describe("MasonRunPanel", () => {
     show(<MasonRunPanel ticketKey="ABC-1" />);
     // expected: the ticket page shows only its own run
     expect(screen.queryByText(/XYZ-9/)).toBeNull();
+  });
+
+  it("says in words how a finished run ended, and keeps other output as it is", () => {
+    h.runs = { writesEnabled: true, jobs: [job({ state: "finished", exitCode: 0, tail: "ABC-1: stop_inbox" }), job({ jobId: "k", key: "XYZ-9", state: "finished", exitCode: 0, tail: "XYZ-9: wait" })] };
+    show(<MasonRunPanel />);
+    // expected: one sentence, the engine line only inside a closed fold
+    expect(screen.getByText("Mason stopped and waits for your answer below.")).toBeTruthy();
+    const fold = screen.getByText("ABC-1: stop_inbox").closest("details") as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    // expected: an ending with no sure meaning stays as plain output
+    expect(screen.getByText("XYZ-9: wait").closest("details")).toBeNull();
   });
 });
 
