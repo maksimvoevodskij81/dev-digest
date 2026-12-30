@@ -396,12 +396,14 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
         await adapter.prDecision({ ...merge, acceptRisk: true });
         await adapter.prDecision({ key: 'ABC-1', action: 'finish', child: 'c1', sha, text: 'use  "quotes"; rm -rf x' });
         await adapter.prDecision({ key: 'ABC-1', action: 'recheck', child: 'c2', sha, text: 'Is it safe?' });
+        await adapter.prDecision({ key: 'ABC-1', action: 'send-review', child: 'c1', sha });
         // the argv is exact; the phrase is one entry, never split by spaces or read by a shell
         expect(lines(argsFile)).toEqual([
           'merge', 'ABC-1', 'c1', '--sha', sha, '--json',
           'merge', 'ABC-1', 'c1', '--sha', sha, '--json', '--accept-risk',
           'finish', 'ABC-1', 'c1', 'use  "quotes"; rm -rf x', '--sha', sha, '--json',
           'recheck', 'ABC-1', 'c2', 'Is it safe?', '--sha', sha, '--json',
+          'send-review', 'ABC-1', 'c1', '--sha', sha, '--json',
         ]);
       });
 

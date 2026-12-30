@@ -51,6 +51,8 @@ export const MasonBoardItem = z.object({
   /** Start of the stage that runs now; absent when nothing runs. */
   workingSince: z.string().optional(),
   activity: MasonActivity.optional(),
+  /** The PR waits only for a review by these people or teams: nothing for the owner to do. New engines only. */
+  reviewBy: z.array(z.string()).optional(),
 });
 export type MasonBoardItem = z.infer<typeof MasonBoardItem>;
 
@@ -110,6 +112,8 @@ export const MasonPrDecision = z.object({
   open: z.array(z.string()),
   fixed: z.array(z.string()),
   recheck: z.array(z.object({ question: z.string(), answer: z.string(), refs: z.array(z.string()) })),
+  /** Where the approval of a colleague stands; a merge needs it. `state`: needed | waiting (the owner sent it to review) | changes | approved. New engines only. */
+  approval: z.object({ state: z.string(), by: z.array(z.string()), said: z.string().optional() }).optional(),
 });
 export type MasonPrDecision = z.infer<typeof MasonPrDecision>;
 
@@ -295,6 +299,7 @@ const PrText = z.string().trim().min(1).max(MASON_PR_TEXT_MAX).regex(/^[^-\p{Cc}
 /** POST /mason/tickets/:key/pr-decision: the owner's choice on a green PR. */
 export const MasonPrDecisionBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('merge'), ...PrTarget, acceptRisk: z.boolean() }),
+  z.object({ action: z.literal('send-review'), ...PrTarget }),
   z.object({ action: z.literal('finish'), ...PrTarget, text: PrText }),
   z.object({ action: z.literal('recheck'), ...PrTarget, text: PrText }),
 ]);

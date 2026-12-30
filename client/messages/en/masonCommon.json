@@ -104,24 +104,20 @@
     "label": "Allow buttons here (approve, reject, merge, add, archive, start over)"
   },
   "prDecision": {
-    "title": "PR #{number} is green. What next?",
+    "title": "PR #{number}",
     "recommended": "Mason recommends: {action}",
-    "unknownRecommend": "Mason has no recommendation.",
     "action": {
+      "send-review": "Send to review",
       "merge": "Merge",
       "finish": "Request changes",
-      "recheck": "Recheck"
+      "recheck": "Ask Mason"
     },
     "pr": "Open PR #{number} on GitHub",
     "openRisks": "Open risks ({count})",
-    "noOpenRisks": "No open risk.",
+    "noOpenRisks": "No open risks",
     "fixedRisks": "Fixed risks ({count})",
-    "merge": "Merge",
-    "mergeRisk": "Merge, I accept the risk",
-    "mergeConfirmText": "Merge PR #{number} at {sha}? This cannot be undone here.",
-    "mergeConfirmRiskText": "Merge PR #{number} at {sha} with the open risks above? This cannot be undone here.",
-    "mergeConfirm": "Yes, merge #{number} ({sha})",
-    "mergeConfirmRisk": "Yes, merge #{number} ({sha}) and accept the risk",
+    "mergeConfirm": "Yes, merge",
+    "mergeConfirmRisk": "Yes, merge and accept the risk",
     "cancel": "Cancel",
     "finishLabel": "What must change?",
     "finishSend": "Send to Mason",
@@ -133,15 +129,44 @@
     "refs": "Places in the code",
     "failed": "Not done: {message}",
     "noDash": "Start with a word, not with a dash.",
-    "choose": "Your choice",
-    "badge": "Recommended",
     "hint": {
-      "merge": "Take this exact commit into main.",
-      "finish": "Not ready yet: Mason changes the code in this PR, then you decide again.",
-      "recheck": "Mason answers a question. No code changes."
+      "finish": "Mason changes the code in this PR. This is a paid run.",
+      "recheck": "Mason reads the code and answers here. The code does not change."
     },
-    "mergeText": "Merges PR #{number} at {sha}. Mason checks that CI is still green first.",
-    "askText": "Mason would do: {ask}"
+    "askText": "Mason would do: {ask}",
+    "step": {
+      "review": "Ready for review",
+      "waiting": "Waiting for review",
+      "changes": "Changes requested",
+      "merge": "Ready to merge"
+    },
+    "now": {
+      "review": "Read the PR, then send it to review. Merge opens after a colleague approves it.",
+      "waiting": "You do not need to do anything now. Merge opens after the approval.",
+      "changes": "Tell Mason what to change. After that the PR needs a new approval.",
+      "merge": "You can merge now. A window asks you once more."
+    },
+    "checks": "What the PR has",
+    "ci": "CI passed",
+    "approval": "Approval from a colleague",
+    "colleague": "a colleague",
+    "approvalNote": {
+      "review": "needed",
+      "waiting": "waiting for {by}",
+      "changes": "{by} asks for changes",
+      "merge": "Approved by {by}"
+    },
+    "changesBy": "{by} asks for changes",
+    "mergeTitle": "Are you sure you want to merge PR #{number}?",
+    "mergeBody": "Commit {sha} goes into main. You cannot undo this here.",
+    "message": "Hi! Please review PR #{number} ({key}): {url}",
+    "messageTitle": "Message for your colleague",
+    "messageHint": "The PR waits for a review now. Copy this text and send it in Teams.",
+    "copyMessage": "Copy message",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "The browser did not allow it. Select the text and copy it by hand.",
+    "close": "Close"
   },
   "kind": {
     "post_questions": "Mason has questions about this ticket",

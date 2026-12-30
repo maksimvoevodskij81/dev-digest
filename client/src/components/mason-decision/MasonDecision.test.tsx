@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { MasonRunJob } from "@devdigest/shared/contracts/mason";
 import masonCommon from "../../../messages/en/masonCommon.json";
@@ -21,6 +21,7 @@ vi.mock("@/lib/hooks/mason", () => ({
 }));
 vi.mock("@/lib/toast", () => ({ notify: { error: h.error } }));
 
+import { prStep } from "./helpers";
 import { MasonDecisionBar, MasonRunPanel } from "./index";
 
 const translated = vi.hoisted(() => new Set<string>());
@@ -118,7 +119,8 @@ const prBar = (d: object | null = decision()) => {
   h.open = [{ id: "ABC-1-5", kind: "pr_decision", child: "c1", title: "PR ready", createdAt: "x", files: [], choices: ["approve", "reject"], depth: "short", decision: d ?? undefined }];
   return render(prBarUi());
 };
-const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const approval = (state: string, over: object = {}) => ({ state, by: ["anna"], ...over });
 const sent = () => (h.pr.mutate as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
 
 describe("while Mason works on the ticket", () => {
@@ -134,34 +136,63 @@ describe("while Mason works on the ticket", () => {
 });
 
 describe("PrDecisionPanel", () => {
-  it("shows Mason's advice first and makes the recommended button the primary one", () => {
-    prBar(decision({ recommend: "finish", why: "One small gap.", ask: "Add the missing test" }));
-    // expected: the recommendation and its reason come before any button
-    const text = document.body.textContent ?? "";
-    expect(text.indexOf("Mason recommends: Request changes")).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf("Mason recommends: Request changes")).toBeLessThan(text.indexOf("One small gap."));
-    expect(text.indexOf("One small gap.")).toBeLessThan(text.indexOf("Merge"));
-    // expected: one translation of the whole advice, with what Mason would ask for
-    expect([...translated]).toContain("Mason recommends: Request changes\nOne small gap.\nMason would do: Add the missing test");
-    // expected: a link to the PR, and no plain Approve or Reject for this kind
-    expect(screen.getByRole("link", { name: "Open PR #12 on GitHub" }).getAttribute("href")).toBe("https://example.test/pr/12");
-    expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
-    // expected: the recommended choice is picked, and only its button is on the page
-    expect(screen.getAllByRole("radio").map((x) => (x as HTMLInputElement).checked)).toEqual([false, true, false]);
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Send to Mason"]);
+  it.each([
+    ["needed", "Ready for review", "Send to review", true],
+    ["waiting", "Waiting for review", null, true],
+    ["changes", "Changes requested", "Request changes", true],
+    ["approved", "Ready to merge", "Merge", false],
+    // a state this page does not know never opens the merge
+    ["later", "Ready for review", "Send to review", true],
+  ])("%s: the status, one next step, and Merge only after the approval", (state, status, next, locked) => {
+    const d = decision({ approval: approval(state) });
+    prBar(d);
+    expect(screen.getByText(status)).toBeInTheDocument();
+    expect(prStep(d as never).primary).toBe(next && { "Send to review": "send-review", "Request changes": "finish", Merge: "merge" }[next]);
+    const merge = screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement;
+    expect(merge.disabled).toBe(locked);
+    // Mason's "merge" is not shown as advice before it is possible
+    expect(screen.queryByText("Mason recommends: Merge") === null).toBe(locked);
+    // sending again makes no sense once it was sent
+    expect(screen.queryByRole("button", { name: "Send to review" }) !== null).toBe(next === "Send to review");
   });
 
-  it("an unknown recommendation picks nothing, and changing the choice cancels an open merge confirm", () => {
-    prBar(decision({ recommend: "wait" }));
-    // expected: no button until the owner chooses
-    expect(screen.queryByRole("button")).toBeNull();
-    pick(/^Merge/);
-    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
-    pick(/^Recheck/);
-    pick(/^Merge/);
-    // expected: back at the first step, nothing sent
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(sent()).toEqual([]);
+  it("sends to review, then gives a text to copy for a colleague", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    prBar(decision({ approval: approval("needed") }));
+    click("Send to review");
+    expect(sent()).toEqual([{ action: "send-review", child: "c1", sha: SHA }]);
+    // no text before Mason took it
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => (h.pr.mutate as ReturnType<typeof vi.fn>).mock.calls[0]![1].onSuccess());
+    const text = "Hi! Please review PR #12 (ABC-1): https://example.test/pr/12";
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(text);
+    click("Copy");
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(text);
+    vi.unstubAllGlobals();
+  });
+
+  it("a colleague asks for changes: his words are shown and fill the field", () => {
+    prBar(decision({ approval: approval("changes", { said: "Rename the label" }) }));
+    expect(screen.getAllByText("anna asks for changes").length).toBeGreaterThan(0);
+    click("Request changes");
+    expect((screen.getByLabelText("What must change?") as HTMLTextAreaElement).value).toBe("Rename the label");
+    click("Send to Mason");
+    expect(sent()).toEqual([{ action: "finish", child: "c1", sha: SHA, text: "Rename the label" }]);
+  });
+
+  it("Mason wants more work: that is the next step, also after the approval", () => {
+    const d = decision({ recommend: "finish", why: "One small gap.", ask: "Add the missing test", approval: approval("approved") });
+    prBar(d);
+    expect(prStep(d as never).primary).toBe("finish");
+    expect(screen.getByText("Mason recommends: Request changes")).toBeInTheDocument();
+    // one translation of the whole advice, with what Mason would ask for
+    expect([...translated]).toContain("Mason recommends: Request changes\nOne small gap.\nMason would do: Add the missing test");
+    click("Request changes");
+    expect((screen.getByLabelText("What must change?") as HTMLTextAreaElement).value).toBe("Add the missing test");
+    // a question that has its answer is no next step any more
+    expect(prStep(decision({ recommend: "recheck", recheck: [{ question: "q", answer: "a", refs: [] }], approval: approval("needed") }) as never).primary).toBe("send-review");
   });
 
   it("lists open risks, keeps fixed ones in a closed block", () => {
@@ -174,71 +205,72 @@ describe("PrDecisionPanel", () => {
     expect(details.textContent).toContain("Typo in the label");
   });
 
-  it("merge without a risk asks first, names the PR and the short sha, then sends no accept-risk", () => {
-    prBar();
-    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
-    // expected: the first click only asks, with the PR number and the 8 character sha
-    expect(h.pr.mutate).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toContain("Merge PR #12 at a1b2c3d4?");
-    fireEvent.click(screen.getByRole("button", { name: "Yes, merge #12 (a1b2c3d4)" }));
-    // expected: the full sha and acceptRisk false
+  it("Merge opens a window with the PR, the commit and who approved; only Yes merges", () => {
+    prBar(decision({ approval: approval("approved") }));
+    click("Merge");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Are you sure you want to merge PR #12?");
+    expect(dialog.textContent).toContain("a1b2c3d4");
+    expect(dialog.textContent).toContain("Approved by anna");
+    // the focus is in the window and not on a button: a held Enter must not merge
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).toBe("DIV");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    click("Merge");
+    click("Cancel");
+    expect(sent()).toEqual([]);
+    click("Merge");
+    click("Yes, merge");
     expect(sent()).toEqual([{ action: "merge", child: "c1", sha: SHA, acceptRisk: false }]);
   });
 
-  it("merge with an open risk has its own text and sends accept-risk only after the confirm", () => {
+  it("merge with an open risk shows it in the window and sends accept-risk only after Yes", () => {
     prBar(decision({ open: ["Race in the cache"] }));
-    // expected: the button says that the risk is accepted
-    fireEvent.click(screen.getByRole("button", { name: "Merge, I accept the risk" }));
+    click("Merge");
+    expect(screen.getByRole("dialog").textContent).toContain("Race in the cache");
     expect(h.pr.mutate).not.toHaveBeenCalled();
-    // expected: the confirm names the PR and the sha, and Cancel is the first button
-    expect(screen.getByRole("alert").textContent).toContain("PR #12 at a1b2c3d4 with the open risks");
-    expect(screen.getAllByRole("button").map((b) => b.textContent).slice(0, 2)).toEqual(["Cancel", "Yes, merge #12 (a1b2c3d4) and accept the risk"]);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    // expected: cancelling sends nothing
-    expect(h.pr.mutate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Merge, I accept the risk" }));
-    fireEvent.click(screen.getByRole("button", { name: /and accept the risk/ }));
+    click("Yes, merge and accept the risk");
     expect(sent()).toEqual([{ action: "merge", child: "c1", sha: SHA, acceptRisk: true }]);
   });
 
-  it("a poll does not take the focus back, and new risks close an open merge confirm", () => {
-    const view = prBar();
-    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
-    const yes = screen.getByRole("button", { name: /^Yes, merge/ });
-    yes.focus();
-    view.rerender(prBarUi());
-    // expected: the keyboard stays on the button
-    expect(document.activeElement).toBe(yes);
-    h.open = [{ ...h.open[0], decision: decision({ open: ["Race in the cache"] }) }];
-    view.rerender(prBarUi());
-    // expected: the owner confirmed no risk, so he is asked again and nothing is sent
-    expect(screen.queryByRole("button", { name: /^Yes, merge/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Merge, I accept the risk" })).toBeTruthy();
+  it("new risks or a lost approval close an open merge window", () => {
+    const view = prBar(decision({ approval: approval("approved") }));
+    for (const next of [{ open: ["Race in the cache"], approval: approval("approved") }, { approval: approval("changes") }]) {
+      h.open = [{ ...h.open[0], decision: decision({ approval: approval("approved") }) }];
+      view.rerender(prBarUi());
+      click("Merge");
+      h.open = [{ ...h.open[0], decision: decision(next) }];
+      view.rerender(prBarUi());
+      // expected: he confirmed something else, so nothing is sent
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
     expect(sent()).toEqual([]);
   });
 
-  it("prefills the field of the recommended action only, and Finish is off while empty", () => {
+  it("asks Mason, and sends one trimmed line for changes", () => {
     prBar(decision({ recommend: "recheck", ask: "Is the cache safe?" }));
-    // expected: Recheck is picked and prefilled with Mason's question
+    const ask = () => screen.getAllByRole("button", { name: "Ask Mason" });
+    fireEvent.click(ask()[0]!);
     expect((screen.getByLabelText("Your question about this PR") as HTMLTextAreaElement).value).toBe("Is the cache safe?");
-    fireEvent.click(screen.getByRole("button", { name: "Ask Mason" }));
+    fireEvent.click(ask()[1]!);
     expect(sent()).toEqual([{ action: "recheck", child: "c1", sha: SHA, text: "Is the cache safe?" }]);
-    pick(/^Request changes/);
+    click("Request changes");
     const finish = screen.getByLabelText("What must change?") as HTMLTextAreaElement;
-    // expected: Finish is empty, cannot be sent, and takes at most 500 characters
+    // expected: empty, cannot be sent, and at most 500 characters
     expect(finish.value).toBe("");
-    expect((screen.getByRole("button", { name: "Send to Mason" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Send to Mason" })).toBeDisabled();
     expect(finish.maxLength).toBe(500);
     fireEvent.change(finish, { target: { value: "  Add\na test  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Send to Mason" }));
-    // expected: one trimmed line goes with child and sha
+    click("Send to Mason");
     expect(sent()[1]).toEqual({ action: "finish", child: "c1", sha: SHA, text: "Add a test" });
   });
 
   it("does not send a text that begins with a dash", () => {
     prBar(decision({ recommend: "finish", ask: "--accept-risk" }));
+    click("Request changes");
     // expected: the button is off and a hint says why
-    expect((screen.getByRole("button", { name: "Send to Mason" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Send to Mason" })).toBeDisabled();
     expect(screen.getByText("Start with a word, not with a dash.")).toBeTruthy();
   });
 
@@ -261,7 +293,7 @@ describe("PrDecisionPanel", () => {
     // expected: a status line, and every button is off so there is no double submit
     expect(screen.getByRole("status").textContent).toContain("can take a few minutes");
     expect((screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement).disabled).toBe(true);
-    for (const radio of screen.getAllByRole("radio")) expect(radio).toBeDisabled();
+    for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
     // expected: the earlier answer and its refs are listed
     expect(screen.getByText("Yes, locked.")).toBeTruthy();
     expect(screen.getByText(/src\/a\.ts:10/)).toBeTruthy();

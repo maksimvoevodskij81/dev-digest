@@ -12,6 +12,8 @@ describe("mason helpers", () => {
   it("needsOwner is true for open items or a park reason", () => {
     // open items or parked -> needs the owner; neither -> does not
     expect(needsOwner(item("A-1", 1))).toBe(true);
+    // his colleagues have the PR now
+    expect(needsOwner({ ...item("A-1", 1), reviewBy: [] })).toBe(false);
     expect(needsOwner(item("A-1", 0, "waiting"))).toBe(true);
     expect(needsOwner(item("A-1"))).toBe(false);
   });

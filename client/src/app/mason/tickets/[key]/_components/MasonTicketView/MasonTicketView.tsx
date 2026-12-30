@@ -12,7 +12,7 @@ import { Translate } from "@/components/translate";
 import { ActivityPanel, WorkTime } from "@/components/mason-progress";
 import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
-import { LOCKED, isMasonWorking } from "@/lib/mason";
+import { LOCKED, inReview, isMasonWorking } from "@/lib/mason";
 import { StageTrail } from "./_components/StageTrail";
 import { ChildrenTable } from "./_components/ChildrenTable";
 import { OpenItemsList } from "./_components/OpenItemsList";
@@ -60,7 +60,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
               <div style={{ minWidth: 0 }}>
                 <div style={s.row}>
                   <h1 style={s.h1}>{t("title", { key: ticket.key })}</h1>
-                  {ticket.open.length > 0 && <Badge color="var(--warn)" bg="var(--warn-bg)" dot>{t("header.needsYou")}</Badge>}
+                  {ticket.open.some((o) => !inReview(o)) && <Badge color="var(--warn)" bg="var(--warn-bg)" dot>{t("header.needsYou")}</Badge>}
                 </div>
                 {jiraTitle && <p style={s.jiraTitle}>{jiraTitle}</p>}
                 {ticket.children.length > 0 && (
