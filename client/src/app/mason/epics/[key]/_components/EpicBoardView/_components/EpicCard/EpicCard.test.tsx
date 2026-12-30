@@ -28,7 +28,7 @@ describe("EpicCard", () => {
     expect(screen.getByText(/open, read .*; CI passed, read /)).toBeInTheDocument();
     expect(screen.getByText("Depends on")).toBeInTheDocument();
     expect(screen.getByText("ABC-101 (package): merged, publish not confirmed")).toBeInTheDocument();
-    expect(screen.getByText(/cost \$6\.20/)).toBeInTheDocument();
+    expect(screen.getByText(/usage ≈ \$6\.20/)).toBeInTheDocument();
     for (const a of screen.getAllByRole("link").filter((l) => l.getAttribute("href")!.startsWith("https://"))) {
       expect(a).toHaveAttribute("rel", "noopener noreferrer");
     }
@@ -39,13 +39,13 @@ describe("EpicCard", () => {
 
   it("says merge after KEY for a contract, split needed, and unknown cost never as 0", () => {
     setup(card("ABC-102", { costUsd: null }));
-    expect(screen.getByText(/cost unknown/)).toBeInTheDocument();
-    expect(screen.queryByText(/cost \$0/)).toBeNull();
+    expect(screen.getByText(/usage unknown/)).toBeInTheDocument();
+    expect(screen.queryByText(/usage ≈ \$0/)).toBeNull();
     cleanup();
     setup(card("ABC-103"));
     expect(screen.getByText("Merge after ABC-102: contract ready")).toBeInTheDocument();
     // not started and cost 0: no cost, no Mason page link
-    expect(screen.queryByText(/cost/)).toBeNull();
+    expect(screen.queryByText(/usage/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Mason page/ })).toBeNull();
     cleanup();
     setup(card("ABC-109"));
