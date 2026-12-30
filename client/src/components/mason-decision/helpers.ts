@@ -3,6 +3,13 @@ import type { MasonPrDecision } from "@devdigest/shared/contracts/mason";
 /** A stable ref: an inline one would take the focus again on every rerender. */
 export const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
+/** The `masonCommon.kind` key of an open item. A `gate_red` is "red" only when a GitHub check is; an old engine sends no cause. */
+export function headingKind({ kind, cause }: { kind: string; cause?: string }): string {
+  if (kind !== "gate_red" || cause === "ci_red") return kind;
+  if (cause === "devdigest_critical") return "gate_red_critical";
+  return cause?.startsWith("devdigest_") ? "gate_red_unchecked" : "gate_red_unknown";
+}
+
 /** Mason writes `plain words | plain words Details: full text`. A text without the mark is shown as it is. */
 export function splitItemText(title: string): { lines: string[]; full: string | null } {
   const at = title.indexOf(" Details: ");

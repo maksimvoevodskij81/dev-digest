@@ -138,3 +138,13 @@ export function formatWhen(iso: string): string {
 /** The engine's trap code while a Mason process holds the ticket. */
 export const LOCKED = "LOCKED";
 export const isMasonWorking = (traps?: { code: string }[]): boolean => traps?.some((x) => x.code === LOCKED) ?? false;
+
+/**
+ * The traps the owner must read. Not the lock (the page shows it as working), and not "decided but not applied"
+ * when the engine closed every one of those items itself: the owner has nothing to do there.
+ */
+export function ownerTraps({ traps, decidedNotHandled, engineDecided }: Pick<MasonTicket, "traps" | "decidedNotHandled" | "engineDecided">): MasonTicket["traps"] {
+  const byEngine = new Set(engineDecided?.map((d) => d.id));
+  const engineOnly = decidedNotHandled.length > 0 && decidedNotHandled.every((id) => byEngine.has(id));
+  return traps.filter((x) => x.code !== LOCKED && !(engineOnly && x.code === "RUN_TO_APPLY"));
+}

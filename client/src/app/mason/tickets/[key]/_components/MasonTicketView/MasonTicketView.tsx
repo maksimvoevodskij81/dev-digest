@@ -12,7 +12,7 @@ import { Translate } from "@/components/translate";
 import { ActivityPanel, WorkTime } from "@/components/mason-progress";
 import { useMasonBoard, useMasonTicket } from "@/lib/hooks/mason";
 import { ApiError } from "@/lib/api";
-import { LOCKED, inReview, isMasonWorking } from "@/lib/mason";
+import { inReview, isMasonWorking, ownerTraps } from "@/lib/mason";
 import { StageTrail } from "./_components/StageTrail";
 import { ChildrenTable } from "./_components/ChildrenTable";
 import { OpenItemsList } from "./_components/OpenItemsList";
@@ -89,7 +89,7 @@ export function MasonTicketView({ ticketKey }: { ticketKey: string }) {
               </section>
             )}
 
-            <TrapsList traps={ticket.traps.filter((x) => x.code !== LOCKED)} />
+            <TrapsList traps={ownerTraps(ticket)} />
             <MasonRunPanel ticketKey={ticket.key} />
             <OpenItemsList ticketKey={ticket.key} items={ticket.open} />
             <ChildrenTable children={ticket.children} />

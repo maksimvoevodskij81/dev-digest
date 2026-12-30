@@ -507,8 +507,8 @@ export class MockMasonCli implements MasonCli {
   /** Ends the running `run` with this result. */
   finishRun: (r: { exitCode: number | null; tail: string }) => void = () => {};
   constructor(private opts: MockMasonCliOptions = {}) {}
-  async decide(itemId: string, reject: boolean): Promise<void> {
-    await this.write(`${reject ? 'reject' : 'approve'} ${itemId}`);
+  async decide(itemId: string, reject: boolean, noDevdigest = false): Promise<void> {
+    await this.write(`${reject ? 'reject' : 'approve'} ${itemId}${noDevdigest ? ' --no-devdigest' : ''}`);
   }
 
   /** What `prDecision` answers; default `{ ok: true }`. */

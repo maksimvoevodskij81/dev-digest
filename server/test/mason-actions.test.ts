@@ -49,6 +49,18 @@ describe('MasonActions', () => {
     expect((await s.actions.runs('ws')).jobs).toEqual([]);
   });
 
+  it('goes on without DevDigest only when the item lists that choice', async () => {
+    const plain = setup();
+    // not offered: nothing is written
+    expect(await codeOf(plain.decide({ noDevdigest: true }))).toBe('validation_error');
+    expect(plain.cli.writes).toEqual([]);
+    const s = setup(ticket({ open: [{ ...item, kind: 'gate_red', cause: 'devdigest_sync', choices: ['approve', 'approve-no-devdigest', 'reject'] }] }));
+    // reject and go on at once is no choice
+    expect(await codeOf(s.decide({ reject: true, noDevdigest: true }))).toBe('validation_error');
+    expect(await codeOf(s.decide({ noDevdigest: true }))).toBe('ok');
+    expect(s.cli.writes).toEqual(['approve ABC-1-2 --no-devdigest', 'run ABC-1']);
+  });
+
   it('translates only with its switch on, and runs nothing', async () => {
     const s = setup();
     // the answer of the engine comes back as it is; no ticket command is sent

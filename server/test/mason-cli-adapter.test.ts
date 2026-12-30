@@ -348,10 +348,11 @@ describe.skipIf(!posix)('ProcessMasonCli', () => {
       const adapter = make(cli);
       await adapter.decide('ABC-1-2', false);
       await adapter.decide('ABC-1-2', true);
+      await adapter.decide('ABC-1-2', false, true);
       const run = await adapter.startRun('ABC-1');
       // The run ends by itself with its exit code and the end of its output.
       expect(await run.done).toEqual({ exitCode: 0, tail: 'ABC-1: waiting' });
-      expect(lines(argsFile)).toEqual(['approve', 'ABC-1-2', 'approve', 'ABC-1-2', '--reject', 'run', 'ABC-1']);
+      expect(lines(argsFile)).toEqual(['approve', 'ABC-1-2', 'approve', 'ABC-1-2', '--reject', 'approve', 'ABC-1-2', '--no-devdigest', 'run', 'ABC-1']);
     });
 
     it('close, reopen and restart: exact argv, refusal and busy engine', async () => {

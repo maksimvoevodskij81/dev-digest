@@ -20,6 +20,9 @@ interface Job {
   endedAt: number | null;
 }
 
+/** The engine choice a decision stands for: the item must list it. */
+const choiceOf = (d: MasonDecision) => (d.reject ? 'reject' : d.noDevdigest ? 'approve-no-devdigest' : 'approve');
+
 const closesTicket = (ticket: MasonTicket) => ticket.traps.some((trap) => trap.code === 'RUN_CLOSES_TICKET');
 
 /** The only writes of the cockpit: decide one open item, or add, archive, restore or restart a ticket. At most one of them per ticket. */
@@ -47,8 +50,8 @@ export class MasonActions {
     await this.requireWrites(workspaceId);
     return this.exclusive(key, async () => {
       await this.check(key, d);
-      await this.audited(log, { key, item: d.itemId, action: d.reject ? 'reject' : 'approve' }, () =>
-        this.container.masonCli.decide(d.itemId, d.reject),
+      await this.audited(log, { key, item: d.itemId, action: choiceOf(d) }, () =>
+        this.container.masonCli.decide(d.itemId, d.reject, d.noDevdigest),
       );
       return this.runAfter(key, d.confirmClose, log);
     });
@@ -154,7 +157,7 @@ export class MasonActions {
     const item = ticket.open.find((o) => o.id === d.itemId);
     if (!item) throw new MasonCliError('MASON_ITEM_CLOSED', 'This item is already closed');
     if (item.title !== d.title) throw new MasonCliError('MASON_ITEM_CLOSED', 'This item changed since you opened the page. Read it again.');
-    if (!item.choices.includes(d.reject ? 'reject' : 'approve')) throw new ValidationError('Mason does not offer this choice for the item');
+    if ((d.reject && d.noDevdigest) || !item.choices.includes(choiceOf(d))) throw new ValidationError('Mason does not offer this choice for the item');
     if (ticket.traps.some((trap) => trap.code === 'LOCKED')) throw new MasonCliError('MASON_BUSY', 'Mason is working on this ticket now');
     if (closesTicket(ticket) && !d.confirmClose) throw new ValidationError('This run may close the ticket: confirm it first');
   }

@@ -87,7 +87,30 @@
     "gotItLabel": "Got it: {id}",
     "off": "The buttons are off.",
     "turnOn": "Turn them on in the Mason inbox",
-    "more": "More choices, only in the terminal"
+    "more": "More choices, only in the terminal",
+    "actionLabel": "{action}: {id}",
+    "runs": "Your click starts a run that can cost money.",
+    "stageFailed": {
+      "approve": "Try again",
+      "approveHint": "Runs the step once more.",
+      "approveConfirm": "Try again, the ticket may close",
+      "reject": "Stop the ticket",
+      "rejectHint": "Parks the ticket. To go on later, archive it and add it again on the board.",
+      "rejectConfirm": "Stop, the ticket may close"
+    },
+    "gate": {
+      "approve": "Check again",
+      "approveHint": "Mason checks the PR again.",
+      "approveHintCi": "Mason reads the GitHub checks again.",
+      "approveHintDevdigest": "DevDigest runs again. Your API key pays for it.",
+      "approveConfirm": "Check again, the ticket may close",
+      "skip": "Go on without DevDigest",
+      "skipHint": "The GitHub checks and your colleagues decide. Nothing is merged.",
+      "skipConfirm": "Go on, the ticket may close",
+      "reject": "Stop work on this PR",
+      "rejectHint": "The PR stays open on GitHub.",
+      "rejectConfirm": "Stop work, the ticket may close"
+    }
   },
   "run": {
     "title": "Runs started here",
@@ -98,6 +121,10 @@
       "finished": "{key}: run finished",
       "failed": "{key}: run failed",
       "cancelled": "{key}: run stopped"
+    },
+    "ending": {
+      "stop_inbox": "Mason stopped and waits for your answer below.",
+      "done": "Mason finished this ticket."
     }
   },
   "writes": {
@@ -193,6 +220,9 @@
     "package_published": "A package is published",
     "ready_to_push": "Open the PR?",
     "gate_red": "The PR is red",
+    "gate_red_critical": "DevDigest found a problem",
+    "gate_red_unchecked": "DevDigest did not check this PR",
+    "gate_red_unknown": "Mason needs a decision on this PR",
     "followup": "News on the PR",
     "cap_reached": "A limit is reached",
     "guard_failed": "The safety check stopped the change",
