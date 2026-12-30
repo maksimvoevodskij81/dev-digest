@@ -7,6 +7,7 @@ import messages from "../../../../../../../../messages/en/externalFindings.json"
 let query: Record<string, unknown>;
 vi.mock("@/lib/hooks/external-findings", () => ({ usePrDiscussion: () => query }));
 
+vi.mock("@/components/translate", () => ({ Translate: () => null }));
 vi.mock("./_components/WhatMatters", () => ({ WhatMatters: () => null }));
 
 import { Discussion } from "./Discussion";
@@ -115,12 +116,14 @@ describe("Discussion", () => {
     expect(screen.getByText(/THE CONDITION/)).toBeTruthy();
   });
 
-  it("shows who requested changes, and foreign text as plain text", () => {
-    show({ data: data({ changes_requested_by: ["rev"], threads: [{ ...thread("t", "open_unanswered"), comments: [comment("t", "<img src=x> **bold**")] }] }) });
+  it("shows who requested changes, and never loads foreign HTML or images", () => {
+    show({ data: data({ changes_requested_by: ["rev"], threads: [{ ...thread("t", "open_unanswered"), comments: [comment("t", "<img src=x> ![y](https://evil.tld/y) **bold**")] }] }) });
     // expected: a blocking decision is an alert even without a comment
     expect(screen.getByRole("alert").textContent).toBe("Changes requested by rev");
-    // expected: no HTML or markdown is rendered
-    expect(screen.getByText("<img src=x> **bold**")).toBeTruthy();
+    // expected: Markdown is rendered, an unknown tag stays visible as text, nothing is fetched
+    expect(screen.getByText("bold").tagName).toBe("STRONG");
+    expect(screen.getByText(/<img src=x>/)).toBeTruthy();
+    expect(document.querySelector("img")).toBeNull();
   });
 
   describe("short form", () => {

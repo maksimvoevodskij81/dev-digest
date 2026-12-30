@@ -113,6 +113,8 @@
     "codeChanged": "code changed since",
     "showRest": "Show the rest ({count} more characters)",
     "showLess": "Show less",
+    "showOriginal": "Show original",
+    "details": "Details",
     "status": {
       "open_unanswered": "Open, no answer",
       "open_answered": "Open, author answered",
