@@ -12,7 +12,7 @@
     "key": "Ticket",
     "stage": "Step",
     "openItems": "Open questions",
-    "cost": "Usage (not a bill)",
+    "cost": "Usage",
     "needsYou": "Needs you",
     "tokensTitle": "Included in your Claude subscription. At API prices this work would cost {cost}. {total} tokens (in {input}, out {output}).",
     "status": "Status",
