@@ -60,6 +60,30 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
     const now = text("finish").trim();
     return now.includes(request) ? now : [now, request].filter(Boolean).join(" ");
   };
+  // a ready phrase of Mason for "finish": it fills the field and sends nothing
+  const requestButton = (ready: string, describedBy: string) => {
+    if (!canWrite) return null;
+    const used = open === "finish" && text("finish").includes(ready);
+    const fits = withRequest(ready).length <= MASON_PR_TEXT_MAX;
+    return (
+      <>
+        <Button
+          icon={used ? "Check" : undefined}
+          disabled={off || used || !fits}
+          aria-describedby={describedBy}
+          onClick={() => {
+            setTyped({ ...typed, finish: withRequest(ready) });
+            setOpen("finish");
+          }}
+        >
+          {t(used ? "suggest.used" : "suggest.use")}
+        </Button>
+        {!used && !fits && <span style={s.note}>{t("suggest.noRoom")}</span>}
+      </>
+    );
+  };
+  // what an approver asked for is already shown at the top
+  const comments = (decision.comments ?? []).filter((c) => !(said && approval?.by.includes(c.by)));
   const request = t("message", { number, key: ticketKey, url: decision.url });
   const copyRequest = async () => {
     try {
@@ -148,6 +172,30 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
         {approval && check(step === "merge", t("approval"), t(`approvalNote.${step}`, { by }))}
       </ul>
 
+      {comments.length > 0 && (
+        <section aria-label={t("comments.title")} style={s.bar}>
+          <strong style={s.label}>{t("comments.title")}</strong>
+          {comments.map((c, i) => {
+            const view = t(`comments.${c.verdict === "real" || c.verdict === "false_positive" ? c.verdict : "unclear"}`, { why: c.why });
+            return (
+              <div key={i} style={s.answer}>
+                <div id={`${id}-c${i}`}><strong>{c.by}</strong>: {c.say}</div>
+                <div style={s.note}>{view}</div>
+                <div style={s.row}>
+                  {c.request && requestButton(c.request, `${id}-c${i}`)}
+                  {/^https?:\/\//.test(c.url) && (
+                    <a href={c.url} target="_blank" rel="noopener noreferrer" aria-describedby={`${id}-c${i}`} style={s.link}>
+                      {t("comments.link")} <Icon.ExternalLink size={13} aria-hidden="true" />
+                    </a>
+                  )}
+                  <Translate text={`${c.by}: ${c.say}\n${view}`} />
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       <div style={s.bar}>
         {risky && (
           <ul style={s.risks}>
@@ -174,35 +222,18 @@ export function PrDecisionPanel({ ticketKey, decision, blocked, canWrite }: { ti
             <strong style={s.label}>{t("suggest.title")}</strong>
             <span style={s.note}>{t("suggest.hint")}</span>
           </div>
-          {decision.suggest.map((x, i) => {
-            const used = open === "finish" && text("finish").includes(x.request);
-            const fits = withRequest(x.request).length <= MASON_PR_TEXT_MAX;
-            return (
-              <div key={i} style={s.answer}>
-                <strong id={`${id}-s${i}`}>{x.problem}</strong>
-                <div><span style={s.note}>{t("suggest.now")}</span> {x.now}</div>
-                <div><span style={s.note}>{t("suggest.after")}</span> {x.after}</div>
-                <div style={s.note}>{code(x.ref)}</div>
-                <div style={s.row}>
-                  {canWrite && (
-                    <Button
-                      icon={used ? "Check" : undefined}
-                      disabled={off || used || !fits}
-                      aria-describedby={`${id}-s${i}`}
-                      onClick={() => {
-                        setTyped({ ...typed, finish: withRequest(x.request) });
-                        setOpen("finish");
-                      }}
-                    >
-                      {t(used ? "suggest.used" : "suggest.use")}
-                    </Button>
-                  )}
-                  {canWrite && !used && !fits && <span style={s.note}>{t("suggest.noRoom")}</span>}
-                  <Translate text={[x.problem, `${t("suggest.now")} ${x.now}`, `${t("suggest.after")} ${x.after}`].join("\n")} />
-                </div>
+          {decision.suggest.map((x, i) => (
+            <div key={i} style={s.answer}>
+              <strong id={`${id}-s${i}`}>{x.problem}</strong>
+              <div><span style={s.note}>{t("suggest.now")}</span> {x.now}</div>
+              <div><span style={s.note}>{t("suggest.after")}</span> {x.after}</div>
+              <div style={s.note}>{code(x.ref)}</div>
+              <div style={s.row}>
+                {requestButton(x.request, `${id}-s${i}`)}
+                <Translate text={[x.problem, `${t("suggest.now")} ${x.now}`, `${t("suggest.after")} ${x.after}`].join("\n")} />
               </div>
-            );
-          })}
+            </div>
+          ))}
         </section>
       )}
 

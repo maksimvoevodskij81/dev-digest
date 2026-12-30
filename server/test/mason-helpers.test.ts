@@ -128,6 +128,12 @@ describe('mergeInbox', () => {
     expect(mergeInbox(list.slice(0, 1), open('needed'))).toHaveLength(1);
   });
 
+  it('keeps a PR in review when a colleague wrote something that may need work', () => {
+    const wrote = (verdict: string) => new Map([['ABC-1', ticket('ABC-1', [{ id: 'A-1', files: [], choices: [], depth: 'short', decision: { approval: { state: 'waiting', by: [] }, comments: [{ verdict }] } } as never])]]);
+    expect(mergeInbox(list.slice(0, 1), wrote('unclear'))).toHaveLength(1);
+    expect(mergeInbox(list.slice(0, 1), wrote('false_positive'))).toEqual([]);
+  });
+
   it('defaults an item that explain does not know', () => {
     const out = mergeInbox(list, tickets);
     // an item whose ticket is missing from explain gets safe defaults

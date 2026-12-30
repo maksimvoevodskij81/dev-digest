@@ -116,6 +116,8 @@ export const MasonPrDecision = z.object({
   recheck: z.array(z.object({ question: z.string(), answer: z.string(), refs: z.array(z.string()) })),
   /** Where the approval of a colleague stands; a merge needs it. `state`: needed | waiting (the owner sent it to review) | changes | approved. New engines only. */
   approval: z.object({ state: z.string(), by: z.array(z.string()), said: z.string().optional() }).optional(),
+  /** What colleagues wrote on the PR, with Mason's view of each. `verdict`: real | false_positive | unclear. New engines only. */
+  comments: z.array(z.object({ by: z.string(), say: z.string(), verdict: z.string(), why: z.string(), request: z.string(), url: z.string() })).optional(),
 });
 export type MasonPrDecision = z.infer<typeof MasonPrDecision>;
 

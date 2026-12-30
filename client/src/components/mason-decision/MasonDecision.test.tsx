@@ -158,6 +158,27 @@ describe("Mason's optional improvements", () => {
     expect(screen.getByText(/too long to add/)).toBeTruthy();
   });
 
+  it("shows what colleagues wrote, and their request fills the field without sending", () => {
+    const comment = (over: object = {}) => ({ by: "olena", say: "The retry has no limit.", verdict: "real", why: "The loop never stops.", request: "Stop after three tries.", url: "https://example.test/pr/12#c1", ...over });
+    prBar(decision({ approval: approval("changes", { said: "Rename the label" }), comments: [comment(), comment({ by: "taras", say: "Why here?", verdict: "later", request: "", url: "javascript:alert(1)" }), comment({ by: "anna", say: "Shown above." })] }));
+    const block = screen.getByRole("region", { name: "What colleagues wrote" });
+    expect(block.textContent).toContain("olena: The retry has no limit.");
+    expect(block.textContent).toContain("Mason agrees: The loop never stops.");
+    // a verdict this page does not know is "not sure"
+    expect(block.textContent).toContain("Mason is not sure:");
+    // the words of the approver are at the top, not twice
+    expect(block.textContent).not.toContain("Shown above.");
+    // only a web address is a link
+    expect(screen.getAllByRole("link", { name: "Open on GitHub" })).toHaveLength(1);
+    fireEvent.click(uses()[0]!);
+    expect(uses).toThrow();
+    expect(field().value).toBe("Rename the label Stop after three tries.");
+    expect(sent()).toEqual([]);
+    cleanup();
+    prBar();
+    expect(screen.queryByText("What colleagues wrote")).toBeNull();
+  });
+
   it("shows no block for an old engine or an empty list", () => {
     prBar(decision({ suggest: [] }));
     // expected: nothing to improve, nothing on the page
