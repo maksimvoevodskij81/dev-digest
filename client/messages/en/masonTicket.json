@@ -96,8 +96,8 @@
     "notChecked": "Not checked",
     "shot": "Screenshot: {title}",
     "noShot": "The screenshot could not be loaded.",
-    "changes": "Changes on the test environment: {saved} saved, {stopped} stopped",
-    "saved": "Saved",
+    "changes": "Requests that could change data: {sent} sent, {stopped} stopped",
+    "allowed": "Sent",
     "stopped": "Stopped by the lock"
   }
 }

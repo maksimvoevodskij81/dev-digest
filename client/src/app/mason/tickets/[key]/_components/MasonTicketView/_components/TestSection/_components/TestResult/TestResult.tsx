@@ -27,16 +27,16 @@ export function TestResult({ ticketKey, child, last }: { ticketKey: string; chil
       </ul>
 
       {writes.length > 0 && (
-        <details open={stopped > 0}>
-          <summary style={s.summary}>{t("changes", { saved: writes.length - stopped, stopped })}</summary>
+        <details>
+          <summary style={s.summary}>{t("changes", { sent: writes.length - stopped, stopped })}</summary>
           <ul style={{ ...d.risks, paddingTop: 6 }}>
             {writes.map((w, i) => (
               <li key={i} style={d.answer}>
                 <div style={d.check}>
-                  <strong>{t(w.allowed ? "saved" : "stopped")}</strong>
+                  <strong>{t(w.allowed ? "allowed" : "stopped")}</strong>
                   <code>{w.request}</code>
                 </div>
-                {w.body && <div>{t("sent")} <code>{w.body}</code></div>}
+                {w.body && <code>{w.body}</code>}
                 {w.why && <div style={d.note}>{w.why}</div>}
               </li>
             ))}

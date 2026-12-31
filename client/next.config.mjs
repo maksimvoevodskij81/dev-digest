@@ -16,7 +16,8 @@ const isDev = process.env.NODE_ENV !== "production";
  */
 const csp = [
   "default-src 'self'",
-  "img-src 'self' data: blob:",
+  // The API only for the test screenshots of a Mason ticket.
+  `img-src 'self' data: blob: ${API_BASE}/mason/tickets/`,
   // `ws:` only in dev, for Next's HMR socket.
   `connect-src 'self' ${API_BASE}${isDev ? " ws:" : ""}`,
   "object-src 'none'",

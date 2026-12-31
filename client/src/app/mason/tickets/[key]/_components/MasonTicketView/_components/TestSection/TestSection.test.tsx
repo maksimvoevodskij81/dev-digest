@@ -133,30 +133,24 @@ describe("TestSection", () => {
     expect(screen.queryByText("The screenshot could not be loaded.")).toBeNull();
   });
 
-  it("lists the changing requests, open when the lock stopped one", () => {
+  it("lists the requests that could change data", () => {
     const writes = [
       { request: "POST /tag-links", body: '{"tagId":8}', allowed: true },
       { request: "DELETE /tags/1", allowed: false, why: "Not in the test company." },
     ];
     show({ available: true, last: { ...last, writes } });
-    const fold = screen.getByText("Changes on the test environment: 1 saved, 1 stopped").closest("details")!;
-    // a stopped request must be seen without a click
-    expect(fold.open).toBe(true);
-    const rows = within(fold).getAllByRole("listitem").map((li) => li.textContent);
+    const fold = screen.getByText("Requests that could change data: 1 sent, 1 stopped").closest("details")!;
+    const rows = within(fold).getAllByRole("listitem", { hidden: true }).map((li) => li.textContent);
     // each row says in words what happened, with body and reason
-    expect(rows).toEqual(['SavedPOST /tag-linksSent: {"tagId":8}', "Stopped by the lockDELETE /tags/1Not in the test company."]);
+    expect(rows).toEqual(['SentPOST /tag-links{"tagId":8}', "Stopped by the lockDELETE /tags/1Not in the test company."]);
     // the reason can be translated too
     expect([...document.querySelectorAll("[data-translate]")].at(-1)!.getAttribute("data-translate")).toContain("Not in the test company.");
-    cleanup();
-    show({ available: true, last: { ...last, writes: writes.slice(0, 1) } });
-    // nothing stopped: folded
-    expect(screen.getByText("Changes on the test environment: 1 saved, 0 stopped").closest("details")!.open).toBe(false);
   });
 
-  it.each([undefined, []])("shows no changes block when writes is %j", (writes) => {
+  it.each([undefined, []])("shows no requests block when writes is %j", (writes) => {
     show({ available: true, last: { ...last, writes } });
     // no requests, no block
-    expect(screen.queryByText(/Changes on the test environment/)).toBeNull();
+    expect(screen.queryByText(/Requests that could change data/)).toBeNull();
   });
 
   it("shows a refused start", () => {
