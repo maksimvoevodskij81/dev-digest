@@ -11,6 +11,10 @@ import { z } from 'zod';
 export const MASON_KEY_RE = /^[A-Z]+-\d+$/;
 /** Inbox item id: letters, digits, `-`, 1..40 chars. */
 export const MASON_ITEM_ID_RE = /^[A-Za-z0-9-]{1,40}$/;
+/** Child id of a ticket, e.g. `c1`. */
+export const MASON_CHILD_ID_RE = /^c\d+$/;
+/** File name of a test screenshot, e.g. `case-1.png`. */
+export const MASON_SHOT_FILE_RE = /^case-[0-9]{1,3}\.png$/;
 
 export const MasonTokens = z.object({
   input: z.number(),
@@ -123,10 +127,14 @@ export const MasonTest = z.object({
           /** pass | fail | not_run */
           verdict: z.string(),
           why: z.string().optional(),
+          /** File name of the browser screenshot. Plain string: a strange value must not break the page. */
+          screenshot: z.string().optional(),
           steps: z.array(MasonTestStep),
         }),
       ),
       cannotTest: z.array(z.object({ ac: z.string().optional(), why: z.string() })),
+      /** Requests of a web run that could change data. `allowed: false`: the lock stopped it, `why` says the reason. */
+      writes: z.array(z.object({ request: z.string(), body: z.string().optional(), allowed: z.boolean(), why: z.string().optional() })).optional(),
     })
     .optional(),
 });
@@ -346,7 +354,7 @@ export type MasonDecision = z.infer<typeof MasonDecision>;
 
 /** Max length of the owner's phrase or question for `finish` / `recheck` (the engine cuts at the same size). */
 export const MASON_PR_TEXT_MAX = 500;
-const PrTarget = { child: z.string().regex(/^c\d+$/), sha: z.string().regex(/^[0-9a-f]{40}$/) };
+const PrTarget = { child: z.string().regex(MASON_CHILD_ID_RE), sha: z.string().regex(/^[0-9a-f]{40}$/) };
 /** Free text: not empty, no line breaks, and never starts with `-` (the CLI could read it as a flag). */
 const PrText = z.string().trim().min(1).max(MASON_PR_TEXT_MAX).regex(/^[^-\p{Cc}][^\p{Cc}]*$/u);
 
@@ -465,4 +473,6 @@ export interface MasonCli {
   startTest(key: string, body: MasonTestBody): Promise<MasonRunHandle>;
   /** `translate --json`: a text explained in Russian. A new text costs one small model call. */
   translate(text: string): Promise<string>;
+  /** The PNG of one test screenshot, read from the engine's folder (no CLI call). Missing or refused: NotFoundError. */
+  readTestShot(key: string, child: string, file: string): Promise<Uint8Array>;
 }

@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/hooks/mason", () => ({ useMasonRuns: () => ({ data: h.runs }), useTestMason: () => h.send }));
-vi.mock("@/components/translate", () => ({ Translate: () => null }));
+vi.mock("@/components/translate", () => ({ Translate: ({ text }: { text: string }) => <div data-translate={text} /> }));
 vi.mock("@/components/mason-decision", () => ({ MasonButtonsOffNote: () => <div>buttons are off</div> }));
 
 const child = { id: "c1", repo: "acme/demo-api", title: "Add tag links", status: "merged", pr: 4, dependsOn: [] };
@@ -49,7 +49,7 @@ afterEach(cleanup);
 describe("TestSection", () => {
   it("first test: says where requests go and sends the note as one line", () => {
     show({ available: true });
-    expect(screen.getByText("Mason sends requests to the test environment with a test account. PROD is never used.")).toBeTruthy();
+    expect(screen.getByText("Mason tests on the test environment with a test account. It saves data only in the test company. PROD is never used.")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Checks" })).toBeNull();
     fireEvent.click(button());
     expect(h.send.mutate).toHaveBeenLastCalledWith({ child: "c1" });
@@ -106,6 +106,51 @@ describe("TestSection", () => {
     // the question stands above the field
     const question = screen.getByText(/Mason asks: Which tag may be linked\?/);
     expect(question.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  const withShot = (screenshot: string) => ({ available: true, last: { ...last, cases: [{ ...last.cases[0]!, screenshot }] } });
+
+  it("links the screenshot of a case, with the test time in the address", () => {
+    show(withShot("case-1.png"));
+    const img = screen.getByRole("img", { name: "Screenshot: A valid link is saved" });
+    const url = "http://localhost:3001/mason/tickets/ABC-1/test-shots/c1/case-1.png?at=2026-12-30T10%3A00%3A00Z";
+    // the thumbnail and the full picture have the same address
+    expect(img.getAttribute("src")).toBe(url);
+    const link = img.closest("a")!;
+    expect(link.getAttribute("href")).toBe(url);
+    // the full picture opens in a new tab without a referrer
+    expect([link.target, link.rel]).toEqual(["_blank", "noreferrer"]);
+    fireEvent.error(img);
+    // a picture that does not load becomes a short text
+    expect(screen.getByText("The screenshot could not be loaded.")).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("shows no picture for a strange file name", () => {
+    show(withShot("../../secret.png"));
+    // the page builds no address from a name it does not know
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText("The screenshot could not be loaded.")).toBeNull();
+  });
+
+  it("lists the requests that could change data", () => {
+    const writes = [
+      { request: "POST /tag-links", body: '{"tagId":8}', allowed: true },
+      { request: "DELETE /tags/1", allowed: false, why: "Not in the test company." },
+    ];
+    show({ available: true, last: { ...last, writes } });
+    const fold = screen.getByText("Requests that could change data: 1 sent, 1 stopped").closest("details")!;
+    const rows = within(fold).getAllByRole("listitem", { hidden: true }).map((li) => li.textContent);
+    // each row says in words what happened, with body and reason
+    expect(rows).toEqual(['SentPOST /tag-links{"tagId":8}', "Stopped by the lockDELETE /tags/1Not in the test company."]);
+    // the reason can be translated too
+    expect([...document.querySelectorAll("[data-translate]")].at(-1)!.getAttribute("data-translate")).toContain("Not in the test company.");
+  });
+
+  it.each([undefined, []])("shows no requests block when writes is %j", (writes) => {
+    show({ available: true, last: { ...last, writes } });
+    // no requests, no block
+    expect(screen.queryByText(/Requests that could change data/)).toBeNull();
   });
 
   it("shows a refused start", () => {

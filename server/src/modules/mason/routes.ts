@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
+  MASON_CHILD_ID_RE,
   MASON_KEY_RE,
+  MASON_SHOT_FILE_RE,
   MasonBoard,
   MasonDecision,
   MasonDecisionResult,
@@ -22,12 +24,14 @@ import { MasonActions } from './actions.js';
 import { MasonService } from './service.js';
 
 const KeyParams = z.object({ key: z.string().regex(MASON_KEY_RE) });
+const ShotParams = KeyParams.extend({ child: z.string().regex(MASON_CHILD_ID_RE), file: z.string().regex(MASON_SHOT_FILE_RE) });
 const RATE_LIMIT = { rateLimit: { max: 60, timeWindow: '1 minute' } };
 
 /**
  * Mason cockpit. Thin delivery layer. Every POST but `cancel` and `translate` needs the setting `mason_writes_enabled`.
  *   GET /mason/board        -> MasonBoard
  *   GET /mason/tickets/:key -> MasonTicket
+ *   GET /mason/tickets/:key/test-shots/:child/:file -> one PNG of the last test
  *   GET /mason/epics/:key   -> MasonEpicBoard (one `board` call, read-only)
  *   GET /mason/inbox        -> MasonInbox
  *   GET /mason/runs         -> MasonRuns
@@ -56,6 +60,21 @@ export default async function masonRoutes(appBase: FastifyInstance) {
     async (req) => {
       await getContext(app.container, req);
       return service.getTicket(req.params.key);
+    },
+  );
+
+  app.get(
+    '/mason/tickets/:key/test-shots/:child/:file',
+    { schema: { params: ShotParams }, config: RATE_LIMIT },
+    async (req, reply) => {
+      await getContext(app.container, req);
+      const png = await service.testShot(req.params.key, req.params.child, req.params.file);
+      return reply
+        .header('cache-control', 'no-store')
+        // helmet's `same-origin` would block the web page, which runs on another port
+        .header('cross-origin-resource-policy', 'same-site')
+        .type('image/png')
+        .send(png);
     },
   );
 

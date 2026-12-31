@@ -2,19 +2,14 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Button, Icon } from "@devdigest/ui";
+import { Button } from "@devdigest/ui";
 import { MASON_PR_TEXT_MAX, type MasonTest, type MasonTicket } from "@devdigest/shared/contracts/mason";
 import { MasonButtonsOffNote } from "@/components/mason-decision";
 import { s as d } from "@/components/mason-decision/styles";
 import { Translate } from "@/components/translate";
 import { useMasonRuns, useTestMason } from "@/lib/hooks/mason";
-import { formatWhen } from "@/lib/mason";
 import { s } from "../../styles";
-
-type Case = NonNullable<MasonTest["last"]>["cases"][number];
-
-/** A verdict this page does not know reads as "not run": never as a pass. */
-const verdictOf = (v: string) => (v === "pass" || v === "fail" ? v : "not_run");
+import { TestResult } from "./_components/TestResult";
 
 /** The API checks of one child: the button, and what the last test found. All Mason text is plain React text. */
 export function TestSection({ ticketKey, child, test, named, working, offNote }: {
@@ -85,69 +80,7 @@ export function TestSection({ ticketKey, child, test, named, working, offNote }:
       {testing && <div role="status" style={d.note}>{t("running")}</div>}
       {send.isError && <div role="alert" style={d.warn}>{t("failed", { message: send.error.message })}</div>}
 
-      {last && <Result last={last} />}
+      {last && <TestResult ticketKey={ticketKey} child={child.id} last={last} />}
     </section>
-  );
-}
-
-function Result({ last }: { last: NonNullable<MasonTest["last"]> }) {
-  const t = useTranslations("masonTicket.test");
-  const passed = last.cases.filter((c) => c.verdict === "pass").length;
-  const words = [...last.cases.flatMap((c) => [c.title, c.why]), ...last.cannotTest.map((x) => x.why)].filter(Boolean).join("\n");
-  return (
-    <div style={d.bar}>
-      <div style={d.row}>
-        <strong>{t("summary", { passed, total: last.cases.length })}</strong>
-        <span style={d.note}>{formatWhen(last.at)}</span>
-      </div>
-
-      <ul aria-label={t("cases")} style={d.risks}>
-        {last.cases.map((c, i) => <CaseRow key={i} item={c} />)}
-      </ul>
-
-      {last.cannotTest.length > 0 && (
-        <>
-          <strong style={d.label}>{t("notChecked")}</strong>
-          <ul style={d.list}>
-            {last.cannotTest.map((x, i) => <li key={i}>{x.ac && `${x.ac}: `}{x.why}</li>)}
-          </ul>
-        </>
-      )}
-      <Translate text={words} />
-    </div>
-  );
-}
-
-function CaseRow({ item }: { item: Case }) {
-  const t = useTranslations("masonTicket.test");
-  const verdict = verdictOf(item.verdict);
-  return (
-    <li style={d.answer}>
-      <div style={d.check}>
-        {verdict === "pass" && <Icon.CheckCircle size={15} aria-hidden="true" style={{ color: "var(--ok)", flex: "none" }} />}
-        {verdict === "fail" && <Icon.XCircle size={15} aria-hidden="true" style={{ color: "var(--crit)", flex: "none" }} />}
-        {verdict === "not_run" && <span aria-hidden="true" style={{ width: 15, textAlign: "center", color: "var(--text-secondary)" }}>–</span>}
-        <strong>{t(`verdict.${verdict}`)}</strong>
-        <span>{item.ac ? `${item.title} (${item.ac})` : item.title}</span>
-      </div>
-      {item.why && <div style={d.note}>{item.why}</div>}
-      {item.steps.length > 0 && (
-        <details>
-          <summary style={s.summary}>{t("steps")}</summary>
-          <ol style={{ ...d.list, gap: 10, paddingTop: 6 }}>
-            {item.steps.map((step, i) => (
-              <li key={i}>
-                <code>{step.request}</code>
-                {step.body && <div>{t("sent")} <code>{step.body}</code></div>}
-                <div>{t("expected")} {step.expected}</div>
-                <div>{t("got")} {step.status ?? t("noAnswer")}{step.ms !== undefined && ` · ${step.ms} ms`}</div>
-                {step.answer && <pre style={d.tail}>{step.answer}</pre>}
-                {!step.ok && <div style={d.warn}>{t("stepFailed")}</div>}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-    </li>
   );
 }

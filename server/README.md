@@ -135,7 +135,8 @@ Results are cached in memory for 10 s.
 | `POST /mason/tickets/:key/pr-decision` | the choice on a green PR: `merge`, `finish` or `recheck` for the child and commit the page showed. `merge` and `finish` then `run KEY` (paid) |
 | `GET /mason/tickets/:key/peek` | `MasonPeek` from `peek KEY --json`: the Jira title, type and status, and where the ticket is on the board; unknown in Jira -> 404 |
 | `POST /mason/tickets/:key/action` | `start` = `run KEY` (refused when the ticket is on the board), `archive` = `close`, `restore` = `reopen`, `continue` = `reopen` (and `resume` when it is parked), then `run KEY`, `restart` = `restart KEY`, then `run KEY`. `start`, `continue` and `restart` are paid |
-| `POST /mason/tickets/:key/test` | `test KEY cN --json [--note ...]` as a background job: API checks of a merged child on the test environment (paid). The result comes with `explain` |
+| `POST /mason/tickets/:key/test` | `test KEY cN --json [--note ...]` as a background job: checks of a merged child on the test environment, API or browser (paid). The result comes with `explain`, with screenshot names and the requests that could change data |
+| `GET /mason/tickets/:key/test-shots/:child/:file` | one screenshot of the last test, read from `$FLOW_HOME/tickets/KEY/build/cN/test-shots/` (no CLI call): `image/png` up to 10 MB; a missing or refused file -> 404 |
 | `POST /mason/tickets/:key/cancel` | kills the run or test started here |
 
 `decide`, `pr-decision` and `action` answer 403 `MASON_WRITES_DISABLED` until the setting `mason_writes_enabled` is on (switch on the
