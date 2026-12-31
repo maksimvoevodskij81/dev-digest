@@ -150,6 +150,23 @@ describe('MasonService ticket', () => {
   });
 });
 
+describe('MasonService test evidence', () => {
+  it('keeps the screenshot name and the changing requests of the last test', async () => {
+    const test = {
+      available: true,
+      last: {
+        at: '2026-12-30T10:00:00Z', sha: 'a'.repeat(40), verdict: 'fail', costUsd: 0.1, cannotTest: [],
+        cases: [{ title: 'A link is saved', control: true, verdict: 'pass', screenshot: 'case-1.png', steps: [] }],
+        writes: [{ request: 'DELETE /tags/1', body: '{}', allowed: false, why: 'Not in the test company.' }],
+      },
+    };
+    const child = { id: 'c1', repo: 'acme/demo-api', title: 't', status: 'merged', pr: 4, dependsOn: [], test };
+    const { service } = setup(new MockMasonCli({ explain: { 'ABC-1': ticket('ABC-1', { children: [child] }) } }));
+    // neither field is dropped by the contract
+    expect((await service.getTicket('ABC-1')).children[0]!.test).toEqual(test);
+  });
+});
+
 describe('MasonService inbox', () => {
   const list = {
     items: [

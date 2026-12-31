@@ -116,6 +116,11 @@ export class MasonService {
     this.cache.clear();
   }
 
+  /** Not cached: a new test replaces the pictures. */
+  testShot(key: string, child: string, file: string): Promise<Uint8Array> {
+    return this.container.masonCli.readTestShot(key, child, file);
+  }
+
   async getInbox(): Promise<MasonInbox> {
     const raw = await this.read('inbox', { cmd: 'inbox' });
     const parsed = MasonInboxList.safeParse(raw);

@@ -73,7 +73,7 @@
     "titleNamed": "Test: {repo} ({id})",
     "button": "Test on TST",
     "again": "Test again",
-    "safety": "Mason sends requests to the test environment with a test account. PROD is never used.",
+    "safety": "Mason tests on the test environment with a test account. It saves data only in the test company. PROD is never used.",
     "noteLabel": "What to check (optional)",
     "noDash": "Start with a word, not with a dash.",
     "running": "Mason is testing. This can take a few minutes.",
@@ -93,6 +93,11 @@
     "got": "Came back:",
     "noAnswer": "no answer",
     "stepFailed": "This step did not pass.",
-    "notChecked": "Not checked"
+    "notChecked": "Not checked",
+    "shot": "Screenshot: {title}",
+    "noShot": "The screenshot could not be loaded.",
+    "changes": "Changes on the test environment: {saved} saved, {stopped} stopped",
+    "saved": "Saved",
+    "stopped": "Stopped by the lock"
   }
 }

@@ -50,3 +50,7 @@ export const RUN_ENV_NAMES: readonly string[] = [
 export const ENV_DENYLIST_NAMES: readonly string[] = ['FLOW_DRY_RUN'];
 
 export const STDOUT_HINT = 'update flow-engine (status --json / inbox --json need a newer version)';
+
+/** Largest test screenshot that is served. */
+export const MAX_SHOT_BYTES = 10 * 1024 * 1024;
+export const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

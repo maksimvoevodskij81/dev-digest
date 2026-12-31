@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process';
-import { access, constants as fsConstants, stat } from 'node:fs/promises';
+import { access, constants as fsConstants, open, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import {
+  MASON_CHILD_ID_RE,
   MASON_ITEM_ID_RE,
   MASON_KEY_RE,
+  MASON_SHOT_FILE_RE,
   MasonPrDecisionBody,
   MasonTestBody,
   type MasonCli,
@@ -25,8 +27,10 @@ import {
   ENV_DENYLIST_NAMES,
   ERROR_TEXT_MAX,
   MAX_CONCURRENT_READS,
+  MAX_SHOT_BYTES,
   MAX_STDERR_BYTES,
   MAX_STDOUT_BYTES,
+  PNG_SIGNATURE,
   QUEUE_WAIT_TIMEOUT_MS,
   RECHECK_TIMEOUT_MS,
   READ_TIMEOUT_MS,
@@ -219,6 +223,31 @@ export class ProcessMasonCli implements MasonCli {
     throw this.failure(res);
   }
 
+  async readTestShot(key: string, child: string, file: string): Promise<Buffer> {
+    const refused = () => new NotFoundError('Screenshot not found');
+    if (!MASON_KEY_RE.test(key) || !MASON_CHILD_ID_RE.test(child) || !MASON_SHOT_FILE_RE.test(file)) throw refused();
+    try {
+      const dir = join(await realpath(this.flowHome()), 'tickets', key, 'build', child, 'test-shots');
+      const real = await realpath(join(dir, file));
+      // a symlink anywhere below FLOW_HOME that leads out of this folder changes the parent
+      if (dirname(real) !== dir) throw refused();
+      // NONBLOCK: opening a pipe must not hang the request
+      const handle = await open(real, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK);
+      try {
+        const info = await handle.stat();
+        if (!info.isFile() || info.size > MAX_SHOT_BYTES) throw refused();
+        const bytes = await handle.readFile();
+        if (!bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) throw refused();
+        return bytes;
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      // one answer for every reason: a file system error holds a path
+      throw refused();
+    }
+  }
+
   async startRun(key: string): Promise<MasonRunHandle> {
     if (!MASON_KEY_RE.test(key)) throw new ValidationError('Invalid ticket key');
     return this.background(['run', key], (r) => `${r.stdout}\n${r.stderr}`);
@@ -267,9 +296,13 @@ export class ProcessMasonCli implements MasonCli {
 
   private async prepare(): Promise<NodeJS.ProcessEnv> {
     await this.checkCli();
-    const flowHome = this.baseEnv.FLOW_HOME || DEFAULT_FLOW_HOME;
+    const flowHome = this.flowHome();
     await this.checkHome(flowHome);
     return this.buildEnv(flowHome);
+  }
+
+  private flowHome(): string {
+    return this.baseEnv.FLOW_HOME || DEFAULT_FLOW_HOME;
   }
 
   private async checkCli(): Promise<void> {

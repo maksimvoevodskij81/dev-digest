@@ -44,7 +44,7 @@ import type {
 } from '@devdigest/shared/contracts/ci-export.js';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { parseWithRepair } from '../platform/structured.js';
-import { ArtifactTooLargeError, ExternalServiceError } from '../platform/errors.js';
+import { ArtifactTooLargeError, ExternalServiceError, NotFoundError } from '../platform/errors.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -496,6 +496,8 @@ export interface MockMasonCliOptions {
   board?: Record<string, unknown>;
   /** Keyed by ticket key. A value that is an `Error` is thrown. */
   explain?: Record<string, unknown>;
+  /** Keyed by `<key>/<child>/<file>`. */
+  shots?: Record<string, Uint8Array>;
 }
 
 export class MockMasonCli implements MasonCli {
@@ -542,6 +544,12 @@ export class MockMasonCli implements MasonCli {
   private async write(cmd: string): Promise<void> {
     this.writes.push(cmd);
     await this.onWrite(cmd);
+  }
+
+  async readTestShot(key: string, child: string, file: string): Promise<Uint8Array> {
+    const bytes = this.opts.shots?.[`${key}/${child}/${file}`];
+    if (!bytes) throw new NotFoundError('Screenshot not found');
+    return bytes;
   }
 
   async read(cmd: MasonReadCommand): Promise<unknown> {
